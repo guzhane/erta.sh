@@ -18,8 +18,8 @@ export const jobs: Job[] = [
     dates: "Jun 2014 – Feb 2021",
     url: "https://www.yonelis.com.tr",
     points: [
-      "Kept the site reliable, fixing UI issues based on real user session data.",
-      "Turned business requirements into frontend solutions.",
+      "Turned user session data, customer feedback and business needs into frontend fixes and usability gains.",
+      "Was the main bridge between design and engineering.",
     ],
   },
   {
@@ -30,10 +30,10 @@ export const jobs: Job[] = [
     dates: "Jan 2022 – Oct 2026",
     url: "https://atolye15.com",
     points: [
-      "Led the full redesign of our shared UI library: a 3-month roadmap, shipped in under 2.",
-      "Built the frontend of Kemisan's cloud SCADA, a production IoT dashboard, solo in under 3 weeks.",
-      "Built Baumappe and Redkit, which standardized error states across every microfrontend.",
-      "Ran agile workflows and code reviews across distributed teams, and mentored engineers.",
+      "Led a full redesign of the shared UI library for 5 microfrontends: a 3-month plan, shipped in under 2.",
+      "Led 4 engineers on 8-9 modules of a business-process platform, and built Redkit for shared error states.",
+      "Solo-built Kemisan's cloud SCADA telemetry dashboard and shipped it to production in under 3 weeks.",
+      "Set up agile workflows and code reviews, mentored engineers, and wrote the shared packages' docs.",
     ],
   },
   {
@@ -43,9 +43,9 @@ export const jobs: Job[] = [
     dates: "Oct 2026 – Present",
     url: "https://reyz.ai",
     points: [
-      "Building Vitals, which reads how people actually work with AI.",
-      "Built the new reyz.ai landing page.",
-      "Built Wrapped, a year-in-review of how a team works with AI.",
+      "Sole engineer on Reyz Wrapped: an agent skill that reads local transcripts, plus a Cloudflare Workers web app.",
+      "Driving the Vitals frontend (AI adoption, proficiency and spend analytics) to production.",
+      "Designed and built the reyz.ai marketing site solo, with interactive previews and custom shaders.",
     ],
   },
 ];

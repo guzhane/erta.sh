@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { jobs } from "./jobs.ts";
 import { profile } from "./profile.ts";
 import { projects } from "./projects.ts";
+import { education } from "./resume.ts";
 import { talks } from "./talks.ts";
 
 test("work stops follow the walk: Yonelis, Atolye15, Reyz", () => {
@@ -36,4 +38,10 @@ test("every link is https", () => {
     ...talks.flatMap((talk) => talk.links.map((link) => link.url)),
   ].filter(Boolean);
   for (const url of urls) assert.match(url as string, /^https:\/\//);
+});
+
+test("the resume has education, and the CV file it links to exists in public/", () => {
+  assert.ok(education.length > 0);
+  const file = new URL(`../../public${profile.cv.href}`, import.meta.url);
+  assert.ok(existsSync(file), `${profile.cv.href} is missing from public/`);
 });

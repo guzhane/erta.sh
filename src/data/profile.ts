@@ -3,9 +3,9 @@
 export const profile = {
   name: "Oguzhan Ertas",
   title: "AI Engineer",
-  location: "Muğla, Türkiye",
+  location: "Istanbul, Türkiye",
   summary:
-    "AI Engineer at Reyz, and a frontend lead before that. I build interfaces, the design systems behind them, and lately the tools that help people work with AI.",
+    "Product-minded AI and frontend engineer with 5+ years of shipping user-facing web apps, design systems and AI-native developer tools. I take ambiguous 0-to-1 work from design to production.",
   email: "oguzhan@erta.sh",
   site: "https://erta.sh",
   links: [
