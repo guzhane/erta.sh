@@ -7,7 +7,15 @@ import { drawPrompt } from "./art/prompt.ts";
 import { createScenery } from "./art/scenery.ts";
 import { signpostBounds } from "./art/signpost.ts";
 import { bubblePlacement } from "./engine/bubble.ts";
-import { closePanel, enterRange, idleInteraction, nearestInteractable, openPanel, promptVisible } from "./engine/interaction.ts";
+import {
+  announcement,
+  closePanel,
+  enterRange,
+  idleInteraction,
+  nearestInteractable,
+  openPanel,
+  promptVisible,
+} from "./engine/interaction.ts";
 import {
   activeStop,
   cameraForPlayer,
@@ -83,6 +91,9 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const touchRoot = document.getElementById("touch");
   // Where focus goes when a panel closes: the canvas is not focusable, so a hidden focusable region stands in for the game.
   const gameFocus = document.getElementById("game-focus") ?? document.body;
+  // A polite live region: tells screen reader users which stop they are next to.
+  const gameStatus = document.getElementById("game-status");
+  let announced = "";
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const standing = bothWays(side);
@@ -242,6 +253,11 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     touch?.setPaused(interaction.open !== null || changing);
     touch?.setAction(promptVisible(interaction) && !changing);
     const nearStop = level.stops.find((item) => item.id === interaction.near);
+    const heard = announcement(nearStop && promptVisible(interaction) && !changing ? nearStop : undefined);
+    if (heard !== announced) {
+      announced = heard;
+      if (gameStatus) gameStatus.textContent = heard;
+    }
     if (nearStop && promptVisible(interaction) && !changing) {
       const bob = reducedMotion.matches ? 0 : Math.floor(time * 2) % 2;
       // On the ground the prompt clears the stop's art; on a platform it sits just above the hero's head.
@@ -287,8 +303,12 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     else zoom = startZoom("in");
   }
 
+  // The skip link sits under the desktop but would still take Tab, so it is inert while the desktop is open.
+  const skipLink = document.querySelector<HTMLElement>(".skip-link");
+
   function showDesktop() {
     desktopOpen = true;
+    if (skipLink) skipLink.inert = true;
     desktop?.classList.add("is-open");
     desktop?.dispatchEvent(new CustomEvent("desktop:show"));
   }
@@ -297,6 +317,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   function closeDesktop() {
     if (!desktopOpen) return;
     desktopOpen = false;
+    if (skipLink) skipLink.inert = false;
     desktop?.classList.remove("is-open");
     closedAt = performance.now();
     gameFocus.focus();
@@ -343,7 +364,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     clearKeys();
     touch?.clear();
     panel.classList.add("is-open");
-    panel.querySelector<HTMLElement>("h2")?.focus();
+    panel.querySelector<HTMLElement>("[data-panel-title]")?.focus();
   }
 
   function close() {

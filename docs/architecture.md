@@ -109,4 +109,28 @@ download link). The component carries its own scoped two-color styles and takes 
 embeds it too (the desktop's Resume window). Empty sections (education, for now) are hidden. A print stylesheet drops the nav and prints black on
 white with external link URLs shown.
 
+## Accessibility, no-JS and SEO
+
+- **Skip link.** The first focusable element on `/` is "Skip the game, read it as a page" (visible on focus), linking to `/about/`
+  (`pages/about.astro`: intro, work, projects, talks and links on `Page.astro`). It is inert while the desktop is open.
+- **Without JS** (`html:not(.js)`): the page reads top to bottom as h1 (name), the intro, then Work, Projects and Talks (`h2`; each stop's
+  panel is an `h3`, grouped in `index.astro`) and an Elsewhere list (`components/Elsewhere.astro`: blog, resume, CV, email, LinkedIn,
+  GitHub). The canvas, touch buttons, desktop (a second copy of the resume) and the secret roof note are hidden (`display: none`).
+  `components/StopContent.astro` is the text of a stop, shared by the panels and `/about`.
+- **With JS** the group headings and the Elsewhere list are `display: none`, panels and windows are dialogs, and `#game-status`
+  (a polite live region) says which stop you are next to (`announcement` in `engine/interaction.ts`).
+- **Reduced motion:** no camera easing, cloud drift, zoom, iris or prompt bob, and every CSS transition is `none`
+  (`pnpm shoot ... --reduced-motion` emulates it).
+- **Meta:** `components/SeoHead.astro` (title, description, canonical, Open Graph, Twitter, theme color, icons) is used by `index.astro`
+  and `Page.astro`; `index.astro` adds the JSON-LD Person. `/og.png` is the default share image.
+- **OG image** (1200x630, exactly ink and cream; the bubble and key hints are hidden because HTML text antialiases). With the dev
+  server running:
+
+  ```
+  CHROMIUM=... pnpm shoot public 1200x630 --url http://localhost:4321/ --name og --hide .bubble --hide .controls --hide astro-dev-toolbar --page-colors --exact
+  ```
+
+  `--exact` fails on any pixel that is not ink or cream. The apple-touch-icon (180x180, the character's head from the sprite grid) is
+  `node scripts/apple-touch-icon.mjs`. `shoot.mjs` also has `--no-js`, `--full` and `--reduced-motion`.
+
 ## Planned

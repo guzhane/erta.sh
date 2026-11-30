@@ -12,6 +12,12 @@ export type InteractionState = {
 
 export const idleInteraction: InteractionState = { near: null, open: null };
 
+/** What a screen reader hears when the prompt for a stop appears: its name and what E does. Empty when nothing is near. */
+export function announcement(stop: { kind: string; label: string } | undefined): string {
+  if (!stop) return "";
+  return `${stop.label}. Press E to ${stop.kind === "door" ? "go through" : "open"}.`;
+}
+
 /**
  * The nearest stop in range that needs a key press (everything except bubbles). `playerY` is the height the player
  * stands at, or null in the air. A stop with a `y` is on a platform: it counts only while the player stands at exactly

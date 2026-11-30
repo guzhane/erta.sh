@@ -1,12 +1,10 @@
 ---
 // One content panel, opened with E at a stop. Rendered from src/data/ and keyed by the stop's id
-// (data-panel). The game only shows, hides and focuses it. Without JS the panels are plain sections of the page.
+// (data-panel). The game only shows, hides and focuses it. Without JS the panels are plain sections of the page,
+// grouped under Work, Projects and Talks by index.astro. The text itself is StopContent.astro (shared with /about).
 // Doors have no panel (they change scene) and neither does the office computer (it opens the desktop).
-import { jobs } from "../data/jobs.ts";
-import { projects } from "../data/projects.ts";
-import { roofNote } from "../data/secrets.ts";
-import { talks } from "../data/talks.ts";
 import type { Stop } from "../game/levels/outside.ts";
+import StopContent from "./StopContent.astro";
 
 interface Props {
   stop: Stop;
@@ -15,64 +13,18 @@ interface Props {
 const { stop } = Astro.props;
 const { type, id } = stop.content;
 const titleId = `panel-title-${stop.id}`;
-
-const job = type === "job" ? jobs.find((item) => item.id === id) : undefined;
-const project = type === "project" ? projects.find((item) => item.id === id) : undefined;
-const talk = type === "talk" ? talks.find((item) => item.id === id) : undefined;
+// The roof note is a secret for people who climb the roofs: the plain page leaves it out.
+const secret = type === "note";
 ---
 
-<section class="panel" data-panel={stop.id} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+<section class="panel" data-panel={stop.id} data-secret={secret ? "" : undefined} role="dialog" aria-modal="true" aria-labelledby={titleId}>
 	<button class="panel-close" type="button" data-panel-close aria-label="Close">
 		<span aria-hidden="true">X</span>
 	</button>
 	<div class="panel-body">
-		{
-			job && (
-				<>
-					<h2 id={titleId} tabindex="-1">{job.company}</h2>
-					<p class="panel-meta">
-						{job.role}
-						{job.previousRole && <span> (promoted from {job.previousRole})</span>}
-					</p>
-					<p class="panel-meta">{job.dates}</p>
-					<ul>{job.points.map((point) => <li>{point}</li>)}</ul>
-					{job.url && <p><a href={job.url} target="_blank" rel="noopener">{job.url.replace(/^https?:\/\/(www\.)?/, "")}</a></p>}
-				</>
-			)
-		}
-		{
-			project && (
-				<>
-					<h2 id={titleId} tabindex="-1">{project.name}</h2>
-					<p class="panel-meta">{project.tagline}</p>
-					<p class="panel-status">{project.status}</p>
-					<p>{project.summary}</p>
-					<ul>{project.points.map((point) => <li>{point}</li>)}</ul>
-					<p class="panel-meta">Built with {project.stack.join(", ")}.</p>
-					{project.url && <p><a href={project.url} target="_blank" rel="noopener">{project.linkLabel ?? project.url}</a></p>}
-				</>
-			)
-		}
-		{
-			talk && (
-				<>
-					<h2 id={titleId} tabindex="-1">{talk.title}</h2>
-					<p class="panel-meta">{talk.event}, {talk.year}</p>
-					<p>{talk.summary}</p>
-					<ul class="panel-links">
-						{talk.links.map((link) => <li><a href={link.url} target="_blank" rel="noopener">{link.label}</a></li>)}
-					</ul>
-				</>
-			)
-		}
-		{
-			type === "note" && (
-				<>
-					<h2 id={titleId} tabindex="-1">{roofNote.heading}</h2>
-					{roofNote.lines.map((line) => <p>{line}</p>)}
-				</>
-			)
-		}
+		{(type === "job" || type === "project" || type === "talk" || type === "note") && (
+			<StopContent type={type} id={id} titleId={titleId} level={3} focusable />
+		)}
 	</div>
 </section>
 
@@ -99,14 +51,16 @@ const talk = type === "talk" ? talks.find((item) => item.id === id) : undefined;
 		padding: 18px 20px 16px;
 	}
 
-	.panel h2 {
+	.panel h2,
+	.panel h3 {
 		margin: 0 32px 6px 0;
 		font-size: 24px;
 		font-weight: 700;
 		line-height: 1.1;
 	}
 
-	.panel h2:focus {
+	.panel h2:focus,
+	.panel h3:focus {
 		outline: none;
 	}
 

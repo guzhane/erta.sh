@@ -1,8 +1,9 @@
 ---
-// The layout for normal, non-game pages: the blog now, the resume later.
+// The layout for normal, non-game pages: the blog, the resume, the about page and the 404.
 import "@fontsource/pixelify-sans/400.css";
 import "@fontsource/pixelify-sans/700.css";
 import "../styles/page.css";
+import SeoHead from "../components/SeoHead.astro";
 
 interface Props {
   /** The full document title. */
@@ -10,10 +11,11 @@ interface Props {
   description: string;
   /** "article" for blog posts. */
   ogType?: "website" | "article";
+  /** Path of the share image. Defaults to the site image (public/og.png). */
+  image?: string;
 }
 
-const { title, description, ogType = "website" } = Astro.props;
-const canonical = new URL(Astro.url.pathname, Astro.site);
+const { title, description, ogType = "website", image } = Astro.props;
 ---
 
 <html lang="en">
@@ -21,16 +23,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
-    <title>{title}</title>
-    <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <SeoHead title={title} description={description} ogType={ogType} image={image} />
     <link rel="alternate" type="application/rss+xml" title="Oguzhan Ertas's blog" href="/rss.xml" />
-    <meta property="og:site_name" content="erta.sh" />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <meta property="og:type" content={ogType} />
-    <meta property="og:url" content={canonical} />
     <slot name="head" />
   </head>
   <body>

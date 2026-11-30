@@ -7,3 +7,8 @@ export const intro = {
     "Work, projects and talks are to the right. The office (blog, resume, contact) is to the left.",
   ],
 };
+
+// The same welcome for the plain pages (/about and the no-JS view of /), with no game directions. DRAFT for Oguzhan.
+export const pageIntro = {
+  lines: ["Here's my work, projects and talks, plus links to my writing and contact details."],
+};

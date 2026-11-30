@@ -2,7 +2,7 @@
 // The retro 1-bit desktop on the office computer: a menu bar, four icons and two windows (Resume, Contact).
 // Original early-80s-style design in ink and cream. Behaviour lives in src/desktop/desktop.ts.
 // It fills the viewport once the game adds `.is-open` (and dispatches `desktop:show` on #desktop). Esc with no window
-// open, or "Shut down", fires a bubbling `desktop:exit` event on #desktop. Without JS it is a plain block in the page.
+// open, or "Shut down", fires a bubbling `desktop:exit` event on #desktop. Without JS it is hidden (the page already shows the same content).
 import { contactNote } from "../data/desk.ts";
 import { profile } from "../data/profile.ts";
 import { type IconName, iconRects } from "../desktop/icons.ts";
@@ -141,27 +141,10 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
     outline: none;
   }
 
-  /* Without JS the page scrolls: the desktop is a block, and its windows are open sections below the icons. */
+  /* Without JS there is no computer to walk to: the page shows the same content as plain sections instead, so
+     the desktop (a second copy of the resume and contact details) is left out. */
   html:not(.js) .desktop {
-    position: static;
-    height: auto;
-    overflow: visible;
-  }
-
-  html:not(.js) .desktop .menubar {
     display: none;
-  }
-
-  html:not(.js) .desktop .windows {
-    position: static;
-    display: block;
-    padding: 16px;
-  }
-
-  html:not(.js) .desktop .window[hidden] {
-    display: flex;
-    margin: 0 auto 32px;
-    max-height: none;
   }
 
   /* Menu bar */

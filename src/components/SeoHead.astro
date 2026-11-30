@@ -1,0 +1,42 @@
+---
+// The shared <head> metadata: title, description, canonical URL, Open Graph and Twitter cards, icons and theme color.
+// Used by the game page and by Page.astro (blog, resume, about, 404). The OG image is public/og.png.
+interface Props {
+  /** The full document title. */
+  title: string;
+  description: string;
+  /** "article" for blog posts. */
+  ogType?: "website" | "article";
+  /** Path of the share image on the site. Defaults to the opening scene. */
+  image?: string;
+  imageAlt?: string;
+}
+
+const {
+  title,
+  description,
+  ogType = "website",
+  image = "/og.png",
+  imageAlt = "Oguzhan Ertas, a pixel-art character standing at a signpost on a street, in ink and cream.",
+} = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const imageUrl = new URL(image, Astro.site);
+---
+
+<title>{title}</title>
+<meta name="description" content={description} />
+<meta name="theme-color" content="#f2ead8" />
+<link rel="canonical" href={canonical} />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<meta property="og:site_name" content="erta.sh" />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:type" content={ogType} />
+<meta property="og:url" content={canonical} />
+<meta property="og:image" content={imageUrl} />
+<meta property="og:image:alt" content={imageAlt} />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={imageUrl} />

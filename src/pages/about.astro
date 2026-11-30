@@ -1,0 +1,108 @@
+---
+// The game's content as a plain page: the intro, work, projects, talks and links. The "Skip the game" link on / comes here,
+// and it says what the page does without JavaScript. The text is StopContent.astro, shared with the game's panels.
+import Elsewhere from "../components/Elsewhere.astro";
+import StopContent from "../components/StopContent.astro";
+import { pageIntro } from "../data/intro.ts";
+import { jobs } from "../data/jobs.ts";
+import { profile } from "../data/profile.ts";
+import { projects } from "../data/projects.ts";
+import { talks } from "../data/talks.ts";
+import Page from "../layouts/Page.astro";
+import { newestFirst } from "../lib/resume.ts";
+---
+
+<Page title={`About · ${profile.name}`} description={profile.summary}>
+  <nav class="page-nav" aria-label="Site">
+    <a href="/?at=office">← Back to the office</a>
+    <a href="/blog/">Blog</a>
+    <a href="/resume/">Resume</a>
+  </nav>
+
+  <h1>{profile.name}</h1>
+  <p class="title">{profile.title} · {profile.location}</p>
+  <p>{profile.summary}</p>
+  {pageIntro.lines.map((line) => <p>{line}</p>)}
+
+  <section aria-labelledby="about-work">
+    <h2 id="about-work">Work</h2>
+    {
+      newestFirst(jobs).map((job) => (
+        <article class="item">
+          <StopContent type="job" id={job.id} titleId={`about-job-${job.id}`} level={3} />
+        </article>
+      ))
+    }
+  </section>
+
+  <section aria-labelledby="about-projects">
+    <h2 id="about-projects">Projects</h2>
+    {
+      projects.map((project) => (
+        <article class="item">
+          <StopContent type="project" id={project.id} titleId={`about-project-${project.id}`} level={3} />
+        </article>
+      ))
+    }
+  </section>
+
+  <section aria-labelledby="about-talks">
+    <h2 id="about-talks">Talks</h2>
+    {
+      talks.map((talk) => (
+        <article class="item">
+          <StopContent type="talk" id={talk.id} titleId={`about-talk-${talk.id}`} level={3} />
+        </article>
+      ))
+    }
+  </section>
+
+  <Elsewhere id="about-elsewhere" />
+</Page>
+
+<style>
+  nav {
+    margin-bottom: 1.5rem;
+  }
+
+  .title {
+    margin-top: -0.25em;
+    font-family: var(--pixel);
+    font-size: 1.15rem;
+  }
+
+  .item {
+    margin-bottom: 2rem;
+  }
+
+  .item :global(h3) {
+    margin-top: 0;
+  }
+
+  .item :global(.panel-meta) {
+    margin-bottom: 0.25em;
+    font-family: var(--pixel);
+  }
+
+  .item :global(.panel-status) {
+    display: inline-block;
+    margin: 0.25em 0 0.75em;
+    padding: 0 0.5em;
+    background: var(--ink);
+    color: var(--cream);
+    font-family: var(--pixel);
+    font-size: 0.9rem;
+  }
+
+  .item :global(.panel-links) {
+    list-style: none;
+    padding-left: 0;
+  }
+
+  @media print {
+    nav,
+    :global(.skip-link) {
+      display: none;
+    }
+  }
+</style>

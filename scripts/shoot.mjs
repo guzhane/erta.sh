@@ -15,6 +15,12 @@
 //       --page-colors checks the whole viewport screenshot instead of the canvas: colors covering more than 0.5% of
 //       the pixels must be ink or cream (text antialiasing adds a few in-between colors, which are only reported).
 //
+//       --no-js loads the page with JavaScript off (Emulation.setScriptExecutionDisabled), --full captures the whole page
+//       (not just the viewport), --reduced-motion emulates prefers-reduced-motion: reduce, --hide SELECTOR (repeatable)
+//       hides elements, for example the speech bubble or the dev toolbar, and --exact makes any viewport pixel that is not
+//       ink or cream fail (use it with --page-colors; text antialiasing would fail it, so hide the HTML text first).
+//   node scripts/shoot.mjs public 1200x630 --url http://localhost:4321/ --name og --hide .bubble --hide .controls --hide astro-dev-toolbar --page-colors --exact
+//
 // Exits non-zero if the canvas contains any color other than ink and cream.
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -38,13 +44,20 @@ const delay = Number(flag("--delay") ?? 600);
 const clicks = [];
 for (let c = flag("--click"); c; c = flag("--click")) clicks.push(c);
 const name = flag("--name");
+const hides = [];
+for (let hide = flag("--hide"); hide; hide = flag("--hide")) hides.push(hide);
+const bools = ["--mobile", "--page-colors", "--no-js", "--full", "--reduced-motion", "--exact"];
 const pageColors = args.includes("--page-colors");
 const mobile = args.includes("--mobile");
-const [outDir, size] = args.filter((a) => a !== "--mobile" && a !== "--page-colors");
+const noJs = args.includes("--no-js");
+const full = args.includes("--full");
+const reducedMotion = args.includes("--reduced-motion");
+const exact = args.includes("--exact");
+const [outDir, size] = args.filter((a) => !bools.includes(a));
 const match = size?.match(/^(\d+)x(\d+)(?:@(\d+(?:\.\d+)?))?$/);
 if (!outDir || !match) {
   console.error(
-    "usage: node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS] [--press KEY ...] [--tap SELECTOR] [--delay MS] [--click SELECTOR] [--name NAME] [--page-colors]",
+    "usage: node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS] [--press KEY ...] [--tap SELECTOR] [--delay MS] [--click SELECTOR] [--name NAME] [--page-colors] [--no-js] [--full] [--reduced-motion] [--hide SELECTOR] [--exact]",
   );
   process.exit(2);
 }
@@ -86,9 +99,22 @@ if (mobile) {
   // Make `(pointer: coarse)` match, like a phone.
   await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
 }
+if (noJs) await send("Emulation.setScriptExecutionDisabled", { value: true });
+if (reducedMotion) {
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+}
 await send("Page.enable");
 await send("Page.navigate", { url });
 await sleep(2000);
+if (hides.length) {
+  await send("Runtime.evaluate", {
+    expression: `(() => {
+      const style = document.createElement("style");
+      style.textContent = ${JSON.stringify(hides.map((h) => `${h} { display: none !important; }`).join("\n"))};
+      document.head.append(style);
+    })()`,
+  });
+}
 
 for (const [key, ms] of holds) {
   await send("Input.dispatchKeyEvent", { type: "keyDown", key });
@@ -157,7 +183,19 @@ const { result } = await send("Runtime.evaluate", {
     return [...colors];
   })()`,
 });
-const { data } = await send("Page.captureScreenshot", { format: "png" });
+let capture = { format: "png" };
+if (full) {
+  // Resize the viewport to the whole document so the screenshot is the full page.
+  const { result: size2 } = await send("Runtime.evaluate", {
+    returnByValue: true,
+    expression: "[document.documentElement.scrollWidth, document.documentElement.scrollHeight]",
+  });
+  const [fw, fh] = size2.value;
+  await send("Emulation.setDeviceMetricsOverride", { width: fw, height: fh, deviceScaleFactor: +dpr, mobile });
+  await sleep(300);
+  capture = { format: "png" };
+}
+const { data } = await send("Page.captureScreenshot", capture);
 const file = join(outDir, `${name ?? `${w}x${h}${mobile ? "-mobile" : ""}`}.png`);
 writeFileSync(file, Buffer.from(data, "base64"));
 
@@ -189,7 +227,7 @@ if (pageColors) {
   const { total, counts } = counted.value;
   const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   const big = entries.filter(([, n]) => n / total > 0.005);
-  const stray = big.filter(([c]) => !ALLOWED.has(c));
+  const stray = (exact ? entries : big).filter(([c]) => !ALLOWED.has(c));
   const minor = entries.length - big.length;
   console.log(
     `page colors over 0.5%: ${big.map(([c, n]) => `${c} (${((n / total) * 100).toFixed(1)}%)`).join(" | ")}; ${minor} minor (antialiasing)`,
@@ -204,7 +242,7 @@ chrome.kill();
 
 console.log(file);
 if (pageFail) process.exit(1);
-const extra = (result.value ?? []).filter((c) => !ALLOWED.has(c));
+const extra = noJs ? [] : (result.value ?? []).filter((c) => !ALLOWED.has(c));
 if (extra.length) {
   console.error(`canvas has ${extra.length} color(s) besides ink and cream: ${extra.slice(0, 5).join(" | ")}`);
   process.exit(1);

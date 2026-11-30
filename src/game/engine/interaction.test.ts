@@ -1,7 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { closePanel, enterRange, idleInteraction, nearestInteractable, openPanel, promptVisible } from "./interaction.ts";
+import {
+  announcement,
+  closePanel,
+  enterRange,
+  idleInteraction,
+  nearestInteractable,
+  openPanel,
+  promptVisible,
+} from "./interaction.ts";
+
+test("announcement names the stop and what E does, and is empty with nothing near", () => {
+  assert.equal(announcement(undefined), "");
+  assert.equal(announcement({ kind: "building", label: "Reyz" }), "Reyz. Press E to open.");
+  assert.equal(announcement({ kind: "door", label: "Office" }), "Office. Press E to go through.");
+});
 
 const stops = [
   { id: "intro", centerX: 300, kind: "bubble" },

@@ -2,8 +2,12 @@
 import "@fontsource/pixelify-sans/400.css";
 import "@fontsource/pixelify-sans/700.css";
 import Desktop from "../components/Desktop.astro";
+import Elsewhere from "../components/Elsewhere.astro";
 import Panel from "../components/Panel.astro";
-import { intro } from "../data/intro.ts";
+import SeoHead from "../components/SeoHead.astro";
+import { intro, pageIntro } from "../data/intro.ts";
+import { jobs } from "../data/jobs.ts";
+import { profile } from "../data/profile.ts";
 import { OFFICE_STOPS } from "../game/levels/office.ts";
 import { STOPS } from "../game/levels/outside.ts";
 
@@ -11,25 +15,46 @@ import { STOPS } from "../game/levels/outside.ts";
 const panelStops = [...STOPS, ...OFFICE_STOPS].filter(
   (stop) => stop.kind !== "bubble" && stop.kind !== "door" && stop.id !== "computer",
 );
+// Without JS the panels are the page: grouped under a heading each, in the order you walk past them.
+const groups = [
+  { id: "work", title: "Work", stops: panelStops.filter((stop) => stop.content.type === "job") },
+  { id: "projects", title: "Projects", stops: panelStops.filter((stop) => stop.content.type === "project") },
+  { id: "talks", title: "Talks", stops: panelStops.filter((stop) => stop.content.type === "talk") },
+];
+const secrets = panelStops.filter((stop) => stop.content.type === "note");
+
+const title = `${profile.name} \u00b7 ${profile.title}`;
+const employer = jobs.find((job) => job.id === "reyz");
+const person = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  name: profile.name,
+  jobTitle: profile.title,
+  url: `${profile.site}/`,
+  sameAs: profile.links.map((link) => link.url),
+  ...(employer && { worksFor: { "@type": "Organization", name: employer.company, url: employer.url } }),
+};
 ---
 
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="generator" content={Astro.generator} />
-		<meta name="description" content="Oguzhan Ertas, AI Engineer. A walk through my work, projects, talks and writing." />
-		<title>Oguzhan Ertas</title>
+		<SeoHead title={title} description={profile.summary} />
+		<script type="application/ld+json" set:html={JSON.stringify(person)} />
 		<script is:inline>document.documentElement.classList.add("js");</script>
 	</head>
 	<body>
-		<h1 class="sr-only">Oguzhan Ertas</h1>
+		<a class="skip-link" href="/about/">Skip the game, read it as a page</a>
+		<h1 class="page-title">{profile.name}</h1>
 		<p class="sr-only">
-			Use A and D or the left and right arrow keys to move. Use W, Space, or the up arrow to jump. Near a sign, press E or
-			Enter to open it, and Escape to close it.
+			This is a small platformer. Use A and D or the left and right arrow keys to move. Use W, Space, or the up arrow to
+			jump. Near a sign, press E or Enter to open it, and Escape to close it. The game says aloud what you are next to.
+			To skip the game and read everything as a plain page, use the first link on this page, or go to the About page.
 		</p>
 		<div id="game-focus" class="sr-only" tabindex="-1" role="group" aria-label="Game"></div>
+		<p id="game-status" class="sr-only" role="status" aria-live="polite"></p>
 		<canvas id="scene" aria-hidden="true"></canvas>
 		<div id="controls" class="scene-label controls is-hidden" aria-hidden="true">
 			<span><kbd>A</kbd><kbd>D</kbd> move</span>
@@ -56,6 +81,12 @@ const panelStops = [...STOPS, ...OFFICE_STOPS].filter(
 			</div>
 		</div>
 
+		<div class="panel plain-only">
+			<div class="panel-body">
+				{pageIntro.lines.map((line) => <p>{line}</p>)}
+			</div>
+		</div>
+
 		<section class="stops" aria-label="Introduction">
 			<article class="bubble" data-stop="intro">
 				<h2>{intro.heading}</h2>
@@ -63,9 +94,23 @@ const panelStops = [...STOPS, ...OFFICE_STOPS].filter(
 			</article>
 		</section>
 
-		<section class="panels" aria-label="Work, projects, talks and the office">
-			{panelStops.map((stop) => <Panel stop={stop} />)}
-		</section>
+		<div class="panels">
+			{
+				groups.map((group) => (
+					<div class="panel-group">
+						<h2 class="group-title">{group.title}</h2>
+						{group.stops.map((stop) => <Panel stop={stop} />)}
+					</div>
+				))
+			}
+			{secrets.map((stop) => <Panel stop={stop} />)}
+		</div>
+
+		<div class="panel plain-only">
+			<div class="panel-body">
+				<Elsewhere />
+			</div>
+		</div>
 
 		<Desktop />
 	</body>
@@ -78,7 +123,8 @@ const panelStops = [...STOPS, ...OFFICE_STOPS].filter(
 		--px: 4px;
 	}
 
-	/* Without JS the page scrolls and shows everything: the canvas is only a backdrop. */
+	/* Without JS the page scrolls and reads top to bottom: the name, the intro, Work, Projects, Talks and the links.
+	   The canvas, touch buttons, desktop and the secret roof note are not part of it. */
 	html:not(.js) body {
 		position: static;
 		overflow: auto;
@@ -91,12 +137,66 @@ const panelStops = [...STOPS, ...OFFICE_STOPS].filter(
 
 	html:not(.js) #scene,
 	html:not(.js) .controls,
-	html:not(.js) .touch {
+	html:not(.js) .touch,
+	html:not(.js) .skip-link,
+	html:not(.js) .stops,
+	html:not(.js) .panel[data-secret] {
 		display: none;
 	}
 
-	html:not(.js) .bubble {
-		margin: 24px auto;
+	html:not(.js) .page-title,
+	.group-title {
+		margin: 32px 16px 0;
+		color: var(--ink);
+		font-family: "Pixelify Sans", system-ui, sans-serif;
+		font-weight: 700;
+		line-height: 1.1;
+		text-align: center;
+	}
+
+	html:not(.js) .page-title {
+		font-size: 36px;
+	}
+
+	.group-title {
+		font-size: 28px;
+	}
+
+	/* With JS the name stays for screen readers, and the group headings and plain links list (which only make the
+	   panels read as a page) are left out of the accessibility tree. */
+	.js .page-title {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	.js .group-title,
+	.js .plain-only {
+		display: none;
+	}
+
+	/* The first thing Tab reaches: hidden until focused. */
+	.skip-link {
+		position: fixed;
+		z-index: 20;
+		left: 16px;
+		top: -100px;
+		padding: 6px 12px;
+		background: var(--ink);
+		color: var(--cream);
+		font: 700 16px/24px "Pixelify Sans", system-ui, sans-serif;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.skip-link:focus {
+		top: 16px;
+		outline: 2px solid var(--cream);
+		outline-offset: -5px;
 	}
 
 	html,

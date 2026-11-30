@@ -1,0 +1,75 @@
+---
+// The text of one stop: a job, a project, a talk or the roof note. Rendered from src/data/ and shared by the game's
+// panels (Panel.astro, h3 under the group heading) and the plain /about page, so both say the same thing.
+import { jobs } from "../data/jobs.ts";
+import { projects } from "../data/projects.ts";
+import { roofNote } from "../data/secrets.ts";
+import { talks } from "../data/talks.ts";
+
+interface Props {
+  type: "job" | "project" | "talk" | "note";
+  id: string;
+  /** The id of the heading, for aria-labelledby. */
+  titleId: string;
+  /** The heading level. */
+  level?: 2 | 3;
+  /** The heading can take focus by script (the game moves focus to it when a panel opens). */
+  focusable?: boolean;
+}
+
+const { type, id, titleId, level = 3, focusable = false } = Astro.props;
+const Heading = `h${level}` as "h2" | "h3";
+const tabindex = focusable ? -1 : undefined;
+
+const job = type === "job" ? jobs.find((item) => item.id === id) : undefined;
+const project = type === "project" ? projects.find((item) => item.id === id) : undefined;
+const talk = type === "talk" ? talks.find((item) => item.id === id) : undefined;
+---
+
+{
+  job && (
+    <>
+      <Heading id={titleId} tabindex={tabindex} data-panel-title>{job.company}</Heading>
+      <p class="panel-meta">
+        {job.role}
+        {job.previousRole && <span> (promoted from {job.previousRole})</span>}
+      </p>
+      <p class="panel-meta">{job.dates}</p>
+      <ul>{job.points.map((point) => <li>{point}</li>)}</ul>
+      {job.url && <p><a href={job.url} target="_blank" rel="noopener">{job.url.replace(/^https?:\/\/(www\.)?/, "")}</a></p>}
+    </>
+  )
+}
+{
+  project && (
+    <>
+      <Heading id={titleId} tabindex={tabindex} data-panel-title>{project.name}</Heading>
+      <p class="panel-meta">{project.tagline}</p>
+      <p class="panel-status">{project.status}</p>
+      <p>{project.summary}</p>
+      <ul>{project.points.map((point) => <li>{point}</li>)}</ul>
+      <p class="panel-meta">Built with {project.stack.join(", ")}.</p>
+      {project.url && <p><a href={project.url} target="_blank" rel="noopener">{project.linkLabel ?? project.url}</a></p>}
+    </>
+  )
+}
+{
+  talk && (
+    <>
+      <Heading id={titleId} tabindex={tabindex} data-panel-title>{talk.title}</Heading>
+      <p class="panel-meta">{talk.event}, {talk.year}</p>
+      <p>{talk.summary}</p>
+      <ul class="panel-links">
+        {talk.links.map((link) => <li><a href={link.url} target="_blank" rel="noopener">{link.label}</a></li>)}
+      </ul>
+    </>
+  )
+}
+{
+  type === "note" && (
+    <>
+      <Heading id={titleId} tabindex={tabindex} data-panel-title>{roofNote.heading}</Heading>
+      {roofNote.lines.map((line) => <p>{line}</p>)}
+    </>
+  )
+}
