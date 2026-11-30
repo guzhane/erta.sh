@@ -1,10 +1,12 @@
-// Starts the game: canvas, input, the loop, and the speech bubbles over the character.
+// Starts the game: canvas, input, the loop, the speech bubbles over the character, and the stop panels (E to open).
 
 import { drawLeftWall, drawShore } from "./art/boundaries.ts";
 import { jumpFall, jumpRise, palette, side, walk } from "./art/character.ts";
 import { drawMarker } from "./art/markers.ts";
+import { drawPrompt } from "./art/prompt.ts";
 import { CLOUD_BAND, CLOUDS, createGround, createScenery, GROUND_LIP, LAYER_MARGIN, skyWash } from "./art/scenery.ts";
 import { drawSignpost } from "./art/signpost.ts";
+import { closePanel, enterRange, idleInteraction, nearestInteractable, openPanel, promptVisible } from "./engine/interaction.ts";
 import {
   activeStop,
   cameraForPlayer,
@@ -25,7 +27,6 @@ import {
   SIGN_LEFT,
   SIGN_RIGHT,
   SIGNPOST_X,
-  START_X,
   STOP_RANGE,
   STOPS,
   startXFromSearch,
@@ -44,6 +45,10 @@ const MIN_VIEW_W = 160;
 const MIN_VIEW_H = 200;
 // Highest the ground line may sit on screen, as a fraction of screen height.
 const GROUND_SCREEN_RATIO = 0.76;
+// Rows between the ground and the tip of the "E" prompt's pointer.
+const PROMPT_TIP = 58;
+const REOPEN_GUARD_MS = 250;
+const FOCUSABLE = "a[href], button:not([disabled])";
 
 function mirrored(src: HTMLCanvasElement): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
@@ -65,9 +70,11 @@ function interactiveTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && Boolean(target.closest("a, button, input, textarea, select, [contenteditable='true']"));
 }
 
-export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[]) {
+export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], panels: HTMLElement[]) {
   const ctx = context2d(canvas);
   const prompt = document.getElementById("controls");
+  // Where focus goes when a panel closes: the canvas is not focusable, so a hidden focusable region stands in for the game.
+  const gameFocus = document.getElementById("game-focus") ?? document.body;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const standing = bothWays(side);
@@ -89,6 +96,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[]) {
   let walked = 0;
   let previousTime = 0;
   let openStop: string | null = null;
+  let interaction = idleInteraction;
+  let closedAt = Number.NEGATIVE_INFINITY;
   let jumpPressed = false;
   let dropPressed = false;
 
@@ -160,7 +169,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[]) {
     const time = now / 1000;
     const delta = previousTime ? time - previousTime : 0;
     previousTime = time;
-    const direction = interactiveTarget(document.activeElement) ? 0 : movementDirection(keys);
+    const direction = interaction.open !== null || interactiveTarget(document.activeElement) ? 0 : movementDirection(keys);
     const previousX = player.x;
     player = stepPlayer(player, { horizontal: direction, jumpPressed, jumpHeld: jumpHeld(keys), dropPressed }, delta, PLATFORMS, {
       minX: PLAY_MIN,
@@ -198,12 +207,77 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[]) {
     const feetY = Math.round(artY + player.y);
     ctx.drawImage(sprite, heroX, feetY - sprite.height);
 
-    const stop = activeStop(STOPS, player.x, STOP_RANGE);
-    updateBubbles(stop?.id ?? null, heroX + HERO_HALF_W, feetY - sprite.height);
+    interaction = enterRange(interaction, nearestInteractable(STOPS, player.x, STOP_RANGE)?.id ?? null);
+    const nearStop = STOPS.find((item) => item.id === interaction.near);
+    if (nearStop && promptVisible(interaction)) {
+      const bob = reducedMotion.matches ? 0 : Math.floor(time * 2) % 2;
+      drawPrompt(ctx, offsetX + nearStop.centerX, artY + GROUND_Y - PROMPT_TIP - bob);
+    }
+
+    const bubbleStops = STOPS.filter((item) => item.kind === "bubble");
+    const bubbleStop = interaction.open === null ? activeStop(bubbleStops, player.x, STOP_RANGE) : undefined;
+    updateBubbles(bubbleStop?.id ?? null, heroX + HERO_HALF_W, feetY - sprite.height);
     requestAnimationFrame(frame);
   }
 
+  function panelFor(id: string | null) {
+    return panels.find((panel) => panel.dataset.panel === id);
+  }
+
+  function open() {
+    // The keypress that just closed a panel (Esc, or Enter on the close button) must not reopen it.
+    if (performance.now() - closedAt < REOPEN_GUARD_MS) return;
+    const next = openPanel(interaction);
+    const panel = panelFor(next.open);
+    if (!panel) return;
+    interaction = next;
+    clearKeys();
+    panel.classList.add("is-open");
+    panel.querySelector<HTMLElement>("h2")?.focus();
+  }
+
+  function close() {
+    const panel = panelFor(interaction.open);
+    interaction = closePanel(interaction);
+    closedAt = performance.now();
+    panel?.classList.remove("is-open");
+    gameFocus.focus();
+  }
+
+  // Keys while a panel is open: Esc closes, Tab stays inside, everything else (including game keys and E)
+  // is left to the page, so arrows and space scroll the panel and nothing moves the character.
+  function pressInPanel(event: KeyboardEvent) {
+    const panel = panelFor(interaction.open);
+    if (!panel) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    const active = document.activeElement;
+    const index = active instanceof HTMLElement ? items.indexOf(active) : -1;
+    const last = items.length - 1;
+    if (event.shiftKey && index <= 0) {
+      event.preventDefault();
+      items[last]?.focus();
+    } else if (!event.shiftKey && (index === last || !panel.contains(active))) {
+      event.preventDefault();
+      items[0]?.focus();
+    }
+  }
+
   function press(event: KeyboardEvent) {
+    if (interaction.open !== null) {
+      pressInPanel(event);
+      return;
+    }
+    const interact = event.key === "Enter" || event.key.toLowerCase() === "e";
+    if (interact && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !interactiveTarget(event.target)) {
+      open();
+      return;
+    }
     if (!isGameKey(event.key) || interactiveTarget(event.target)) return;
     event.preventDefault();
     const wasHeld = keys.has(event.key.toLowerCase());
@@ -213,7 +287,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[]) {
   }
 
   function release(event: KeyboardEvent) {
-    if (!isGameKey(event.key)) return;
+    if (interaction.open !== null || !isGameKey(event.key)) return;
     event.preventDefault();
     updateMovementKeys(keys, event.key, false);
   }
@@ -222,6 +296,10 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[]) {
     player = clearControlIntent(keys, player);
     jumpPressed = false;
     dropPressed = false;
+  }
+
+  for (const panel of panels) {
+    panel.querySelector("[data-panel-close]")?.addEventListener("click", close);
   }
 
   resize();

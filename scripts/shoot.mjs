@@ -1,11 +1,12 @@
 // Screenshots the running site in headless Chromium, the way a visitor sees it, and checks that the game
 // canvas holds only the two allowed colors. Uses the DevTools protocol directly (no dependencies).
 //
-//   node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS ...]
+//   node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS ...] [--press KEY]
 //
 //   node scripts/shoot.mjs shots 1440x900
 //   node scripts/shoot.mjs shots 390x844@3 --mobile
 //   node scripts/shoot.mjs shots 1440x900 --hold d=1500        # walk right for 1.5 s first
+//   node scripts/shoot.mjs shots 1440x900 --url http://localhost:4321/?x=600 --press e   # tap E after loading and holds
 //   node scripts/shoot.mjs shots 1440x900 --url http://localhost:4321/?x=900   # start at world x 900 (any stop)
 //
 // Exits non-zero if the canvas contains any color other than ink and cream.
@@ -23,11 +24,14 @@ const flag = (name) => {
 const url = flag("--url") ?? "http://localhost:4321/";
 const holds = [];
 for (let h = flag("--hold"); h; h = flag("--hold")) holds.push(h.split("="));
+const press = flag("--press");
 const mobile = args.includes("--mobile");
 const [outDir, size] = args.filter((a) => a !== "--mobile");
 const match = size?.match(/^(\d+)x(\d+)(?:@(\d+(?:\.\d+)?))?$/);
 if (!outDir || !match) {
-  console.error("usage: node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS]");
+  console.error(
+    "usage: node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS] [--press KEY]",
+  );
   process.exit(2);
 }
 const [, w, h, dpr = "1"] = match;
@@ -72,6 +76,12 @@ for (const [key, ms] of holds) {
   await send("Input.dispatchKeyEvent", { type: "keyDown", key });
   await sleep(Number(ms));
   await send("Input.dispatchKeyEvent", { type: "keyUp", key });
+  await sleep(600);
+}
+
+if (press) {
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: press, text: press.length === 1 ? press : undefined });
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key: press });
   await sleep(600);
 }
 

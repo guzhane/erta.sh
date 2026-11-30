@@ -33,6 +33,20 @@ Adding a stop means adding an entry there, plus a drawing: `art/markers.ts` draw
 to be replaced by real art. Parallax layers in `art/scenery.ts` are sized from `WORLD_W` and place scenery by
 world x (`layerX`). `?x=<number>` starts the walk at that world x (for screenshots).
 
+## Interaction
+
+`engine/interaction.ts` is pure logic: the nearest non-bubble stop in range, and a small state (`near`, `open`) with
+`enterRange`, `openPanel` (only with a prompt showing) and `closePanel`. The game draws the key-cap prompt
+(`art/prompt.ts`) above that stop. E or Enter opens its panel, Esc or the close button closes it, and the prompt returns
+while the player is still in range (a short guard stops the closing keypress from reopening it). The intro bubble still
+opens on approach with no key.
+
+Panels are `src/components/Panel.astro`, rendered from `src/data/` for every non-bubble stop and keyed by
+`data-panel="<stop id>"`; the game only toggles `.is-open` and focus. The office door's panel is a placeholder until
+ticket 09. While open, movement is paused and keys cleared, focus moves to the panel heading and Tab is trapped. On close
+focus returns to the hidden focusable `#game-focus` region (the canvas can't take focus). Without JS the panels are
+plain sections of the page. `scripts/shoot.mjs --press e` opens a panel for screenshots.
+
 ## Normal pages
 
 `/blog`, `/blog/<slug>` and `/resume` are ordinary pages, not part of the game. Posts are MDX files in
@@ -49,7 +63,7 @@ white with external link URLs shown.
 
 ## Planned
 
-- Interaction: a prompt near objects, then E/Enter or a tap opens a panel.
+- Tap-to-open for phones (ticket 04 adds the action button).
 - On-screen controls for phones.
 - The office interior, and a computer that zooms into a 1-bit desktop (blog, resume, CV, contact).
 - The game reading `?at=office` to start in the office.

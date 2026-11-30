@@ -1,0 +1,215 @@
+---
+// One content panel, opened with E at a stop. Rendered from src/data/ and keyed by the stop's id
+// (data-panel). The game only shows, hides and focuses it. Without JS the panels are plain sections of the page.
+// The office door is a placeholder: ticket 09 swaps it for a scene transition, so only its branch below changes.
+import { jobs } from "../data/jobs.ts";
+import { office } from "../data/office.ts";
+import { projects } from "../data/projects.ts";
+import { talks } from "../data/talks.ts";
+import type { Stop } from "../game/levels/outside.ts";
+
+interface Props {
+  stop: Stop;
+}
+
+const { stop } = Astro.props;
+const { type, id } = stop.content;
+const titleId = `panel-title-${stop.id}`;
+
+const job = type === "job" ? jobs.find((item) => item.id === id) : undefined;
+const project = type === "project" ? projects.find((item) => item.id === id) : undefined;
+const talk = type === "talk" ? talks.find((item) => item.id === id) : undefined;
+---
+
+<section class="panel" data-panel={stop.id} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+	<button class="panel-close" type="button" data-panel-close aria-label="Close">
+		<span aria-hidden="true">X</span>
+	</button>
+	<div class="panel-body">
+		{
+			job && (
+				<>
+					<h2 id={titleId} tabindex="-1">{job.company}</h2>
+					<p class="panel-meta">
+						{job.role}
+						{job.previousRole && <span> (promoted from {job.previousRole})</span>}
+					</p>
+					<p class="panel-meta">{job.dates}</p>
+					<ul>{job.points.map((point) => <li>{point}</li>)}</ul>
+					{job.url && <p><a href={job.url} target="_blank" rel="noopener">{job.url.replace(/^https?:\/\/(www\.)?/, "")}</a></p>}
+				</>
+			)
+		}
+		{
+			project && (
+				<>
+					<h2 id={titleId} tabindex="-1">{project.name}</h2>
+					<p class="panel-meta">{project.tagline}</p>
+					<p class="panel-status">{project.status}</p>
+					<p>{project.summary}</p>
+					<ul>{project.points.map((point) => <li>{point}</li>)}</ul>
+					<p class="panel-meta">Built with {project.stack.join(", ")}.</p>
+					{project.url && <p><a href={project.url} target="_blank" rel="noopener">{project.linkLabel ?? project.url}</a></p>}
+				</>
+			)
+		}
+		{
+			talk && (
+				<>
+					<h2 id={titleId} tabindex="-1">{talk.title}</h2>
+					<p class="panel-meta">{talk.event}, {talk.year}</p>
+					<p>{talk.summary}</p>
+					<ul class="panel-links">
+						{talk.links.map((link) => <li><a href={link.url} target="_blank" rel="noopener">{link.label}</a></li>)}
+					</ul>
+				</>
+			)
+		}
+		{
+			type === "office" && (
+				<>
+					<h2 id={titleId} tabindex="-1">{office.heading}</h2>
+					{office.lines.map((line) => <p>{line}</p>)}
+				</>
+			)
+		}
+	</div>
+</section>
+
+<style is:global>
+	/* A cream card in the same notched ink frame as the speech bubbles. */
+	.panel {
+		position: relative;
+		box-sizing: border-box;
+		width: min(440px, calc(100vw - 32px));
+		margin: 24px auto;
+		background: var(--cream);
+		color: var(--ink);
+		font-family: "Pixelify Sans", system-ui, sans-serif;
+		font-size: 16px;
+		line-height: 1.4;
+		box-shadow:
+			0 calc(var(--px) * -1) 0 0 var(--ink),
+			0 var(--px) 0 0 var(--ink),
+			calc(var(--px) * -1) 0 0 0 var(--ink),
+			var(--px) 0 0 0 var(--ink);
+	}
+
+	.panel-body {
+		padding: 18px 20px 16px;
+	}
+
+	.panel h2 {
+		margin: 0 32px 6px 0;
+		font-size: 24px;
+		font-weight: 700;
+		line-height: 1.1;
+	}
+
+	.panel h2:focus {
+		outline: none;
+	}
+
+	.panel p {
+		margin: 0 0 8px;
+	}
+
+	.panel-meta {
+		font-size: 15px;
+	}
+
+	.panel-status {
+		display: inline-block;
+		padding: 0 6px;
+		background: var(--ink);
+		color: var(--cream);
+		font-size: 14px;
+	}
+
+	.panel ul {
+		margin: 0 0 10px;
+		padding-left: 20px;
+	}
+
+	.panel li {
+		margin-bottom: 4px;
+	}
+
+	.panel .panel-links {
+		list-style: none;
+		padding-left: 0;
+	}
+
+	.panel a {
+		color: var(--ink);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.panel a:focus-visible,
+	.panel-close:focus-visible {
+		outline: 3px solid var(--ink);
+		outline-offset: 3px;
+	}
+
+	.panel-close {
+		position: absolute;
+		top: 10px;
+		right: 12px;
+		width: 28px;
+		height: 28px;
+		padding: 0;
+		border: 0;
+		background: var(--ink);
+		color: var(--cream);
+		font: 700 16px/28px "Pixelify Sans", system-ui, sans-serif;
+		cursor: pointer;
+	}
+
+	/* Without JS the close button does nothing, so hide it. */
+	html:not(.js) .panel-close {
+		display: none;
+	}
+
+	/* With JS the panels sit hidden until the game opens one. They are fixed and centered, and scroll when
+	   taller than the screen. The step transition matches the bubbles. */
+	.js .panel {
+		position: fixed;
+		z-index: 5;
+		top: 50%;
+		left: 50%;
+		margin: 0;
+		visibility: hidden;
+		transform: translate(-50%, calc(-50% + 6px));
+		transition:
+			transform 0.18s steps(3),
+			visibility 0s 0.18s;
+	}
+
+	.js .panel.is-open {
+		visibility: visible;
+		transform: translate(-50%, -50%);
+		transition: transform 0.18s steps(3);
+	}
+
+	/* The body scrolls when taller than the screen; the close button stays put on the card. */
+	.js .panel-body {
+		max-height: calc(100vh - 56px);
+		max-height: calc(100dvh - 56px);
+		box-sizing: border-box;
+		overflow-y: auto;
+	}
+
+	@media (max-width: 480px) {
+		.js .panel {
+			width: calc(100vw - 32px);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.js .panel,
+		.js .panel.is-open {
+			transition: none;
+		}
+	}
+</style>

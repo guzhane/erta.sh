@@ -1,7 +1,11 @@
 ---
 import "@fontsource/pixelify-sans/400.css";
 import "@fontsource/pixelify-sans/700.css";
+import Panel from "../components/Panel.astro";
 import { intro } from "../data/intro.ts";
+import { STOPS } from "../game/levels/outside.ts";
+
+const panelStops = STOPS.filter((stop) => stop.kind !== "bubble");
 ---
 
 <html lang="en">
@@ -17,12 +21,15 @@ import { intro } from "../data/intro.ts";
 	<body>
 		<h1 class="sr-only">Oguzhan Ertas</h1>
 		<p class="sr-only">
-			Use A and D or the left and right arrow keys to move. Use W, Space, or the up arrow to jump.
+			Use A and D or the left and right arrow keys to move. Use W, Space, or the up arrow to jump. Near a sign, press E or
+			Enter to open it, and Escape to close it.
 		</p>
+		<div id="game-focus" class="sr-only" tabindex="-1" role="group" aria-label="Game"></div>
 		<canvas id="scene" aria-hidden="true"></canvas>
 		<div id="controls" class="scene-label controls is-hidden" aria-hidden="true">
 			<span><kbd>A</kbd><kbd>D</kbd> move</span>
 			<span><kbd>W</kbd> jump</span>
+			<span><kbd>E</kbd> interact</span>
 		</div>
 
 		<section class="stops" aria-label="Introduction">
@@ -30,6 +37,10 @@ import { intro } from "../data/intro.ts";
 				<h2>{intro.heading}</h2>
 				{intro.lines.map((line) => <p>{line}</p>)}
 			</article>
+		</section>
+
+		<section class="panels" aria-label="Work, projects and talks">
+			{panelStops.map((stop) => <Panel stop={stop} />)}
 		</section>
 	</body>
 </html>
@@ -39,6 +50,26 @@ import { intro } from "../data/intro.ts";
 		--ink: #1b1b1b;
 		--cream: #f2ead8;
 		--px: 4px;
+	}
+
+	/* Without JS the page scrolls and shows everything: the canvas is only a backdrop. */
+	html:not(.js) body {
+		position: static;
+		overflow: auto;
+	}
+
+	html:not(.js),
+	html:not(.js) body {
+		height: auto;
+	}
+
+	html:not(.js) #scene,
+	html:not(.js) .controls {
+		display: none;
+	}
+
+	html:not(.js) .bubble {
+		margin: 24px auto;
 	}
 
 	html,
@@ -192,5 +223,6 @@ import { intro } from "../data/intro.ts";
 	startGame(
 		document.getElementById("scene") as HTMLCanvasElement,
 		[...document.querySelectorAll<HTMLElement>("[data-stop]")],
+		[...document.querySelectorAll<HTMLElement>("[data-panel]")],
 	);
 </script>
