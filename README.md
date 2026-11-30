@@ -1,0 +1,52 @@
+# erta.sh
+
+The portfolio of Oguzhan Ertas, built as a small two-color pixel-art platformer. You walk right through his work, projects and talks, or left into his office, where the computer holds the blog, resume and contact details.
+
+Everything on screen is **ink `#1b1b1b`** and **cream `#f2ead8`**. Shading comes from ordered dithering, never from a third color.
+
+> Work in progress. The live site will be at [erta.sh](https://erta.sh).
+
+## Running it
+
+Needs Node 24+ and pnpm.
+
+```sh
+pnpm install
+pnpm dev          # http://localhost:4321
+pnpm check        # lint, typecheck, tests and build: what CI runs
+```
+
+| Command                          | What it does                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------- |
+| `pnpm dev`                       | Dev server                                                                                  |
+| `pnpm build` / `pnpm preview`    | Static build into `dist/`, and serve it                                                     |
+| `pnpm test`                      | Unit tests (`node --test`)                                                                  |
+| `pnpm lint` / `pnpm format`      | Biome lint, or lint and fix                                                                 |
+| `pnpm typecheck`                 | `astro check`                                                                               |
+| `pnpm shoot <dir> <w>x<h>[@dpr]` | Screenshot the running site in headless Chromium; fails if a frame has more than two colors |
+
+## How it's built
+
+[Astro](https://astro.build) with no UI framework. The game is plain TypeScript drawing on a `<canvas>`, while all readable content is real HTML, so it stays accessible, indexable and usable without JavaScript.
+
+```
+src/
+  pages/        routes (the game at /, and later /blog and /resume)
+  data/         the content: jobs, projects, talks, profile
+  game/
+    main.ts     start-up: canvas, input, the loop, speech bubbles
+    engine/     physics, input, camera
+    render/     palette, dithering, sprites, pixel font, canvas helpers
+    art/        everything drawn: the character, scenery, signpost, logos
+    levels/     level definitions: where things are
+docs/           architecture and art-style notes
+scripts/        tooling (screenshots)
+```
+
+More detail is in [docs/architecture.md](docs/architecture.md) and [docs/art-style.md](docs/art-style.md).
+
+## License
+
+- **Code:** [MIT](LICENSE). Use the engine, the dithering and anything else you like.
+- **Content** (writing, blog posts, the CV, the character and the artwork): [CC BY-NC 4.0](CONTENT-LICENSE.md).
+- **Company logos** belong to their owners and are shown only to identify past employers.

@@ -1,0 +1,100 @@
+// Screenshots the running site in headless Chromium, the way a visitor sees it, and checks that the game
+// canvas holds only the two allowed colors. Uses the DevTools protocol directly (no dependencies).
+//
+//   node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS ...]
+//
+//   node scripts/shoot.mjs shots 1440x900
+//   node scripts/shoot.mjs shots 390x844@3 --mobile
+//   node scripts/shoot.mjs shots 1440x900 --hold d=1500        # walk right for 1.5 s first
+//
+// Exits non-zero if the canvas contains any color other than ink and cream.
+import { spawn } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const ALLOWED = new Set(["27,27,27,255", "242,234,216,255"]);
+
+const args = process.argv.slice(2);
+const flag = (name) => {
+  const i = args.indexOf(name);
+  return i === -1 ? undefined : args.splice(i, 2)[1];
+};
+const url = flag("--url") ?? "http://localhost:4321/";
+const holds = [];
+for (let h = flag("--hold"); h; h = flag("--hold")) holds.push(h.split("="));
+const mobile = args.includes("--mobile");
+const [outDir, size] = args.filter((a) => a !== "--mobile");
+const match = size?.match(/^(\d+)x(\d+)(?:@(\d+(?:\.\d+)?))?$/);
+if (!outDir || !match) {
+  console.error("usage: node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS]");
+  process.exit(2);
+}
+const [, w, h, dpr = "1"] = match;
+
+mkdirSync(outDir, { recursive: true });
+const port = 9300 + Math.floor(Math.random() * 500);
+const chrome = spawn(
+  process.env.CHROMIUM ?? "chromium",
+  ["--headless=new", "--disable-gpu", "--hide-scrollbars", `--remote-debugging-port=${port}`, "about:blank"],
+  { stdio: "ignore" },
+);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let target;
+for (let i = 0; i < 50 && !target; i++) {
+  await sleep(100);
+  target = await fetch(`http://127.0.0.1:${port}/json/list`)
+    .then((r) => r.json())
+    .then((list) => list.find((t) => t.type === "page"))
+    .catch(() => null);
+}
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener("open", r));
+let id = 0;
+const pending = new Map();
+ws.addEventListener("message", (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.id && pending.has(msg.id)) pending.get(msg.id)(msg.result);
+});
+const send = (method, params = {}) =>
+  new Promise((resolve) => {
+    pending.set(++id, resolve);
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+
+await send("Emulation.setDeviceMetricsOverride", { width: +w, height: +h, deviceScaleFactor: +dpr, mobile });
+await send("Page.enable");
+await send("Page.navigate", { url });
+await sleep(2000);
+
+for (const [key, ms] of holds) {
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key });
+  await sleep(Number(ms));
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key });
+  await sleep(600);
+}
+
+const { result } = await send("Runtime.evaluate", {
+  returnByValue: true,
+  expression: `(() => {
+    const c = document.querySelector("canvas");
+    if (!c) return null;
+    const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    const colors = new Set();
+    for (let i = 0; i < d.length; i += 4) colors.add(d[i] + "," + d[i + 1] + "," + d[i + 2] + "," + d[i + 3]);
+    return [...colors];
+  })()`,
+});
+const { data } = await send("Page.captureScreenshot", { format: "png" });
+const file = join(outDir, `${w}x${h}${mobile ? "-mobile" : ""}.png`);
+writeFileSync(file, Buffer.from(data, "base64"));
+ws.close();
+chrome.kill();
+
+console.log(file);
+const extra = (result.value ?? []).filter((c) => !ALLOWED.has(c));
+if (extra.length) {
+  console.error(`canvas has ${extra.length} color(s) besides ink and cream: ${extra.slice(0, 5).join(" | ")}`);
+  process.exit(1);
+}
+console.log(result.value ? "colors: ink and cream only" : "no canvas on this page");

@@ -1,0 +1,21 @@
+# build output
+dist/
+# generated types
+.astro/
+
+# dependencies
+node_modules/
+
+# logs
+*.log
+
+# environment variables
+.env
+.env.*
+
+# OS and editor files
+.DS_Store
+.idea/
+
+# Private backlog: lives outside the public repo until it moves to a private GitHub Project.
+docs/tickets/

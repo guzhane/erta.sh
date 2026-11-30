@@ -1,0 +1,36 @@
+# Architecture
+
+## Two layers
+
+1. **The world** is a `<canvas>` drawn at low resolution and scaled up by a whole number, so pixels stay square
+   and crisp. `src/game/main.ts` sizes it so at least about 160×200 art pixels are visible on any screen, and
+   lifts the ground on tall phone screens.
+2. **The content** is HTML rendered by Astro from `src/data/`. The game only shows, hides and positions it,
+   for example the speech bubble over the character's head. Screen readers, search engines and visitors
+   without JavaScript get the same text.
+
+## The loop
+
+Each frame, `main.ts`:
+
+1. reads input (`engine/movement.ts`: keys to direction, jump and drop),
+2. steps the physics (`engine/physics.ts`: acceleration, gravity, coyote time, jump buffering, one-way
+   platforms, drop-through),
+3. moves the camera toward the player,
+4. draws back to front: sky wash, sun, clouds, parallax layers (`art/scenery.ts`), props such as the
+   signpost, the ground, then the character,
+5. opens or positions the speech bubble for the nearest stop.
+
+The physics and input code is pure and unit-tested. Drawing is checked with screenshots.
+
+## Levels
+
+`levels/outside.ts` holds the world size, the ground, the start position, the platforms and the **stops**
+(places where content opens). Adding a stop means adding an entry there, plus a drawing in `art/`.
+
+## Planned
+
+- Interaction: a prompt near objects, then E/Enter or a tap opens a panel.
+- On-screen controls for phones.
+- The office interior, and a computer that zooms into a 1-bit desktop (blog, resume, CV, contact).
+- `/blog` and `/resume` as normal pages.

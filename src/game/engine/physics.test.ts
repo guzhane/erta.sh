@@ -1,0 +1,183 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  clearControlIntent,
+  createPlayer,
+  type PhysicsInput,
+  type Platform,
+  type PlayerState,
+  shadowSurfaceY,
+  stepPlayer,
+} from "./physics.ts";
+
+const idle: PhysicsInput = { horizontal: 0, jumpPressed: false, jumpHeld: false, dropPressed: false };
+const right: PhysicsInput = { ...idle, horizontal: 1 };
+const platforms: Platform[] = [
+  { id: "ledge", x1: 150, x2: 196, y: 190 },
+  { id: "lower", x1: 150, x2: 196, y: 205 },
+];
+
+test("ground movement accelerates to ninety pixels per second", () => {
+  let player = createPlayer(100, 214);
+  player = stepPlayer(player, right, 0.05, [], 664);
+  assert.equal(player.vx, 26);
+
+  for (let i = 0; i < 20; i++) player = stepPlayer(player, right, 0.05, [], 664);
+  assert.equal(player.vx, 90);
+});
+
+test("ground movement brakes promptly when horizontal input cancels", () => {
+  const moving = { ...createPlayer(100, 214), vx: 90 };
+  const stopped = stepPlayer(moving, idle, 0.05, [], 664);
+  assert.equal(stopped.vx, 55);
+});
+
+test("airborne movement preserves momentum when no direction is held", () => {
+  const airborne = {
+    ...createPlayer(100, 214),
+    y: 180,
+    vx: 72,
+    vy: 0,
+    grounded: false,
+    supportId: null,
+    coyoteRemaining: 0,
+  };
+  assert.equal(stepPlayer(airborne, idle, 0.05, [], 664).vx, 72);
+});
+
+test("player feet stay inside horizontal world bounds", () => {
+  const rightEdge = stepPlayer({ ...createPlayer(660, 214), vx: 90 }, right, 0.05, [], 664);
+  const leftEdge = stepPlayer({ ...createPlayer(4, 214), vx: -90 }, { ...idle, horizontal: -1 }, 0.05, [], 664);
+  assert.equal(rightEdge.x, 661);
+  assert.equal(leftEdge.x, 3);
+});
+
+test("grounded and coyote jumps start with the configured velocity", () => {
+  const grounded = stepPlayer(createPlayer(100, 214), { ...idle, jumpPressed: true, jumpHeld: true }, 0.016, [], 664);
+  assert.equal(grounded.vy, -165);
+  assert.equal(grounded.grounded, false);
+
+  const coyote = stepPlayer(
+    { ...createPlayer(100, 214), y: 200, grounded: false, supportId: null, coyoteRemaining: 0.05 },
+    { ...idle, jumpPressed: true, jumpHeld: true },
+    0.016,
+    [],
+    664,
+  );
+  assert.equal(coyote.vy, -165);
+});
+
+test("releasing jump early cuts upward velocity only once", () => {
+  const rising = { ...createPlayer(100, 214), y: 190, vy: -100, grounded: false, supportId: null, coyoteRemaining: 0 };
+  const cut = stepPlayer(rising, idle, 0, [], 664);
+  assert.ok(Math.abs(cut.vy + 55) < 1e-9);
+  assert.equal(cut.jumpCutApplied, true);
+  assert.ok(Math.abs(stepPlayer(cut, idle, 0, [], 664).vy + 55) < 1e-9);
+});
+
+test("jump input buffered before landing fires on the landing frame", () => {
+  const falling = {
+    ...createPlayer(100, 214),
+    y: 212,
+    vy: 100,
+    grounded: false,
+    supportId: null,
+    coyoteRemaining: 0,
+  };
+  const bounced = stepPlayer(falling, { ...idle, jumpPressed: true, jumpHeld: true }, 0.02, [], 664);
+  assert.equal(bounced.y, 214);
+  assert.equal(bounced.vy, -165);
+  assert.equal(bounced.grounded, false);
+});
+
+test("one way platforms pass ascent and catch a descending crossing", () => {
+  const ascending = {
+    ...createPlayer(170, 214),
+    y: 195,
+    vy: -100,
+    grounded: false,
+    supportId: null,
+    coyoteRemaining: 0,
+    jumpCutApplied: true,
+  };
+  const passed = stepPlayer(ascending, { ...idle, jumpHeld: true }, 0.05, platforms, 664);
+  assert.ok(passed.y < 195);
+  assert.equal(passed.grounded, false);
+
+  const falling = { ...ascending, y: 188, vy: 50 };
+  const landed = stepPlayer(falling, idle, 0.05, platforms, 664);
+  assert.equal(landed.y, 190);
+  assert.equal(landed.vy, 0);
+  assert.equal(landed.grounded, true);
+  assert.equal(landed.supportId, "ledge");
+});
+
+test("platform edges require actual foot box overlap", () => {
+  const falling = {
+    ...createPlayer(147, 214),
+    y: 188,
+    vy: 50,
+    grounded: false,
+    supportId: null,
+    coyoteRemaining: 0,
+  };
+  assert.equal(stepPlayer(falling, idle, 0.05, platforms, 664).grounded, false);
+});
+
+test("drop input clears jump buffer and falls through to a lower platform", () => {
+  let player: PlayerState = {
+    ...createPlayer(170, 190),
+    supportId: "ledge",
+    jumpBufferRemaining: 0.1,
+  };
+  player = stepPlayer(player, { ...idle, dropPressed: true }, 0.016, platforms, 664);
+  assert.equal(player.grounded, false);
+  assert.equal(player.jumpBufferRemaining, 0);
+  assert.equal(player.dropRemaining, 0.16);
+  assert.ok(player.y > 190);
+
+  for (let i = 0; i < 8 && !player.grounded; i++) player = stepPlayer(player, idle, 0.05, platforms, 664);
+  assert.equal(player.grounded, true);
+  assert.equal(player.supportId, "lower");
+  assert.equal(player.y, 205);
+});
+
+test("drop input cannot pass through the main ground", () => {
+  const player = stepPlayer(createPlayer(100, 214), { ...idle, dropPressed: true }, 0.016, platforms, 664);
+  assert.equal(player.y, 214);
+  assert.equal(player.grounded, true);
+  assert.equal(player.supportId, "ground");
+});
+
+test("suspended frames clamp before crossing a one way platform", () => {
+  const falling = {
+    ...createPlayer(170, 214),
+    y: 188,
+    vy: 50,
+    grounded: false,
+    supportId: null,
+    coyoteRemaining: 0,
+  };
+  const landed = stepPlayer(falling, idle, 2, platforms, 664);
+  assert.equal(landed.y, 190);
+  assert.equal(landed.supportId, "ledge");
+});
+
+test("shadowSurfaceY selects the nearest surface below the player", () => {
+  const airborne = { ...createPlayer(170, 214), y: 160, grounded: false, supportId: null };
+  assert.equal(shadowSurfaceY(airborne, platforms, 214), 190);
+  assert.equal(shadowSurfaceY({ ...airborne, x: 100 }, platforms, 214), 214);
+  assert.equal(shadowSurfaceY({ ...airborne, y: 198 }, platforms, 214), 205);
+});
+
+test("clearControlIntent removes held keys and buffered jump without moving the player", () => {
+  const keys = new Set(["d", "w"]);
+  const player = { ...createPlayer(100, 214), vx: 42, jumpBufferRemaining: 0.1 };
+  const cleared = clearControlIntent(keys, player);
+  assert.deepEqual([...keys], []);
+  assert.equal(cleared.x, 100);
+  assert.equal(cleared.y, 214);
+  assert.equal(cleared.vx, 42);
+  assert.equal(cleared.jumpBufferRemaining, 0);
+});
