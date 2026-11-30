@@ -1,0 +1,244 @@
+// The three work buildings, drawn procedurally: crisp ink outlines, light dither shading, shadow on the faces
+// that point right (light comes from the left). Each is drawn in local coordinates (x from the left edge,
+// y from the top) so its dither pattern stays put when the camera moves.
+
+import { inked } from "../render/dither.ts";
+import { CREAM, INK } from "../render/palette.ts";
+import { spriteToCanvas } from "../render/sprite.ts";
+import { logos } from "./logos.ts";
+
+export type BuildingId = "yonelis" | "atolye15" | "reyz";
+
+type ToneFn = number | ((x: number, y: number) => number);
+
+type Pen = {
+  /** Solid rectangle, local coordinates. */
+  fill: (x: number, y: number, w: number, h: number, color: string) => void;
+  /** Dithered rectangle; tone may depend on the local x, y. */
+  tone: (x: number, y: number, w: number, h: number, tone: ToneFn) => void;
+  /** Ink outline of a box with a dithered inside. */
+  box: (x: number, y: number, w: number, h: number, tone?: ToneFn) => void;
+  dot: (x: number, y: number, color?: string) => void;
+};
+
+function pen(ctx: CanvasRenderingContext2D, left: number, top: number): Pen {
+  const fill: Pen["fill"] = (x, y, w, h, color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(left + x, top + y, w, h);
+  };
+  const tone: Pen["tone"] = (x, y, w, h, t) => {
+    for (let j = y; j < y + h; j++)
+      for (let i = x; i < x + w; i++) fill(i, j, 1, 1, inked(i, j, typeof t === "number" ? t : t(i, j)) ? INK : CREAM);
+  };
+  return {
+    fill,
+    tone,
+    box(x, y, w, h, t = 0) {
+      fill(x, y, w, h, INK);
+      tone(x + 1, y + 1, w - 2, h - 2, t);
+    },
+    dot: (x, y, color = INK) => fill(x, y, 1, 1, color),
+  };
+}
+
+// Duotone logo signs: every brand color becomes ink, on a cream board with an ink frame.
+const signCache = new Map<BuildingId, HTMLCanvasElement>();
+function logoCanvas(id: BuildingId): HTMLCanvasElement {
+  let canvas = signCache.get(id);
+  if (!canvas) {
+    const logo = logos[id];
+    const palette = Object.fromEntries(Object.keys(logo.palette).map((key) => [key, INK]));
+    canvas = spriteToCanvas(logo.rows, palette);
+    signCache.set(id, canvas);
+  }
+  return canvas;
+}
+
+// The logo is measured from its rows so sizes can be used without a canvas (tests, layout).
+function signSize(id: BuildingId) {
+  const rows = logos[id].rows;
+  return { w: Math.max(...rows.map((r) => r.length)) + 6, h: rows.length + 6 };
+}
+
+/** Draws the board (logo plus a 2px margin and a 1px frame) with its top-left corner at local (x, y). */
+function sign(ctx: CanvasRenderingContext2D, p: Pen, left: number, top: number, id: BuildingId, x: number, y: number) {
+  const { w, h } = signSize(id);
+  p.fill(x, y, w, h, INK);
+  p.fill(x + 1, y + 1, w - 2, h - 2, CREAM);
+  ctx.drawImage(logoCanvas(id), left + x + 3, top + y + 3);
+}
+
+const centered = (outer: number, id: BuildingId) => Math.round((outer - signSize(id).w) / 2);
+
+// Wall shading: a faint wash that darkens toward the right-hand edge, where the face turns from the light.
+const wall =
+  (w: number, base = 1) =>
+  (x: number) =>
+    base + (x > w - 7 ? 6 : x > w - 12 ? 3 : 0);
+
+// The hero is about 31px tall, so the doors are 30px and the signs hang above them, out of his way.
+
+// ---------- Yöneliş: a small old shop with a tiled gable, shutters and a striped awning ----------
+const YW = 64;
+const YH = 66;
+function yonelis(ctx: CanvasRenderingContext2D, left: number, top: number) {
+  const p = pen(ctx, left, top);
+  const roofH = 15;
+  // Gable roof: rows of tiles, left slope lit, right slope in shadow.
+  for (let i = 0; i < roofH; i++) {
+    const half = Math.round((YW / 2) * ((i + 1) / roofH));
+    const x0 = YW / 2 - half;
+    p.fill(x0, i, half * 2, 1, INK);
+    if (i > 0 && i < roofH - 1 && half > 3) {
+      p.tone(x0 + 2, i, half * 2 - 4, 1, (x, y) => (x > YW / 2 + 4 ? 9 : 4) + (y % 3 === 0 ? 3 : 0));
+    }
+  }
+  p.fill(0, roofH - 1, YW, 2, INK);
+  // Chimney.
+  p.box(45, 2, 7, 8, (x) => (x > 48 ? 8 : 2));
+  p.fill(44, 1, 9, 2, INK);
+  // Walls (old stone): light wash with a few joints.
+  p.box(2, roofH + 1, YW - 4, YH - roofH - 1, wall(YW - 4, 2));
+  for (let y = roofH + 5; y < YH - 2; y += 6) for (let x = 4; x < YW - 6; x += 5) p.dot(x + ((y / 6) % 2 === 0 ? 0 : 2), y);
+  // Door: centered, with a step. The sign hangs above it.
+  const dx = YW / 2 - 6;
+  p.box(dx, YH - 30, 13, 30, 0);
+  p.tone(dx + 1, YH - 29, 11, 28, (x) => (x > dx + 7 ? 9 : 4));
+  p.fill(dx + 3, YH - 27, 7, 10, INK);
+  p.tone(dx + 4, YH - 26, 5, 8, 1);
+  p.fill(dx + 9, YH - 14, 2, 2, CREAM);
+  p.fill(dx - 1, YH - 2, 15, 2, INK);
+  sign(ctx, p, left, top, "yonelis", centered(YW, "yonelis"), roofH + 3);
+  // Left window with shutters, right window under a striped awning.
+  p.box(8, YH - 28, 12, 15, 3);
+  p.fill(13, YH - 28, 1, 15, INK);
+  p.fill(8, YH - 21, 12, 1, INK);
+  p.box(5, YH - 29, 3, 17, 7);
+  p.box(20, YH - 29, 3, 17, 9);
+  p.box(44, YH - 24, 12, 12, 3);
+  p.fill(49, YH - 24, 1, 12, INK);
+  for (let i = 0; i < 6; i++) {
+    p.fill(41 + i * 3, YH - 31, 3, 6, i % 2 ? INK : CREAM);
+    p.fill(41 + i * 3, YH - 31, 3, 1, INK);
+    p.fill(41 + i * 3, YH - 26, 3, 1, INK);
+  }
+  p.fill(41, YH - 31, 1, 6, INK);
+  p.fill(58, YH - 31, 1, 6, INK);
+  p.tone(42, YH - 25, 16, 2, 9);
+  // Barrel by the door.
+  p.box(25, YH - 9, 7, 9, (x) => (x > 29 ? 9 : 4));
+  p.fill(25, YH - 6, 7, 1, INK);
+}
+
+// ---------- Atölye15: an agency studio with a sawtooth skylight roof and big glass ----------
+const AW = 84;
+const AH = 64;
+function atolye15(ctx: CanvasRenderingContext2D, left: number, top: number) {
+  const p = pen(ctx, left, top);
+  const roofH = 16;
+  // Sawtooth roof: three identical teeth. Each has a vertical glazed face on the left (toward the light)
+  // and a dithered sloped back falling to the right, all above one solid ink roof line.
+  const tooth = 26;
+  // Solid cream behind the teeth, so nothing from the scenery shows through the roof.
+  p.fill(2, 0, AW - 4, roofH, CREAM);
+  for (let t = 0; t < 3; t++) {
+    const x0 = 3 + t * tooth;
+    for (let i = 0; i < roofH; i++) {
+      const w = Math.round(tooth * ((i + 1) / roofH));
+      p.fill(x0, i, w, 1, INK);
+      if (i > 0) {
+        p.tone(x0 + 6, i, Math.max(0, w - 8), 1, 7);
+        p.fill(x0 + 1, i, 4, 1, CREAM);
+      }
+    }
+    p.fill(x0 + 3, 1, 1, roofH - 1, INK);
+  }
+  p.fill(2, roofH - 1, AW - 4, 3, INK);
+  // Body.
+  const by = roofH + 2;
+  p.box(2, by, AW - 4, AH - by, wall(AW - 4, 1));
+  // Big windows either side of the door: glass with a diagonal glint and mullions.
+  const glass = (x: number, w: number) => {
+    const y = by + 14;
+    const h = 28;
+    p.box(x, y, w, h, (i) => (i > x + w - 6 ? 6 : 3));
+    for (let k = 0; k < 9; k++) {
+      p.dot(x + 4 + k, y + h - 6 - k, CREAM);
+      p.dot(x + 5 + k, y + h - 6 - k, CREAM);
+    }
+    p.fill(x + Math.floor(w / 2), y, 1, h, INK);
+    p.fill(x, y + 16, w, 1, INK);
+  };
+  glass(6, 22);
+  glass(56, 22);
+  // Door.
+  const dx = AW / 2 - 6;
+  p.box(dx, AH - 30, 13, 30, 0);
+  p.fill(dx + 6, AH - 30, 1, 30, INK);
+  p.tone(dx + 7, AH - 29, 5, 28, 6);
+  p.fill(dx + 4, AH - 16, 1, 3, INK);
+  p.fill(dx + 8, AH - 16, 1, 3, INK);
+  sign(ctx, p, left, top, "atolye15", centered(AW, "atolye15"), by + 1);
+  // A plant in a pot by the door.
+  p.fill(dx - 9, AH - 6, 5, 6, INK);
+  p.fill(dx - 10, AH - 8, 7, 2, INK);
+  p.fill(dx - 8, AH - 14, 1, 6, INK);
+  p.fill(dx - 6, AH - 16, 1, 8, INK);
+  p.fill(dx - 4, AH - 13, 1, 5, INK);
+}
+
+// ---------- Reyz: a modern office, flat roof, a ribbon window and a glass ground floor ----------
+const RW = 76;
+const RH = 80;
+function reyz(ctx: CanvasRenderingContext2D, left: number, top: number) {
+  const p = pen(ctx, left, top);
+  // Rooftop unit and slab.
+  p.box(14, 0, 14, 8, (x) => (x > 22 ? 8 : 2));
+  for (let x = 16; x < 27; x += 3) p.fill(x, 2, 1, 4, INK);
+  p.fill(0, 7, RW, 4, INK);
+  p.tone(1, 8, RW - 2, 1, 10);
+  // Body.
+  p.box(3, 11, RW - 6, RH - 11, wall(RW - 6, 1));
+  // A ribbon window with a glint per pane.
+  p.fill(7, 15, RW - 14, 14, INK);
+  for (let i = 0; i < 4; i++) {
+    const x = 8 + i * 15;
+    p.tone(x, 16, 14, 12, (px) => (px > x + 9 ? 6 : 3));
+    for (let k = 0; k < 5; k++) p.dot(x + 3 + k, 24 - k, CREAM);
+  }
+  // Fascia with the sign, then the glass ground floor.
+  p.fill(3, 31, RW - 6, 1, INK);
+  sign(ctx, p, left, top, "reyz", centered(RW, "reyz"), 34);
+  p.fill(3, 49, RW - 6, 1, INK);
+  const dx = RW / 2 - 7;
+  p.box(dx, RH - 30, 15, 30, 0);
+  p.fill(dx + 7, RH - 30, 1, 30, INK);
+  p.tone(dx + 1, RH - 29, 6, 28, 3);
+  p.tone(dx + 8, RH - 29, 6, 28, 6);
+  p.fill(dx + 5, RH - 16, 1, 3, INK);
+  p.fill(dx + 9, RH - 16, 1, 3, INK);
+  // Side glazing.
+  p.box(7, RH - 30, 20, 30, 3);
+  p.fill(17, RH - 30, 1, 30, INK);
+  for (let k = 0; k < 8; k++) p.dot(10 + k, RH - 14 - k, CREAM);
+  p.box(RW - 27, RH - 30, 20, 30, (x) => (x > RW - 12 ? 7 : 4));
+  p.fill(RW - 17, RH - 30, 1, 30, INK);
+  // Plinth.
+  p.fill(3, RH - 2, RW - 6, 2, INK);
+}
+
+type Building = { w: number; h: number; draw: (ctx: CanvasRenderingContext2D, left: number, top: number) => void };
+const BUILDINGS: Record<BuildingId, Building> = {
+  yonelis: { w: YW, h: YH, draw: yonelis },
+  atolye15: { w: AW, h: AH, draw: atolye15 },
+  reyz: { w: RW, h: RH, draw: reyz },
+};
+
+export const isBuildingId = (id: string): id is BuildingId => id in BUILDINGS;
+export const buildingSize = (id: BuildingId) => ({ w: BUILDINGS[id].w, h: BUILDINGS[id].h });
+
+/** Draws the building centered on x, standing on groundY. */
+export function drawBuilding(ctx: CanvasRenderingContext2D, id: BuildingId, x: number, groundY: number) {
+  const b = BUILDINGS[id];
+  b.draw(ctx, Math.round(x - b.w / 2), Math.round(groundY - b.h));
+}

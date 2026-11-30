@@ -2,7 +2,7 @@
 
 import { drawLeftWall, drawShore } from "./art/boundaries.ts";
 import { jumpFall, jumpRise, palette, side, walk } from "./art/character.ts";
-import { drawMarker } from "./art/markers.ts";
+import { drawMarker, markerHeight } from "./art/markers.ts";
 import { drawPrompt } from "./art/prompt.ts";
 import { CLOUD_BAND, CLOUDS, createGround, createScenery, GROUND_LIP, LAYER_MARGIN, skyWash } from "./art/scenery.ts";
 import { drawSignpost } from "./art/signpost.ts";
@@ -228,7 +228,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const nearStop = STOPS.find((item) => item.id === interaction.near);
     if (nearStop && promptVisible(interaction)) {
       const bob = reducedMotion.matches ? 0 : Math.floor(time * 2) % 2;
-      drawPrompt(ctx, offsetX + nearStop.centerX, artY + GROUND_Y - PROMPT_TIP - bob);
+      drawPrompt(ctx, offsetX + nearStop.centerX, artY + GROUND_Y - Math.max(PROMPT_TIP, markerHeight(nearStop) + 6) - bob);
     }
 
     const bubbleStops = STOPS.filter((item) => item.kind === "bubble");

@@ -47,10 +47,10 @@ function found<T extends { id: string }>(list: readonly T[], id: string): T {
   return item;
 }
 
-const jobStop = (id: string, centerX: number): Stop => ({
+const jobStop = (id: string, centerX: number, halfWidth: number): Stop => ({
   id,
   centerX,
-  halfWidth: 40,
+  halfWidth,
   kind: "building",
   content: { type: "job", id },
   label: found(jobs, id).company,
@@ -69,9 +69,10 @@ const projectStop = (id: string, centerX: number): Stop => ({
 export const STOPS: readonly Stop[] = [
   { id: "office", centerX: 70, halfWidth: 30, kind: "door", content: { type: "office", id: "office" }, label: "Office" },
   { id: "intro", centerX: START_X, halfWidth: 30, kind: "bubble", content: { type: "intro", id: "intro" }, label: "Hello" },
-  jobStop("yonelis", 450),
-  jobStop("atolye15", 600),
-  jobStop("reyz", 750),
+  // Footprints match the art in src/game/art/buildings.ts (half the building width, plus a little air).
+  jobStop("yonelis", 450, 34),
+  jobStop("atolye15", 600, 44),
+  jobStop("reyz", 750, 40),
   projectStop("pinlet", 900),
   projectStop("ember", 1020),
   {
