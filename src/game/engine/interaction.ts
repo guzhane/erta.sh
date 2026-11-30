@@ -12,16 +12,31 @@ export type InteractionState = {
 
 export const idleInteraction: InteractionState = { near: null, open: null };
 
-/** The nearest stop in range that needs a key press (everything except bubbles). */
-export function nearestInteractable<T extends { centerX: number; kind: string }>(
+/**
+ * The nearest stop in range that needs a key press (everything except bubbles). `playerY` is the height the player
+ * stands at, or null in the air. A stop with a `y` is on a platform: it counts only while the player stands at exactly
+ * that height. A stop without one is on the ground: when `groundY` is given it counts only while the player stands on
+ * the ground (not on a roof, not in the air). Omit `groundY` to skip that check.
+ */
+export function nearestInteractable<T extends { centerX: number; kind: string; y?: number }>(
   stops: readonly T[],
   playerX: number,
   range: number,
+  playerY: number | null = null,
+  groundY?: number,
 ): T | undefined {
-  return activeStop(
-    stops.filter((stop) => stop.kind !== "bubble"),
-    playerX,
-    range,
+  const usable = stops.filter((stop) => stop.kind !== "bubble");
+  const here = usable.filter((stop) => stop.y !== undefined && playerY !== null && stop.y === playerY);
+  const onGround = groundY === undefined || playerY === groundY;
+  return (
+    activeStop(here, playerX, range) ??
+    (onGround
+      ? activeStop(
+          usable.filter((stop) => stop.y === undefined),
+          playerX,
+          range,
+        )
+      : undefined)
   );
 }
 

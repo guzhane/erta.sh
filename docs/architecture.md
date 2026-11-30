@@ -33,6 +33,13 @@ Adding a stop means adding an entry there, plus a drawing: `art/markers.ts` draw
 to be replaced by real art. Parallax layers in `art/scenery.ts` are sized from `WORLD_W` and place scenery by
 world x (`layerX`). `?x=<number>` starts the walk at that world x (for screenshots).
 
+Platforms are generated, not measured: `levels/platforms.ts` builds them from ledge functions that sit next to the
+drawing code (`buildingLedges`, `objectLedge`, `stageLedges`, `pileLedges` in `art/`), so moving the art moves
+the platforms; `PILES` in `levels/outside.ts` places the stepping crates (`art/crates.ts`). A stop may have a `y`
+(the platform's surface): it is only in range while the player stands at that height, so it is reached by jumping
+only (the roof note, `src/data/secrets.ts`). `art/secrets.ts` draws the crates, the note and the Reyz roof cat.
+`?y=<height above ground>` (with `?x=`) starts the player on the platform at that x nearest the height, for screenshots.
+
 ## Scenes and the office
 
 The game has two scenes, the street and the office, defined as `Level`s in `levels/scenes.ts` (world and ground size,

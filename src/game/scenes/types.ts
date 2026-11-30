@@ -12,10 +12,14 @@ export type View = {
   /** Seconds since the page loaded. */
   time: number;
   reducedMotion: boolean;
+  /** Where the character is, for art that reacts to them. */
+  player: { x: number; supportId: string | null };
 };
 
 export type SceneArt = {
   /** `groundBand` is the number of rows below the ground line on screen. */
   resize(W: number, H: number, groundBand: number): void;
   draw(ctx: CanvasRenderingContext2D, view: View): void;
+  /** Drawn after the character, for small things that should sit in front of them. */
+  drawFront?(ctx: CanvasRenderingContext2D, view: View): void;
 };

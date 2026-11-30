@@ -17,8 +17,8 @@ import {
   pauseMovementForFocus,
   updateMovementKeys,
 } from "./engine/movement.ts";
-import { clearControlIntent, createPlayer, stepPlayer } from "./engine/physics.ts";
-import { STOP_RANGE } from "./levels/outside.ts";
+import { clearControlIntent, createPlayer, type PlayerState, stepPlayer } from "./engine/physics.ts";
+import { STOP_RANGE, standingStart, startHeightFromSearch } from "./levels/outside.ts";
 import {
   arrivalX,
   beginTransition,
@@ -47,6 +47,8 @@ const MIN_VIEW_H = 200;
 const GROUND_SCREEN_RATIO = 0.76;
 // Rows between the ground and the tip of the "E" prompt's pointer.
 const PROMPT_TIP = 58;
+// Rows between the hero's head and the prompt's pointer when the stop is on a platform.
+const PROMPT_GAP = 3;
 const REOPEN_GUARD_MS = 250;
 const FOCUSABLE = "a[href], button:not([disabled])";
 
@@ -91,7 +93,10 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const start = startFromSearch(window.location.search);
   let level = LEVELS[start.scene];
   let sceneState = sceneAt(start.scene);
-  let player = createPlayer(start.x, level.groundY);
+  // ?y= (street only) starts on a platform; the spot is always on a platform or the ground, never inside the art.
+  const height = start.scene === "outside" ? startHeightFromSearch(window.location.search) : null;
+  const spot = standingStart(start.x, height, level.platforms, level.groundY);
+  let player: PlayerState = { ...createPlayer(spot.x, spot.y), supportId: spot.supportId };
   const startX = player.x;
   let cameraX = 0;
   let facing: -1 | 1 = 1;
@@ -186,7 +191,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const offsetX = worldOffsetX();
     const { artY } = layout;
 
-    art[level.id].draw(ctx, { W: layout.W, H: layout.H, artY, offsetX, time, reducedMotion: reducedMotion.matches });
+    const view = { W: layout.W, H: layout.H, artY, offsetX, time, reducedMotion: reducedMotion.matches, player };
+    art[level.id].draw(ctx, view);
 
     const facingIndex = facing === 1 ? 0 : 1;
     const frames = walking[facingIndex];
@@ -201,14 +207,23 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const heroX = Math.round(offsetX + player.x - HERO_HALF_W);
     const feetY = Math.round(artY + player.y);
     ctx.drawImage(sprite, heroX, feetY - sprite.height);
+    art[level.id].drawFront?.(ctx, view);
 
-    interaction = enterRange(interaction, nearestInteractable(level.stops, player.x, STOP_RANGE)?.id ?? null);
+    interaction = enterRange(
+      interaction,
+      nearestInteractable(level.stops, player.x, STOP_RANGE, player.grounded ? player.y : null, level.groundY)?.id ?? null,
+    );
     touch?.setPaused(interaction.open !== null);
     touch?.setAction(promptVisible(interaction) && !changing);
     const nearStop = level.stops.find((item) => item.id === interaction.near);
     if (nearStop && promptVisible(interaction) && !changing) {
       const bob = reducedMotion.matches ? 0 : Math.floor(time * 2) % 2;
-      drawPrompt(ctx, offsetX + nearStop.centerX, artY + level.groundY - Math.max(PROMPT_TIP, markerHeight(nearStop) + 6) - bob);
+      // On the ground the prompt clears the stop's art; on a platform it sits just above the hero's head.
+      const tip =
+        nearStop.y === undefined
+          ? level.groundY - Math.max(PROMPT_TIP, markerHeight(nearStop) + 6)
+          : nearStop.y - sprite.height - PROMPT_GAP;
+      drawPrompt(ctx, offsetX + nearStop.centerX, artY + tip - bob);
     }
 
     const bubbleStops = level.stops.filter((item) => item.kind === "bubble");

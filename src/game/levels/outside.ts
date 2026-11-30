@@ -4,8 +4,11 @@
 
 import { jobs } from "../../data/jobs.ts";
 import { projects } from "../../data/projects.ts";
+import { roofNote } from "../../data/secrets.ts";
 import { talks } from "../../data/talks.ts";
+import type { Pile } from "../art/crates.ts";
 import { DEFAULT_PHYSICS, type Platform } from "../engine/physics.ts";
+import { buildPlatforms, layoutFromStops } from "./platforms.ts";
 
 export const WORLD_W = 1300;
 export const WORLD_H = 235;
@@ -21,14 +24,12 @@ export const SHORE_X = 1250;
 export const PLAY_MIN = 36;
 export const PLAY_MAX = 1208;
 
-export const PLATFORMS: readonly Platform[] = [];
-
 // Draft labels for the signpost, to agree with Oguzhan.
 export const SIGN_RIGHT = "WORK";
 export const SIGN_LEFT = "OFFICE";
 
 export type StopKind = "bubble" | "building" | "object" | "door";
-export type StopContent = { type: "intro" | "job" | "project" | "talk" | "office"; id: string };
+export type StopContent = { type: "intro" | "job" | "project" | "talk" | "office" | "note"; id: string };
 export type Stop = {
   id: string;
   /** Where the character stands to use the stop. */
@@ -39,6 +40,11 @@ export type Stop = {
   content: StopContent;
   /** The short name shown on the stop's marker and, later, in the interaction prompt. */
   label: string;
+  /**
+   * Set for stops on a platform: the world y of its surface. Such a stop is only in range while the player stands
+   * at that height, so it can be reached by jumping only. Left out for stops on the ground.
+   */
+  y?: number;
 };
 
 function found<T extends { id: string }>(list: readonly T[], id: string): T {
@@ -66,7 +72,7 @@ const projectStop = (id: string, centerX: number, halfWidth: number): Stop => ({
 });
 
 // Left to right. Ids of job, project and talk stops are the ids in src/data/.
-export const STOPS: readonly Stop[] = [
+const GROUND_STOPS: readonly Stop[] = [
   { id: "office", centerX: 70, halfWidth: 40, kind: "door", content: { type: "office", id: "office" }, label: "Office" },
   { id: "intro", centerX: START_X, halfWidth: 30, kind: "bubble", content: { type: "intro", id: "intro" }, label: "Hello" },
   // Footprints match the art in src/game/art/buildings.ts (half the building width, plus a little air).
@@ -86,6 +92,56 @@ export const STOPS: readonly Stop[] = [
 ];
 export const STOP_RANGE = 40;
 
+// Stepping barrels and crates, as few and as low as the jumps allow, drawn between the buildings (clear of every stop's
+// footprint). Their tops are platforms: pile-a leads to the Atölye15 roof, pile-b to the Reyz roof, pile-c to the Pinlet
+// board and the Ember TV.
+export const PILES: readonly Pile[] = [
+  {
+    id: "pile-a",
+    left: 516,
+    items: [
+      { kind: "barrel", w: 14, h: 16 },
+      { kind: "crate", w: 16, h: 32 },
+    ],
+  },
+  {
+    id: "pile-b",
+    left: 668,
+    items: [
+      { kind: "barrel", w: 14, h: 24 },
+      { kind: "crate", w: 16, h: 48 },
+    ],
+  },
+  {
+    id: "pile-c",
+    left: 940,
+    items: [
+      { kind: "barrel", w: 12, h: 16 },
+      { kind: "crate", w: 18, h: 32 },
+    ],
+  },
+];
+
+const stage = GROUND_STOPS.find((stop) => stop.content.type === "talk");
+if (!stage) throw new Error("The street has no talks stage");
+export const PLATFORMS: readonly Platform[] = buildPlatforms(layoutFromStops(GROUND_STOPS, stage.centerX, PILES), GROUND_Y);
+
+// The secret note lies on the last Atölye15 roof tooth: a stop you can only use by standing up there.
+const noteTooth = PLATFORMS.find((platform) => platform.id === "atolye15-tooth-3");
+if (!noteTooth) throw new Error("The Atölye15 roof has no third tooth");
+const noteStop: Stop = {
+  id: roofNote.id,
+  centerX: Math.round((noteTooth.x1 + noteTooth.x2) / 2),
+  halfWidth: 4,
+  kind: "object",
+  content: { type: "note", id: roofNote.id },
+  label: roofNote.label,
+  y: noteTooth.y,
+};
+
+// Left to right: the ground stops, and the note among them.
+export const STOPS: readonly Stop[] = [...GROUND_STOPS, noteStop].sort((a, b) => a.centerX - b.centerX);
+
 // ?x=<number> starts the walk there instead of at the signpost (handy for screenshots). Anything that
 // isn't a number is ignored; numbers are clamped to where the character can stand.
 export function startXFromSearch(search: string): number {
@@ -93,4 +149,29 @@ export function startXFromSearch(search: string): number {
   const value = raw === null || raw.trim() === "" ? Number.NaN : Number(raw);
   if (!Number.isFinite(value)) return START_X;
   return Math.min(PLAY_MAX, Math.max(PLAY_MIN, Math.round(value)));
+}
+
+// ?y=<number> starts the player standing that many pixels above the ground, on the platform at that x closest to
+// the height. Without a platform there (or with anything that isn't a positive number) they start on the ground, so
+// they can never start inside the art.
+export function startHeightFromSearch(search: string): number | null {
+  const raw = new URLSearchParams(search).get("y");
+  const value = raw === null || raw.trim() === "" ? Number.NaN : Number(raw);
+  return Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+}
+
+export type StartSpot = { x: number; y: number; supportId: string };
+
+export function standingStart(
+  x: number,
+  height: number | null,
+  platforms: readonly Platform[] = PLATFORMS,
+  groundY: number = GROUND_Y,
+): StartSpot {
+  const foot = DEFAULT_PHYSICS.footHalfWidth;
+  const wanted = height ?? 0;
+  const under = platforms
+    .filter((p) => height !== null && x + foot > p.x1 && x - foot < p.x2)
+    .sort((a, b) => Math.abs(groundY - a.y - wanted) - Math.abs(groundY - b.y - wanted))[0];
+  return under ? { x, y: under.y, supportId: under.id } : { x, y: groundY, supportId: "ground" };
 }

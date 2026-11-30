@@ -3,6 +3,7 @@
 import { drawLeftWall, drawShore } from "../art/boundaries.ts";
 import { drawMarker } from "../art/markers.ts";
 import { CLOUD_BAND, CLOUDS, createGround, type createScenery, GROUND_LIP, LAYER_MARGIN, skyWash } from "../art/scenery.ts";
+import { drawNote, drawProps } from "../art/secrets.ts";
 import { drawSignpost } from "../art/signpost.ts";
 import { GROUND_Y, SIGN_LEFT, SIGN_RIGHT, SIGNPOST_X, STOPS } from "../levels/outside.ts";
 import { CREAM } from "../render/palette.ts";
@@ -18,7 +19,7 @@ export function createOutsideArt(scenery: ReturnType<typeof createScenery>): Sce
       sky = skyWash(W);
       ground = createGround(Math.max(8, groundBand));
     },
-    draw(ctx, { W, H, artY, offsetX, time, reducedMotion }) {
+    draw(ctx, { W, H, artY, offsetX, time, reducedMotion, player }) {
       ctx.fillStyle = CREAM;
       ctx.fillRect(0, 0, W, H);
       ctx.drawImage(sky, 0, 0);
@@ -40,6 +41,10 @@ export function createOutsideArt(scenery: ReturnType<typeof createScenery>): Sce
       drawLeftWall(ctx, offsetX, artY + GROUND_Y);
       drawShore(ctx, offsetX, artY + GROUND_Y);
       for (const stop of STOPS) drawMarker(ctx, stop, offsetX + stop.centerX, artY + GROUND_Y);
+      drawProps(ctx, offsetX, artY, reducedMotion ? 0 : time, player);
+    },
+    drawFront(ctx, { artY, offsetX }) {
+      drawNote(ctx, offsetX, artY);
     },
   };
 }

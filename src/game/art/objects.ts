@@ -2,7 +2,7 @@
 // Same drawing rules as the buildings: ink outlines, light dither, shadow on the right, opaque silhouettes.
 
 import { CREAM, INK } from "../render/palette.ts";
-import { type Pen, pen } from "./buildings.ts";
+import { type Ledge, type Pen, pen } from "./buildings.ts";
 
 export type ObjectId = "pinlet" | "ember";
 
@@ -86,6 +86,20 @@ const OBJECTS: Record<ObjectId, Art> = {
   pinlet: { w: PW, h: PH, draw: pinlet },
   ember: { w: EW, h: EH, draw: ember },
 };
+
+// Standable tops: the frame of the noticeboard, and the TV (the crate's top is hidden behind it).
+const LEDGES: Record<ObjectId, { name: string; x1: number; x2: number; top: number }> = {
+  pinlet: { name: "board", x1: 1, x2: PW - 1, top: 0 },
+  ember: { name: "tv", x1: 4, x2: 44, top: 10 },
+};
+
+/** The standable surface of the object drawn by drawObject(ctx, id, x, groundY), in world pixels. */
+export function objectLedge(id: ObjectId, x: number, groundY: number): Ledge {
+  const l = LEDGES[id];
+  const left = Math.round(x - OBJECTS[id].w / 2);
+  const top = Math.round(groundY - OBJECTS[id].h);
+  return { name: l.name, x1: left + l.x1, x2: left + l.x2, y: top + l.top };
+}
 
 export const isObjectId = (id: string): id is ObjectId => id in OBJECTS;
 export const objectSize = (id: ObjectId) => ({ w: OBJECTS[id].w, h: OBJECTS[id].h });

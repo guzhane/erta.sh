@@ -5,6 +5,7 @@
 import { jobs } from "../data/jobs.ts";
 import { computer } from "../data/office.ts";
 import { projects } from "../data/projects.ts";
+import { roofNote } from "../data/secrets.ts";
 import { talks } from "../data/talks.ts";
 import type { Stop } from "../game/levels/outside.ts";
 
@@ -62,6 +63,14 @@ const talk = type === "talk" ? talks.find((item) => item.id === id) : undefined;
 					<ul class="panel-links">
 						{talk.links.map((link) => <li><a href={link.url} target="_blank" rel="noopener">{link.label}</a></li>)}
 					</ul>
+				</>
+			)
+		}
+		{
+			type === "note" && (
+				<>
+					<h2 id={titleId} tabindex="-1">{roofNote.heading}</h2>
+					{roofNote.lines.map((line) => <p>{line}</p>)}
 				</>
 			)
 		}

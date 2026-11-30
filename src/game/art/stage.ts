@@ -3,12 +3,26 @@
 
 import { CREAM, INK } from "../render/palette.ts";
 import { drawText, pixelLabel, textWidth } from "../render/pixel-font.ts";
-import { pen } from "./buildings.ts";
+import { type Ledge, pen } from "./buildings.ts";
 
 export const STAGE_W = 90;
 export const STAGE_H = 58;
 
 const DECK = 9;
+// Podium: its box starts at x 57; the top slab (the standable part) is 17 wide and 21 above the deck.
+const PODIUM_X = 57;
+const PODIUM_TOP = 21;
+
+/** The deck and the podium top of the stage drawn by drawStage(ctx, x, groundY, label), in world pixels. */
+export function stageLedges(x: number, groundY: number): Ledge[] {
+  const left = Math.round(x - STAGE_W / 2);
+  const top = Math.round(groundY - STAGE_H);
+  const deckY = STAGE_H - DECK;
+  return [
+    { name: "deck", x1: left, x2: left + STAGE_W, y: top + deckY },
+    { name: "podium", x1: left + PODIUM_X - 1, x2: left + PODIUM_X + 16, y: top + deckY - PODIUM_TOP },
+  ];
+}
 
 /** Draws the stage centered on x, standing on groundY. */
 export function drawStage(ctx: CanvasRenderingContext2D, x: number, groundY: number, label: string) {
@@ -53,9 +67,9 @@ export function drawStage(ctx: CanvasRenderingContext2D, x: number, groundY: num
   p.fill(STAGE_W - 8, STAGE_H - 2, 4, 2, INK);
 
   // Podium (off-centre, so the hero stands beside it) with a microphone on a stand.
-  const px0 = 57;
+  const px0 = PODIUM_X;
   p.box(px0, deckY - 19, 15, 19, (x) => (x > px0 + 10 ? 8 : 2));
-  p.fill(px0 - 1, deckY - 21, 17, 3, INK);
+  p.fill(px0 - 1, deckY - PODIUM_TOP, 17, 3, INK);
   p.fill(px0 + 4, deckY - 13, 7, 1, INK);
   p.fill(px0 + 7, deckY - 31, 1, 10, INK);
   p.fill(px0 + 6, deckY - 33, 3, 3, INK);

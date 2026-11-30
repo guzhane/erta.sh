@@ -51,3 +51,26 @@ test("closing with nothing open does nothing", () => {
   const near = enterRange(idleInteraction, "a");
   assert.deepEqual(closePanel(near), near);
 });
+
+test("a stop with a y is only in range while the player stands at that height, and wins over ground stops", () => {
+  const roof = { id: "roof", centerX: 490, kind: "object", y: 150 };
+  const withRoof = [...stops, roof];
+  assert.equal(nearestInteractable(withRoof, 490, 40)?.id, "b");
+  assert.equal(nearestInteractable(withRoof, 490, 40, 214)?.id, "b");
+  assert.equal(nearestInteractable(withRoof, 490, 40, 150)?.id, "roof");
+  assert.equal(nearestInteractable(withRoof, 470, 40, 150)?.id, "roof");
+  // The roof stop alone is never found from the ground or the air.
+  assert.equal(nearestInteractable([roof], 490, 40, 214), undefined);
+  assert.equal(nearestInteractable([roof], 490, 40, null), undefined);
+});
+
+test("with a ground height, ground stops are only usable while standing on the ground", () => {
+  const roof = { id: "roof", centerX: 490, kind: "object", y: 150 };
+  const withRoof = [...stops, roof];
+  assert.equal(nearestInteractable(withRoof, 450, 40, 214, 214)?.id, "a");
+  // On the roof, out of range of the roof stop: nothing, not the ground stop below.
+  assert.equal(nearestInteractable(withRoof, 440, 40, 150, 214), undefined);
+  assert.equal(nearestInteractable(withRoof, 490, 40, 150, 214)?.id, "roof");
+  // In the air: nothing.
+  assert.equal(nearestInteractable(withRoof, 450, 40, null, 214), undefined);
+});

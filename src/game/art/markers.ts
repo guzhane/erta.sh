@@ -59,7 +59,8 @@ export function markerHeight(stop: Stop): number {
 
 // x is the stop's screen x, groundY the screen y of the ground line. The intro stop has no marker (the signpost is it).
 export function drawMarker(ctx: CanvasRenderingContext2D, stop: Stop, x: number, groundY: number) {
-  if (stop.kind === "bubble") return;
+  // Bubbles have no marker (the signpost is the intro); stops on a platform are drawn by their own art.
+  if (stop.kind === "bubble" || stop.y !== undefined) return;
   if (stop.kind === "building" && isBuildingId(stop.id)) {
     drawBuilding(ctx, stop.id, Math.round(x), Math.round(groundY));
     return;

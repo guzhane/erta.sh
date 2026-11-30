@@ -2,8 +2,27 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { jobs } from "../../data/jobs.ts";
 import { projects } from "../../data/projects.ts";
+import { roofNote } from "../../data/secrets.ts";
 import { talks } from "../../data/talks.ts";
-import { PLAY_MAX, PLAY_MIN, ROCKS_START, SHORE_X, START_X, STOPS, startXFromSearch, WALL_END, WORLD_W } from "./outside.ts";
+import {
+  GROUND_Y,
+  PLATFORMS,
+  PLAY_MAX,
+  PLAY_MIN,
+  ROCKS_START,
+  SHORE_X,
+  START_X,
+  STOPS,
+  standingStart,
+  startHeightFromSearch,
+  startXFromSearch,
+  WALL_END,
+  WORLD_W,
+} from "./outside.ts";
+
+// Stops on the ground. The secret note sits on a roof, inside a building's footprint, so it is left out of the
+// layout checks.
+const GROUND_STOPS = STOPS.filter((stop) => stop.y === undefined);
 
 test("stops are sorted left to right and have unique ids", () => {
   for (let i = 1; i < STOPS.length; i++) assert.ok(STOPS[i - 1].centerX < STOPS[i].centerX);
@@ -11,22 +30,24 @@ test("stops are sorted left to right and have unique ids", () => {
 });
 
 test("stop footprints sit inside the world and do not overlap", () => {
-  for (const stop of STOPS) {
+  for (const stop of GROUND_STOPS) {
     assert.ok(stop.centerX - stop.halfWidth >= WALL_END, stop.id);
     assert.ok(stop.centerX + stop.halfWidth <= ROCKS_START, stop.id);
     assert.ok(stop.centerX >= PLAY_MIN && stop.centerX <= PLAY_MAX, `${stop.id} is walkable`);
   }
-  for (let i = 1; i < STOPS.length; i++) {
-    const [a, b] = [STOPS[i - 1], STOPS[i]];
+  for (let i = 1; i < GROUND_STOPS.length; i++) {
+    const [a, b] = [GROUND_STOPS[i - 1], GROUND_STOPS[i]];
     assert.ok(a.centerX + a.halfWidth <= b.centerX - b.halfWidth, `${a.id} overlaps ${b.id}`);
   }
 });
 
 test("every stop's content exists in src/data", () => {
-  const ids = { job: jobs.map((j) => j.id), project: projects.map((p) => p.id), talk: talks.map((t) => t.id) } as Record<
-    string,
-    string[]
-  >;
+  const ids = {
+    job: jobs.map((j) => j.id),
+    project: projects.map((p) => p.id),
+    talk: talks.map((t) => t.id),
+    note: [roofNote.id],
+  } as Record<string, string[]>;
   for (const { content, label } of STOPS) {
     if (content.type === "intro" || content.type === "office") assert.equal(content.id, content.type);
     else assert.ok(ids[content.type].includes(content.id), `${content.type} ${content.id}`);
@@ -37,10 +58,10 @@ test("every stop's content exists in src/data", () => {
 });
 
 test("work comes in CV order, then projects, then talks", () => {
-  const order = STOPS.map((s) => s.content.type);
+  const order = GROUND_STOPS.map((s) => s.content.type);
   assert.deepEqual(order, ["office", "intro", "job", "job", "job", "project", "project", "talk"]);
   assert.deepEqual(
-    STOPS.filter((s) => s.content.type === "job").map((s) => s.id),
+    GROUND_STOPS.filter((s) => s.content.type === "job").map((s) => s.id),
     jobs.map((j) => j.id),
   );
 });
@@ -58,4 +79,43 @@ test("startXFromSearch reads ?x= and clamps it", () => {
   assert.equal(startXFromSearch("?x=900"), 900);
   assert.equal(startXFromSearch("?x=-50"), PLAY_MIN);
   assert.equal(startXFromSearch("?x=99999"), PLAY_MAX);
+});
+
+test("the note is a stop on the third Atölye15 roof tooth, in the middle of the sorted stops", () => {
+  const note = STOPS.find((s) => s.id === roofNote.id);
+  const tooth = PLATFORMS.find((p) => p.id === "atolye15-tooth-3");
+  assert.ok(note && tooth);
+  assert.equal(note.y, tooth.y);
+  assert.ok(note.centerX > tooth.x1 && note.centerX < tooth.x2);
+  assert.equal(note.kind, "object");
+});
+
+test("startHeightFromSearch reads ?y= as a positive number", () => {
+  assert.equal(startHeightFromSearch(""), null);
+  assert.equal(startHeightFromSearch("?y=abc"), null);
+  assert.equal(startHeightFromSearch("?y="), null);
+  assert.equal(startHeightFromSearch("?y=0"), null);
+  assert.equal(startHeightFromSearch("?y=-5"), null);
+  assert.equal(startHeightFromSearch("?y=73"), 73);
+  assert.equal(startHeightFromSearch("?x=700&y=72.6"), 73);
+});
+
+test("standingStart puts the player on a platform or the ground, never inside the art", () => {
+  assert.deepEqual(standingStart(300, null), { x: 300, y: GROUND_Y, supportId: "ground" });
+  // No platform at the signpost: a height there falls back to the ground.
+  assert.deepEqual(standingStart(300, 70), { x: 300, y: GROUND_Y, supportId: "ground" });
+  const roof = PLATFORMS.find((p) => p.id === "reyz-roof");
+  assert.ok(roof);
+  assert.deepEqual(standingStart(750, 73), { x: 750, y: roof.y, supportId: "reyz-roof" });
+  // The nearest platform in height wins where several overlap in x.
+  assert.equal(standingStart(468, 31).supportId, "yonelis-awning");
+  assert.equal(standingStart(1160, 9).supportId, "stage-deck");
+  assert.equal(standingStart(1180, 100).supportId, "stage-podium");
+  for (const x of [PLAY_MIN, 500, 620, 760, 1000, 1160, PLAY_MAX]) {
+    for (const h of [1, 20, 40, 60, 80, 500]) {
+      const spot = standingStart(x, h);
+      assert.ok(spot.y <= GROUND_Y);
+      if (spot.supportId !== "ground") assert.equal(PLATFORMS.find((p) => p.id === spot.supportId)?.y, spot.y);
+    }
+  }
 });

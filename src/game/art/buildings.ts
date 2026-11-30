@@ -11,6 +11,9 @@ export type BuildingId = "yonelis" | "atolye15" | "reyz";
 
 export type ToneFn = number | ((x: number, y: number) => number);
 
+/** A surface the hero can stand on, in world pixels: columns x1..x2-1 at row y (the top edge of the art). */
+export type Ledge = { name: string; x1: number; x2: number; y: number };
+
 export type Pen = {
   /** Solid rectangle, local coordinates. */
   fill: (x: number, y: number, w: number, h: number, color: string) => void;
@@ -81,9 +84,13 @@ const wall =
 // ---------- Yöneliş: a small old shop with a tiled gable, shutters and a striped awning ----------
 const YW = 64;
 const YH = 66;
+const Y_ROOF_H = 15;
+// The striped awning (its top edge) and the right-hand end of the eave, beside the chimney.
+const Y_AWNING = { x1: 41, x2: 59, top: YH - 31 };
+const Y_EAVE = { x1: 54, x2: YW, top: Y_ROOF_H - 1 };
 function yonelis(ctx: CanvasRenderingContext2D, left: number, top: number) {
   const p = pen(ctx, left, top);
-  const roofH = 15;
+  const roofH = Y_ROOF_H;
   // Gable roof: rows of tiles, left slope lit, right slope in shadow.
   for (let i = 0; i < roofH; i++) {
     const half = Math.round((YW / 2) * ((i + 1) / roofH));
@@ -133,18 +140,24 @@ function yonelis(ctx: CanvasRenderingContext2D, left: number, top: number) {
 // ---------- Atölye15: an agency studio with a sawtooth skylight roof and big glass ----------
 const AW = 84;
 const AH = 64;
+const A_ROOF_H = 16;
+// Sawtooth: three teeth, each with a flat cap 8 wide on top (the cap is what you stand on).
+const A_TOOTH = 26;
+const A_CAP = 8;
+const A_TEETH = [0, 1, 2].map((t) => ({ x1: 3 + t * A_TOOTH, x2: 3 + t * A_TOOTH + A_CAP, top: 0 }));
 function atolye15(ctx: CanvasRenderingContext2D, left: number, top: number) {
   const p = pen(ctx, left, top);
-  const roofH = 16;
+  const roofH = A_ROOF_H;
   // Sawtooth roof: three identical teeth. Each has a vertical glazed face on the left (toward the light)
   // and a dithered sloped back falling to the right, all above one solid ink roof line.
-  const tooth = 26;
+  const tooth = A_TOOTH;
   // Solid cream behind the teeth, so nothing from the scenery shows through the roof.
   p.fill(2, 0, AW - 4, roofH, CREAM);
   for (let t = 0; t < 3; t++) {
     const x0 = 3 + t * tooth;
     for (let i = 0; i < roofH; i++) {
-      const w = Math.round(tooth * ((i + 1) / roofH));
+      // The first rows are held at the cap width, so the tip is a flat top rather than a point.
+      const w = Math.max(Math.round(tooth * ((i + 1) / roofH)), i < 4 ? A_CAP : 0);
       p.fill(x0, i, w, 1, INK);
       if (i > 0) {
         p.tone(x0 + 6, i, Math.max(0, w - 8), 1, 7);
@@ -190,12 +203,14 @@ function atolye15(ctx: CanvasRenderingContext2D, left: number, top: number) {
 // ---------- Reyz: a modern office, flat roof, a ribbon window and a glass ground floor ----------
 const RW = 76;
 const RH = 80;
+// The whole flat roof, under the rooftop unit.
+const R_ROOF = { x1: 0, x2: RW, top: 7 };
 function reyz(ctx: CanvasRenderingContext2D, left: number, top: number) {
   const p = pen(ctx, left, top);
   // Rooftop unit and slab.
   p.box(14, 0, 14, 8, (x) => (x > 22 ? 8 : 2));
   for (let x = 16; x < 27; x += 3) p.fill(x, 2, 1, 4, INK);
-  p.fill(0, 7, RW, 4, INK);
+  p.fill(R_ROOF.x1, R_ROOF.top, RW, 4, INK);
   p.tone(1, 8, RW - 2, 1, 10);
   // Body.
   p.box(3, 11, RW - 6, RH - 11, wall(RW - 6, 1));
@@ -234,11 +249,32 @@ const BUILDINGS: Record<BuildingId, Building> = {
   reyz: { w: RW, h: RH, draw: reyz },
 };
 
+const LEDGES: Record<BuildingId, readonly { name: string; x1: number; x2: number; top: number }[]> = {
+  yonelis: [
+    { name: "awning", ...Y_AWNING },
+    { name: "eave", ...Y_EAVE },
+  ],
+  atolye15: A_TEETH.map((tooth, i) => ({ name: `tooth-${i + 1}`, ...tooth })),
+  reyz: [{ name: "roof", ...R_ROOF }],
+};
+
+const originOf = (id: BuildingId, x: number, groundY: number) => ({
+  left: Math.round(x - BUILDINGS[id].w / 2),
+  top: Math.round(groundY - BUILDINGS[id].h),
+});
+
+/** The standable surfaces of the building drawn by drawBuilding(ctx, id, x, groundY), in world pixels. */
+export function buildingLedges(id: BuildingId, x: number, groundY: number): Ledge[] {
+  const { left, top } = originOf(id, x, groundY);
+  return LEDGES[id].map((l) => ({ name: l.name, x1: left + l.x1, x2: left + l.x2, y: top + l.top }));
+}
+
 export const isBuildingId = (id: string): id is BuildingId => id in BUILDINGS;
 export const buildingSize = (id: BuildingId) => ({ w: BUILDINGS[id].w, h: BUILDINGS[id].h });
 
 /** Draws the building centered on x, standing on groundY. */
 export function drawBuilding(ctx: CanvasRenderingContext2D, id: BuildingId, x: number, groundY: number) {
   const b = BUILDINGS[id];
-  b.draw(ctx, Math.round(x - b.w / 2), Math.round(groundY - b.h));
+  const { left, top } = originOf(id, x, groundY);
+  b.draw(ctx, left, top);
 }
