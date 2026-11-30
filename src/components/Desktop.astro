@@ -5,6 +5,7 @@
 // open, or "Shut down", fires a bubbling `desktop:exit` event on #desktop. Without JS it is a plain block in the page.
 import { profile } from "../data/profile.ts";
 import { type IconName, iconRects } from "../desktop/icons.ts";
+import Resume from "./Resume.astro";
 import Window from "./Window.astro";
 
 const icons: { name: IconName; label: string; href?: string; download?: string; window?: string }[] = [
@@ -61,7 +62,11 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
     }
   </nav>
 
-  <div class="windows"></div>
+  <div class="windows">
+    <Window id="resume-window" title="Resume" tall>
+      <Resume headingLevel={2} />
+    </Window>
+  </div>
 </div>
 
 <style is:global>
