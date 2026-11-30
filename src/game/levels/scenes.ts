@@ -1,0 +1,130 @@
+// Scenes: the street outside and the office inside are two level definitions behind one small state machine.
+// Pure data and logic (no DOM), so it can be tested; drawing lives in src/game/scenes/.
+
+import type { Platform } from "../engine/physics.ts";
+import {
+  OFFICE_GROUND_Y,
+  OFFICE_H,
+  OFFICE_PLATFORMS,
+  OFFICE_PLAY_MAX,
+  OFFICE_PLAY_MIN,
+  OFFICE_START_X,
+  OFFICE_STOPS,
+  OFFICE_W,
+} from "./office.ts";
+import {
+  GROUND_Y,
+  PLATFORMS,
+  PLAY_MAX,
+  PLAY_MIN,
+  START_X,
+  STOPS,
+  type Stop,
+  startXFromSearch,
+  WORLD_H,
+  WORLD_W,
+} from "./outside.ts";
+
+export type SceneId = "outside" | "office";
+
+export type Level = {
+  id: SceneId;
+  worldW: number;
+  worldH: number;
+  groundY: number;
+  startX: number;
+  playMin: number;
+  playMax: number;
+  platforms: readonly Platform[];
+  stops: readonly Stop[];
+  /** Door stops: the scene each one leads to. */
+  doors: Readonly<Record<string, SceneId>>;
+  /** Where the player stands after arriving from another scene. */
+  arrivals: Readonly<Partial<Record<SceneId, number>>>;
+};
+
+const officeDoor = STOPS.find((stop) => stop.content.type === "office");
+if (!officeDoor) throw new Error("The outside level has no office door");
+
+export const LEVELS: Readonly<Record<SceneId, Level>> = {
+  outside: {
+    id: "outside",
+    worldW: WORLD_W,
+    worldH: WORLD_H,
+    groundY: GROUND_Y,
+    startX: START_X,
+    playMin: PLAY_MIN,
+    playMax: PLAY_MAX,
+    platforms: PLATFORMS,
+    stops: STOPS,
+    doors: { [officeDoor.id]: "office" },
+    // Coming out of the office you stand at its door.
+    arrivals: { office: officeDoor.centerX },
+  },
+  office: {
+    id: "office",
+    worldW: OFFICE_W,
+    worldH: OFFICE_H,
+    groundY: OFFICE_GROUND_Y,
+    startX: OFFICE_START_X,
+    playMin: OFFICE_PLAY_MIN,
+    playMax: OFFICE_PLAY_MAX,
+    platforms: OFFICE_PLATFORMS,
+    stops: OFFICE_STOPS,
+    doors: { exit: "outside" },
+    arrivals: { outside: OFFICE_START_X },
+  },
+};
+
+export function arrivalX(from: SceneId, to: SceneId): number {
+  return LEVELS[to].arrivals[from] ?? LEVELS[to].startX;
+}
+
+/** ?at=office starts inside the office (anything else starts outside); ?x= still picks the position there. */
+export function startFromSearch(search: string): { scene: SceneId; x: number } {
+  const params = new URLSearchParams(search);
+  if (params.get("at") !== "office") return { scene: "outside", x: startXFromSearch(search) };
+  const raw = params.get("x");
+  const value = raw === null || raw.trim() === "" ? Number.NaN : Number(raw);
+  if (!Number.isFinite(value)) return { scene: "office", x: OFFICE_START_X };
+  return { scene: "office", x: Math.min(OFFICE_PLAY_MAX, Math.max(OFFICE_PLAY_MIN, Math.round(value))) };
+}
+
+// --- Switching scenes ------------------------------------------------------------------------
+
+/** The whole transition: an ink iris that closes, swaps scenes while fully closed, then opens. */
+export const TRANSITION_MS = 360;
+/** The iris moves in this many whole-pixel steps per half. */
+export const IRIS_STEPS = 6;
+
+export type SceneState = {
+  scene: SceneId;
+  transition: { to: SceneId; elapsed: number } | null;
+};
+
+export const sceneAt = (scene: SceneId): SceneState => ({ scene, transition: null });
+
+/** Starts going to `to`. With reduced motion the scene swaps at once. Ignored mid-transition or to the same scene. */
+export function beginTransition(state: SceneState, to: SceneId, reducedMotion: boolean): SceneState {
+  if (state.transition || to === state.scene) return state;
+  if (reducedMotion) return sceneAt(to);
+  return { ...state, transition: { to, elapsed: 0 } };
+}
+
+/** Advances the transition; the scene changes once the iris is fully closed (half way). */
+export function stepTransition(state: SceneState, deltaMs: number): SceneState {
+  const transition = state.transition;
+  if (!transition) return state;
+  const elapsed = transition.elapsed + Math.max(0, deltaMs);
+  if (elapsed >= TRANSITION_MS) return sceneAt(transition.to);
+  const scene = elapsed >= TRANSITION_MS / 2 ? transition.to : state.scene;
+  return { scene, transition: { to: transition.to, elapsed } };
+}
+
+/** How open the iris is, 0 (all ink) to 1 (all scene), in steps. 1 when no transition is running. */
+export function irisOpenness(state: SceneState): number {
+  if (!state.transition) return 1;
+  const p = Math.min(1, state.transition.elapsed / TRANSITION_MS);
+  const half = p < 0.5 ? 1 - p * 2 : (p - 0.5) * 2;
+  return Math.round(half * IRIS_STEPS) / IRIS_STEPS;
+}

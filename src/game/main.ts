@@ -1,11 +1,10 @@
-// Starts the game: canvas, input, the loop, the speech bubbles over the character, and the stop panels (E to open).
+// Starts the game: canvas, input, the loop, the speech bubbles over the character, the stop panels (E to open) and
+// the scenes (the street and the office, joined by doors).
 
-import { drawLeftWall, drawShore } from "./art/boundaries.ts";
 import { jumpFall, jumpRise, palette, side, walk } from "./art/character.ts";
-import { drawMarker, markerHeight } from "./art/markers.ts";
+import { markerHeight } from "./art/markers.ts";
 import { drawPrompt } from "./art/prompt.ts";
-import { CLOUD_BAND, CLOUDS, createGround, createScenery, GROUND_LIP, LAYER_MARGIN, skyWash } from "./art/scenery.ts";
-import { drawSignpost } from "./art/signpost.ts";
+import { createScenery } from "./art/scenery.ts";
 import { closePanel, enterRange, idleInteraction, nearestInteractable, openPanel, promptVisible } from "./engine/interaction.ts";
 import {
   activeStop,
@@ -19,23 +18,23 @@ import {
   updateMovementKeys,
 } from "./engine/movement.ts";
 import { clearControlIntent, createPlayer, stepPlayer } from "./engine/physics.ts";
+import { STOP_RANGE } from "./levels/outside.ts";
 import {
-  GROUND_Y,
-  PLATFORMS,
-  PLAY_MAX,
-  PLAY_MIN,
-  SIGN_LEFT,
-  SIGN_RIGHT,
-  SIGNPOST_X,
-  STOP_RANGE,
-  STOPS,
-  startXFromSearch,
-  WORLD_H,
-  WORLD_W,
-} from "./levels/outside.ts";
+  arrivalX,
+  beginTransition,
+  irisOpenness,
+  LEVELS,
+  type SceneId,
+  sceneAt,
+  startFromSearch,
+  stepTransition,
+} from "./levels/scenes.ts";
 import { context2d } from "./render/canvas.ts";
-import { CREAM } from "./render/palette.ts";
+import { drawIris } from "./render/iris.ts";
 import { spriteToCanvas } from "./render/sprite.ts";
+import { createOfficeArt } from "./scenes/office.ts";
+import { createOutsideArt } from "./scenes/outside.ts";
+import type { SceneArt } from "./scenes/types.ts";
 import { setupTouchControls } from "./touch-controls.ts";
 
 const HERO_HALF_W = 9;
@@ -85,13 +84,14 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const rising = bothWays(jumpRise);
   const falling = bothWays(jumpFall);
   const scenery = createScenery();
-  // Sized to the screen, so rebuilt on resize.
-  let sky = skyWash(1);
-  let ground = createGround(1);
+  const art: Record<SceneId, SceneArt> = { outside: createOutsideArt(scenery), office: createOfficeArt() };
   const keys = new Set<string>();
 
   let layout = { scale: 1, W: 0, H: 0, artY: 0 };
-  let player = createPlayer(startXFromSearch(window.location.search), GROUND_Y);
+  const start = startFromSearch(window.location.search);
+  let level = LEVELS[start.scene];
+  let sceneState = sceneAt(start.scene);
+  let player = createPlayer(start.x, level.groundY);
   const startX = player.x;
   let cameraX = 0;
   let facing: -1 | 1 = 1;
@@ -112,7 +112,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const W = Math.ceil(deviceW / scale);
     const H = Math.ceil(deviceH / scale);
     // On tall screens (phones) lift the ground off the bottom so the scene isn't squashed under a huge sky.
-    const artY = H > WORLD_H ? Math.min(H - WORLD_H, Math.round(H * GROUND_SCREEN_RATIO) - GROUND_Y) : H - WORLD_H;
+    const artY =
+      H > level.worldH ? Math.min(H - level.worldH, Math.round(H * GROUND_SCREEN_RATIO) - level.groundY) : H - level.worldH;
     layout = { scale, W, H, artY };
 
     canvas.width = W;
@@ -120,17 +121,16 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     canvas.style.width = `${(W * scale) / dpr}px`;
     canvas.style.height = `${(H * scale) / dpr}px`;
     ctx.imageSmoothingEnabled = false;
-    sky = skyWash(W);
-    const groundBand = H - (artY + GROUND_Y);
-    ground = createGround(Math.max(8, groundBand));
+    const groundBand = H - (artY + level.groundY);
+    for (const scene of Object.values(art)) scene.resize(W, H, groundBand);
     // The touch buttons live in this band below the ground line (CSS pixels).
     document.documentElement.style.setProperty("--ground-band", `${Math.round((groundBand * scale) / dpr)}px`);
-    cameraX = cameraForPlayer(player.x, facing, W, WORLD_W, true, cameraX);
+    cameraX = cameraForPlayer(player.x, facing, W, level.worldW, true, cameraX);
   }
 
   // Screen x of world x = 0.
   function worldOffsetX() {
-    return layout.W >= WORLD_W ? Math.round((layout.W - WORLD_W) / 2) : -Math.round(cameraX);
+    return layout.W >= level.worldW ? Math.round((layout.W - level.worldW) / 2) : -Math.round(cameraX);
   }
 
   function updateBubbles(stopId: string | null, headX: number, headY: number) {
@@ -151,62 +151,42 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     bubble.style.setProperty("--tail", `${Math.round(Math.min(width - 20, Math.max(20, x - left)))}px`);
   }
 
-  function drawBackground(offsetX: number, time: number) {
-    const { W, H, artY } = layout;
-    ctx.fillStyle = CREAM;
-    ctx.fillRect(0, 0, W, H);
-    ctx.drawImage(sky, 0, 0);
-
-    // Screen-left edge in world x; parallax layers move by a fraction of it.
-    const viewX = -offsetX;
-    ctx.drawImage(scenery.sun, Math.round(W * 0.72 - viewX * 0.05), artY + 30);
-    const band = CLOUD_BAND;
-    for (const [x, y, speed] of CLOUDS) {
-      const drift = reducedMotion.matches ? 0 : time * speed;
-      const cx = ((((x + drift - viewX * 0.1) % band) + band) % band) - LAYER_MARGIN;
-      ctx.drawImage(scenery.cloud, Math.round(cx), artY + y);
-    }
-    for (const layer of scenery.layers) {
-      ctx.drawImage(layer.canvas, Math.round(-LAYER_MARGIN - viewX * layer.speed), artY);
-    }
-  }
-
   function frame(now: number) {
     const time = now / 1000;
     const delta = previousTime ? time - previousTime : 0;
     previousTime = time;
+    // Mid-transition the player stands still and nothing can be pressed.
+    const changing = sceneState.transition !== null;
     const keyboardDirection =
-      interaction.open !== null || interactiveTarget(document.activeElement) ? 0 : movementDirection(keys);
+      interaction.open !== null || changing || interactiveTarget(document.activeElement) ? 0 : movementDirection(keys);
     const direction = keyboardDirection || (touch?.direction() ?? 0);
-    if (touch?.consumeJump()) jumpPressed = true;
+    if (touch?.consumeJump() && !changing) jumpPressed = true;
     const previousX = player.x;
     player = stepPlayer(
       player,
       { horizontal: direction, jumpPressed, jumpHeld: jumpHeld(keys) || (touch?.jumpHeld() ?? false), dropPressed },
       delta,
-      PLATFORMS,
+      level.platforms,
       {
-        minX: PLAY_MIN,
-        maxX: PLAY_MAX,
+        minX: level.playMin,
+        maxX: level.playMax,
       },
     );
     jumpPressed = false;
     dropPressed = false;
+    const previousScene = sceneState.scene;
+    sceneState = stepTransition(sceneState, delta * 1000);
+    if (sceneState.scene !== previousScene) enterScene(sceneState.scene, previousScene);
 
     if (direction !== 0) facing = direction;
     walked += Math.abs(player.x - previousX);
     if (Math.abs(player.x - startX) > 8 || !player.grounded) prompt?.classList.add("is-hidden");
 
-    cameraX = cameraForPlayer(player.x, facing, layout.W, WORLD_W, reducedMotion.matches, cameraX);
+    cameraX = cameraForPlayer(player.x, facing, layout.W, level.worldW, reducedMotion.matches, cameraX);
     const offsetX = worldOffsetX();
     const { artY } = layout;
 
-    drawBackground(offsetX, time);
-    drawSignpost(ctx, offsetX + SIGNPOST_X, artY + GROUND_Y, SIGN_RIGHT, SIGN_LEFT);
-    ctx.drawImage(ground, offsetX - LAYER_MARGIN, artY + GROUND_Y - GROUND_LIP);
-    drawLeftWall(ctx, offsetX, artY + GROUND_Y);
-    drawShore(ctx, offsetX, artY + GROUND_Y);
-    for (const stop of STOPS) drawMarker(ctx, stop, offsetX + stop.centerX, artY + GROUND_Y);
+    art[level.id].draw(ctx, { W: layout.W, H: layout.H, artY, offsetX, time, reducedMotion: reducedMotion.matches });
 
     const facingIndex = facing === 1 ? 0 : 1;
     const frames = walking[facingIndex];
@@ -222,19 +202,36 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const feetY = Math.round(artY + player.y);
     ctx.drawImage(sprite, heroX, feetY - sprite.height);
 
-    interaction = enterRange(interaction, nearestInteractable(STOPS, player.x, STOP_RANGE)?.id ?? null);
+    interaction = enterRange(interaction, nearestInteractable(level.stops, player.x, STOP_RANGE)?.id ?? null);
     touch?.setPaused(interaction.open !== null);
-    touch?.setAction(promptVisible(interaction));
-    const nearStop = STOPS.find((item) => item.id === interaction.near);
-    if (nearStop && promptVisible(interaction)) {
+    touch?.setAction(promptVisible(interaction) && !changing);
+    const nearStop = level.stops.find((item) => item.id === interaction.near);
+    if (nearStop && promptVisible(interaction) && !changing) {
       const bob = reducedMotion.matches ? 0 : Math.floor(time * 2) % 2;
-      drawPrompt(ctx, offsetX + nearStop.centerX, artY + GROUND_Y - Math.max(PROMPT_TIP, markerHeight(nearStop) + 6) - bob);
+      drawPrompt(ctx, offsetX + nearStop.centerX, artY + level.groundY - Math.max(PROMPT_TIP, markerHeight(nearStop) + 6) - bob);
     }
 
-    const bubbleStops = STOPS.filter((item) => item.kind === "bubble");
-    const bubbleStop = interaction.open === null ? activeStop(bubbleStops, player.x, STOP_RANGE) : undefined;
+    const bubbleStops = level.stops.filter((item) => item.kind === "bubble");
+    const bubbleStop = interaction.open === null && !changing ? activeStop(bubbleStops, player.x, STOP_RANGE) : undefined;
     updateBubbles(bubbleStop?.id ?? null, heroX + HERO_HALF_W, feetY - sprite.height);
+    drawIris(ctx, layout.W, layout.H, heroX + HERO_HALF_W, feetY - sprite.height / 2, irisOpenness(sceneState));
     requestAnimationFrame(frame);
+  }
+
+  // Starts a door's scene change (at once with reduced motion).
+  function goTo(to: SceneId) {
+    const before = sceneState.scene;
+    sceneState = beginTransition(sceneState, to, reducedMotion.matches);
+    if (sceneState.scene !== before) enterScene(sceneState.scene, before);
+  }
+
+  // The player arrives in the new scene: standing at the spot the old scene leads to, with the camera on them.
+  function enterScene(to: SceneId, from: SceneId) {
+    level = LEVELS[to];
+    player = createPlayer(arrivalX(from, to), level.groundY);
+    facing = 1;
+    interaction = idleInteraction;
+    cameraX = cameraForPlayer(player.x, facing, layout.W, level.worldW, true, 0);
   }
 
   function panelFor(id: string | null) {
@@ -244,7 +241,13 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   function open() {
     // The keypress that just closed a panel (Esc, or Enter on the close button) must not reopen it.
     if (performance.now() - closedAt < REOPEN_GUARD_MS) return;
+    if (sceneState.transition) return;
     const next = openPanel(interaction);
+    const door = next.open === null ? undefined : level.doors[next.open];
+    if (door) {
+      goTo(door);
+      return;
+    }
     const panel = panelFor(next.open);
     if (!panel) return;
     interaction = next;
@@ -289,6 +292,11 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   function press(event: KeyboardEvent) {
     if (interaction.open !== null) {
       pressInPanel(event);
+      return;
+    }
+    if (event.key === "Escape" && level.id === "office" && !event.repeat && !sceneState.transition) {
+      event.preventDefault();
+      goTo("outside");
       return;
     }
     const interact = event.key === "Enter" || event.key.toLowerCase() === "e";

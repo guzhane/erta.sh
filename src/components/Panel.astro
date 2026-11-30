@@ -1,9 +1,9 @@
 ---
 // One content panel, opened with E at a stop. Rendered from src/data/ and keyed by the stop's id
 // (data-panel). The game only shows, hides and focuses it. Without JS the panels are plain sections of the page.
-// The office door is a placeholder: ticket 09 swaps it for a scene transition, so only its branch below changes.
+// The office computer is a placeholder until ticket 10. Doors have no panel: they change scene.
 import { jobs } from "../data/jobs.ts";
-import { office } from "../data/office.ts";
+import { computer } from "../data/office.ts";
 import { projects } from "../data/projects.ts";
 import { talks } from "../data/talks.ts";
 import type { Stop } from "../game/levels/outside.ts";
@@ -66,10 +66,10 @@ const talk = type === "talk" ? talks.find((item) => item.id === id) : undefined;
 			)
 		}
 		{
-			type === "office" && (
+			type === "office" && id === "computer" && (
 				<>
-					<h2 id={titleId} tabindex="-1">{office.heading}</h2>
-					{office.lines.map((line) => <p>{line}</p>)}
+					<h2 id={titleId} tabindex="-1">{computer.heading}</h2>
+					{computer.lines.map((line) => <p>{line}</p>)}
 				</>
 			)
 		}

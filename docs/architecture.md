@@ -33,6 +33,26 @@ Adding a stop means adding an entry there, plus a drawing: `art/markers.ts` draw
 to be replaced by real art. Parallax layers in `art/scenery.ts` are sized from `WORLD_W` and place scenery by
 world x (`layerX`). `?x=<number>` starts the walk at that world x (for screenshots).
 
+## Scenes and the office
+
+The game has two scenes, the street and the office, defined as `Level`s in `levels/scenes.ts` (world and ground size,
+start x, walkable range, platforms, stops, `doors`: door stop id to the scene it leads to, and `arrivals`: where you
+stand after coming from another scene). `levels/outside.ts` and `levels/office.ts` hold each level's data; the drawing
+sits behind one interface (`scenes/types.ts`: `resize` and `draw`) in `scenes/outside.ts` and `scenes/office.ts`. `main.ts`
+keeps the current level and runs the same physics, interaction, prompt and touch code in both.
+
+Pressing E at a door stop (or the touch action button) starts a transition (`beginTransition`, `stepTransition`,
+pure and tested in `levels/scenes.test.ts`): an ink iris (`render/iris.ts`) closes over about 180 ms, the scene swaps while it
+is fully closed, then it opens. It moves in six whole-pixel steps per half and uses ink only, so it never adds a color.
+Input is ignored while it runs. With `prefers-reduced-motion` the scene swaps at once. Leaving the office (the `exit` door,
+or Esc when no panel is open) puts you at the office door outside. The office interior (`art/office-interior.ts`, drawn once
+into a canvas) has a `computer` stop that opens a placeholder panel (`data/office.ts`) until ticket 10; the exterior is
+`art/office.ts`.
+
+`?at=office` starts inside the office (the blog and resume pages link to it) and `?x=` picks the position in whichever
+scene starts. Parsing is the pure `startFromSearch` in `levels/scenes.ts`. `scripts/shoot.mjs --delay MS` waits that long
+after a key press or tap before capturing, to catch the mid-transition frame.
+
 ## Touch controls
 
 On `(pointer: coarse)` devices `#touch` (in `index.astro`) shows HTML buttons in the ground band: left, right, jump, and an
@@ -51,8 +71,7 @@ while the player is still in range (a short guard stops the closing keypress fro
 opens on approach with no key.
 
 Panels are `src/components/Panel.astro`, rendered from `src/data/` for every non-bubble stop and keyed by
-`data-panel="<stop id>"`; the game only toggles `.is-open` and focus. The office door's panel is a placeholder until
-ticket 09. While open, movement is paused and keys cleared, focus moves to the panel heading and Tab is trapped. On close
+`data-panel="<stop id>"`; the game only toggles `.is-open` and focus. Door stops have no panel: they change scene. While open, movement is paused and keys cleared, focus moves to the panel heading and Tab is trapped. On close
 focus returns to the hidden focusable `#game-focus` region (the canvas can't take focus). Without JS the panels are
 plain sections of the page. `scripts/shoot.mjs --press e` opens a panel for screenshots.
 
@@ -72,7 +91,4 @@ white with external link URLs shown.
 
 ## Planned
 
-- Tap-to-open for phones (ticket 04 adds the action button).
-- On-screen controls for phones.
-- The office interior, and a computer that zooms into a 1-bit desktop (blog, resume, CV, contact).
-- The game reading `?at=office` to start in the office.
+- A computer that zooms into a 1-bit desktop (blog, resume, CV, contact), ticket 10.

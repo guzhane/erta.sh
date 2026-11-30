@@ -1,7 +1,7 @@
 // Screenshots the running site in headless Chromium, the way a visitor sees it, and checks that the game
 // canvas holds only the two allowed colors. Uses the DevTools protocol directly (no dependencies).
 //
-//   node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS ...] [--press KEY] [--tap SELECTOR]
+//   node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS ...] [--press KEY] [--tap SELECTOR] [--delay MS]
 //
 //   node scripts/shoot.mjs shots 1440x900
 //   node scripts/shoot.mjs shots 390x844@3 --mobile
@@ -9,6 +9,7 @@
 //   node scripts/shoot.mjs shots 1440x900 --url http://localhost:4321/?x=600 --press e   # tap E after loading and holds
 //   node scripts/shoot.mjs shots 390x844@3 --mobile --url http://localhost:4321/?x=600 --tap "[data-touch-action]"   # touch tap
 //   node scripts/shoot.mjs shots 1440x900 --url http://localhost:4321/?x=900   # start at world x 900 (any stop)
+//   node scripts/shoot.mjs shots 1440x900 --url http://localhost:4321/?x=70 --press e --delay 150   # capture 150 ms after E (mid-transition)
 //
 // Exits non-zero if the canvas contains any color other than ink and cream.
 import { spawn } from "node:child_process";
@@ -27,12 +28,14 @@ const holds = [];
 for (let h = flag("--hold"); h; h = flag("--hold")) holds.push(h.split("="));
 const press = flag("--press");
 const tap = flag("--tap");
+// How long to wait after --press / --tap before capturing (default 600 ms); a short one catches transitions.
+const delay = Number(flag("--delay") ?? 600);
 const mobile = args.includes("--mobile");
 const [outDir, size] = args.filter((a) => a !== "--mobile");
 const match = size?.match(/^(\d+)x(\d+)(?:@(\d+(?:\.\d+)?))?$/);
 if (!outDir || !match) {
   console.error(
-    "usage: node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS] [--press KEY] [--tap SELECTOR]",
+    "usage: node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS] [--press KEY] [--tap SELECTOR] [--delay MS]",
   );
   process.exit(2);
 }
@@ -88,7 +91,7 @@ for (const [key, ms] of holds) {
 if (press) {
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: press, text: press.length === 1 ? press : undefined });
   await send("Input.dispatchKeyEvent", { type: "keyUp", key: press });
-  await sleep(600);
+  await sleep(delay);
 }
 
 if (tap) {
@@ -109,7 +112,7 @@ if (tap) {
   await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] });
   await sleep(80);
   await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await sleep(600);
+  await sleep(delay);
 }
 
 const { result } = await send("Runtime.evaluate", {

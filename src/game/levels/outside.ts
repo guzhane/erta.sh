@@ -67,7 +67,7 @@ const projectStop = (id: string, centerX: number, halfWidth: number): Stop => ({
 
 // Left to right. Ids of job, project and talk stops are the ids in src/data/.
 export const STOPS: readonly Stop[] = [
-  { id: "office", centerX: 70, halfWidth: 30, kind: "door", content: { type: "office", id: "office" }, label: "Office" },
+  { id: "office", centerX: 70, halfWidth: 40, kind: "door", content: { type: "office", id: "office" }, label: "Office" },
   { id: "intro", centerX: START_X, halfWidth: 30, kind: "bubble", content: { type: "intro", id: "intro" }, label: "Hello" },
   // Footprints match the art in src/game/art/buildings.ts (half the building width, plus a little air).
   jobStop("yonelis", 450, 34),

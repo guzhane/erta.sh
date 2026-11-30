@@ -1,0 +1,21 @@
+// What a scene's art looks like to the game loop: it is told the screen size when it changes, and draws everything
+// except the character, the prompt and the transition each frame.
+
+export type View = {
+  /** Screen size in art pixels. */
+  W: number;
+  H: number;
+  /** Screen y of world y = 0. */
+  artY: number;
+  /** Screen x of world x = 0. */
+  offsetX: number;
+  /** Seconds since the page loaded. */
+  time: number;
+  reducedMotion: boolean;
+};
+
+export type SceneArt = {
+  /** `groundBand` is the number of rows below the ground line on screen. */
+  resize(W: number, H: number, groundBand: number): void;
+  draw(ctx: CanvasRenderingContext2D, view: View): void;
+};

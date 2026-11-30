@@ -3,9 +3,11 @@ import "@fontsource/pixelify-sans/400.css";
 import "@fontsource/pixelify-sans/700.css";
 import Panel from "../components/Panel.astro";
 import { intro } from "../data/intro.ts";
+import { OFFICE_STOPS } from "../game/levels/office.ts";
 import { STOPS } from "../game/levels/outside.ts";
 
-const panelStops = STOPS.filter((stop) => stop.kind !== "bubble");
+// Doors change scene and bubbles open by themselves: only the other stops have panels.
+const panelStops = [...STOPS, ...OFFICE_STOPS].filter((stop) => stop.kind !== "bubble" && stop.kind !== "door");
 ---
 
 <html lang="en">
@@ -58,7 +60,7 @@ const panelStops = STOPS.filter((stop) => stop.kind !== "bubble");
 			</article>
 		</section>
 
-		<section class="panels" aria-label="Work, projects and talks">
+		<section class="panels" aria-label="Work, projects, talks and the office">
 			{panelStops.map((stop) => <Panel stop={stop} />)}
 		</section>
 	</body>

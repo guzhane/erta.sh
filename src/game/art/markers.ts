@@ -6,6 +6,7 @@ import { CREAM, INK } from "../render/palette.ts";
 import { drawText, pixelLabel, textWidth } from "../render/pixel-font.ts";
 import { buildingSize, drawBuilding, isBuildingId } from "./buildings.ts";
 import { drawObject, isObjectId, objectSize } from "./objects.ts";
+import { drawOffice, OFFICE_BUILDING_H } from "./office.ts";
 import { drawStage, STAGE_H } from "./stage.ts";
 
 type Marker = (ctx: CanvasRenderingContext2D, x: number, groundY: number, label: string) => void;
@@ -41,21 +42,10 @@ const frame: Marker = (ctx, x, groundY, label) => {
   plaque(ctx, x, groundY - 24, label);
 };
 
-// A door: frame, panel and knob, with the board above.
-const door: Marker = (ctx, x, groundY, label) => {
-  ctx.fillStyle = INK;
-  ctx.fillRect(x - 8, groundY - 26, 17, 26);
-  ctx.fillStyle = CREAM;
-  ctx.fillRect(x - 6, groundY - 24, 13, 24);
-  ctx.fillStyle = INK;
-  ctx.fillRect(x + 3, groundY - 12, 2, 2);
-  plaque(ctx, x, groundY - 38, label);
-};
-
 export const MARKERS: Record<Exclude<StopKind, "bubble">, Marker> = {
   building: frame,
   object: signPost,
-  door,
+  door: drawOffice,
 };
 
 /** Height of the stop's art above the ground, so the prompt can sit above it. */
@@ -63,6 +53,7 @@ export function markerHeight(stop: Stop): number {
   if (stop.kind === "building" && isBuildingId(stop.id)) return buildingSize(stop.id).h;
   if (stop.kind === "object" && isObjectId(stop.id)) return objectSize(stop.id).h;
   if (stop.content.type === "talk") return STAGE_H;
+  if (stop.kind === "door" && stop.id === "office") return OFFICE_BUILDING_H;
   return 0;
 }
 

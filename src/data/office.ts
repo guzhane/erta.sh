@@ -1,6 +1,6 @@
-// The office door on the left of the level. Placeholder panel until the office scene exists (ticket 09).
+// The computer in the office. A placeholder panel until the desktop OS exists (ticket 10).
 
-export const office = {
-  heading: "The office",
-  lines: ["The door is locked for now. Inside: my blog, resume and contact details.", "It opens soon."],
+export const computer = {
+  heading: "The computer",
+  lines: ["It boots soon. Inside: my blog, resume, CV and contact details."],
 };
