@@ -4,6 +4,7 @@ export type Job = {
   id: "yonelis" | "atolye15" | "reyz";
   company: string;
   role: string;
+  previousRole?: string;
   dates: string;
   url?: string;
   points: string[];
@@ -25,13 +26,14 @@ export const jobs: Job[] = [
     id: "atolye15",
     company: "Atölye15",
     role: "Frontend Team Lead",
+    previousRole: "UI Developer",
     dates: "Jan 2022 – Oct 2026",
     url: "https://atolye15.com",
     points: [
       "Led the full redesign of our shared UI library: a 3-month roadmap, shipped in under 2.",
-      "Ran agile workflows and code reviews across distributed teams, and mentored engineers.",
+      "Built the frontend of Kemisan's cloud SCADA, a production IoT dashboard, solo in under 3 weeks.",
       "Built Baumappe and Redkit, which standardized error states across every microfrontend.",
-      "Shipped a production IoT dashboard solo in under 3 weeks.",
+      "Ran agile workflows and code reviews across distributed teams, and mentored engineers.",
     ],
   },
   {
@@ -40,6 +42,10 @@ export const jobs: Job[] = [
     role: "AI Engineer",
     dates: "Oct 2026 – Present",
     url: "https://reyz.ai",
-    points: ["Building Vitals, which reads how people actually work with AI, and the new reyz.ai landing page."],
+    points: [
+      "Building Vitals, which reads how people actually work with AI.",
+      "Built the new reyz.ai landing page.",
+      "Built Wrapped, a year-in-review of how a team works with AI.",
+    ],
   },
 ];
