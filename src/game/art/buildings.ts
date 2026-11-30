@@ -44,14 +44,12 @@ export function pen(ctx: CanvasRenderingContext2D, left: number, top: number): P
   };
 }
 
-// Duotone logo signs: every brand color becomes ink, on a cream board with an ink frame.
+// Logo signs: ink on a cream board with an ink frame.
 const signCache = new Map<BuildingId, HTMLCanvasElement>();
 function logoCanvas(id: BuildingId): HTMLCanvasElement {
   let canvas = signCache.get(id);
   if (!canvas) {
-    const logo = logos[id];
-    const palette = Object.fromEntries(Object.keys(logo.palette).map((key) => [key, INK]));
-    canvas = spriteToCanvas(logo.rows, palette);
+    canvas = spriteToCanvas(logos[id].rows, logos[id].palette);
     signCache.set(id, canvas);
   }
   return canvas;

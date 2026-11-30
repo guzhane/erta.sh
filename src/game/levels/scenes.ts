@@ -24,6 +24,7 @@ import {
   WORLD_H,
   WORLD_W,
 } from "./outside.ts";
+import { numberParam } from "./params.ts";
 
 export type SceneId = "outside" | "office";
 
@@ -84,9 +85,8 @@ export function arrivalX(from: SceneId, to: SceneId): number {
 export function startFromSearch(search: string): { scene: SceneId; x: number } {
   const params = new URLSearchParams(search);
   if (params.get("at") !== "office") return { scene: "outside", x: startXFromSearch(search) };
-  const raw = params.get("x");
-  const value = raw === null || raw.trim() === "" ? Number.NaN : Number(raw);
-  if (!Number.isFinite(value)) return { scene: "office", x: OFFICE_START_X };
+  const value = numberParam(search, "x");
+  if (value === null) return { scene: "office", x: OFFICE_START_X };
   return { scene: "office", x: Math.min(OFFICE_PLAY_MAX, Math.max(OFFICE_PLAY_MIN, Math.round(value))) };
 }
 

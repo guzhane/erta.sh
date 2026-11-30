@@ -3,11 +3,13 @@
 // World pixels; x grows to the right, y grows down. The physics floor is DEFAULT_PHYSICS.groundY.
 
 import { jobs } from "../../data/jobs.ts";
+import { signLabels, stopLabels } from "../../data/labels.ts";
 import { projects } from "../../data/projects.ts";
 import { roofNote } from "../../data/secrets.ts";
 import { talks } from "../../data/talks.ts";
 import type { Pile } from "../art/crates.ts";
 import { DEFAULT_PHYSICS, type Platform } from "../engine/physics.ts";
+import { numberParam } from "./params.ts";
 import { buildPlatforms, layoutFromStops } from "./platforms.ts";
 
 export const WORLD_W = 1300;
@@ -24,9 +26,9 @@ export const SHORE_X = 1250;
 export const PLAY_MIN = 36;
 export const PLAY_MAX = 1208;
 
-// Draft labels for the signpost, to agree with Oguzhan.
-export const SIGN_RIGHT = "WORK";
-export const SIGN_LEFT = "OFFICE";
+// The signpost's boards (words in src/data/labels.ts).
+export const SIGN_RIGHT = signLabels.right;
+export const SIGN_LEFT = signLabels.left;
 
 export type StopKind = "bubble" | "building" | "object" | "door";
 export type StopContent = { type: "intro" | "job" | "project" | "talk" | "office" | "note"; id: string };
@@ -73,8 +75,15 @@ const projectStop = (id: string, centerX: number, halfWidth: number): Stop => ({
 
 // Left to right. Ids of job, project and talk stops are the ids in src/data/.
 const GROUND_STOPS: readonly Stop[] = [
-  { id: "office", centerX: 70, halfWidth: 40, kind: "door", content: { type: "office", id: "office" }, label: "Office" },
-  { id: "intro", centerX: START_X, halfWidth: 30, kind: "bubble", content: { type: "intro", id: "intro" }, label: "Hello" },
+  { id: "office", centerX: 70, halfWidth: 40, kind: "door", content: { type: "office", id: "office" }, label: stopLabels.office },
+  {
+    id: "intro",
+    centerX: START_X,
+    halfWidth: 30,
+    kind: "bubble",
+    content: { type: "intro", id: "intro" },
+    label: stopLabels.intro,
+  },
   // Footprints match the art in src/game/art/buildings.ts (half the building width, plus a little air).
   jobStop("yonelis", 450, 34),
   jobStop("atolye15", 600, 44),
@@ -87,7 +96,7 @@ const GROUND_STOPS: readonly Stop[] = [
     halfWidth: 45, // the stage in src/game/art/stage.ts is 90 wide
     kind: "object",
     content: { type: "talk", id: talks[0].id },
-    label: "Talks",
+    label: stopLabels.talks,
   },
 ];
 export const STOP_RANGE = 40;
@@ -145,19 +154,19 @@ export const STOPS: readonly Stop[] = [...GROUND_STOPS, noteStop].sort((a, b) =>
 // ?x=<number> starts the walk there instead of at the signpost (handy for screenshots). Anything that
 // isn't a number is ignored; numbers are clamped to where the character can stand.
 export function startXFromSearch(search: string): number {
-  const raw = new URLSearchParams(search).get("x");
-  const value = raw === null || raw.trim() === "" ? Number.NaN : Number(raw);
-  if (!Number.isFinite(value)) return START_X;
-  return Math.min(PLAY_MAX, Math.max(PLAY_MIN, Math.round(value)));
+  const value = numberParam(search, "x");
+  return value === null ? START_X : Math.min(PLAY_MAX, Math.max(PLAY_MIN, Math.round(value)));
 }
 
 // ?y=<number> starts the player standing that many pixels above the ground, on the platform at that x closest to
 // the height. Without a platform there (or with anything that isn't a positive number) they start on the ground, so
 // they can never start inside the art.
 export function startHeightFromSearch(search: string): number | null {
-  const raw = new URLSearchParams(search).get("y");
-  const value = raw === null || raw.trim() === "" ? Number.NaN : Number(raw);
-  return Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+  const value = numberParam(search, "y");
+  if (value === null) return null;
+  // Round first: 0.3 is a crate-high start of 0, which is the ground.
+  const rounded = Math.round(value);
+  return rounded > 0 ? rounded : null;
 }
 
 export type StartSpot = { x: number; y: number; supportId: string };

@@ -1,6 +1,7 @@
 // Interaction state: which stop the player can use, whether its prompt shows, and whether its panel is open.
 // Pure logic (no DOM) so it can be tested. The intro bubble (kind "bubble") opens by itself and never comes here.
 
+import { stopAnnouncement } from "../../data/labels.ts";
 import { activeStop } from "./movement.ts";
 
 export type InteractionState = {
@@ -12,10 +13,24 @@ export type InteractionState = {
 
 export const idleInteraction: InteractionState = { near: null, open: null };
 
-/** What a screen reader hears when the prompt for a stop appears: its name and what E does. Empty when nothing is near. */
+/** What a screen reader hears when the prompt for a stop appears. Empty when nothing is near. */
 export function announcement(stop: { kind: string; label: string } | undefined): string {
-  if (!stop) return "";
-  return `${stop.label}. Press E to ${stop.kind === "door" ? "go through" : "open"}.`;
+  return stop ? stopAnnouncement(stop.label, stop.kind === "door") : "";
+}
+
+/**
+ * The stop to keep announced. A stop in reach is announced; once announced it stays so while the player is in the air
+ * (a jump drops it from reach, but nothing has changed for a listener) and until they walk out of its range.
+ */
+export function keepAnnounced<T extends { centerX: number }>(
+  previous: T | undefined,
+  reachable: T | undefined,
+  grounded: boolean,
+  playerX: number,
+  range: number,
+): T | undefined {
+  if (reachable) return reachable;
+  return previous && !grounded && Math.abs(previous.centerX - playerX) < range ? previous : undefined;
 }
 
 /**

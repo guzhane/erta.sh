@@ -13,13 +13,16 @@
 
 Each frame, `main.ts`:
 
-1. reads input (`engine/movement.ts`: keys to direction, jump and drop),
-2. steps the physics (`engine/physics.ts`: acceleration, gravity, coyote time, jump buffering, one-way
-   platforms, drop-through),
-3. moves the camera toward the player,
-4. draws back to front: sky wash, sun, clouds, parallax layers (`art/scenery.ts`), props such as the
-   signpost, the ground, then the character,
-5. opens or positions the speech bubble for the nearest stop.
+1. reads input (`engine/movement.ts`: keys to direction, jump and drop; `engine/keys.ts` decides what each key press
+   means right now, as a pure function),
+2. steps the physics of the current level (`engine/physics.ts`: acceleration, gravity, coyote time, jump buffering,
+   one-way platforms, drop-through, the level's own ground line),
+3. advances a scene change or the computer zoom if one is running (see Scenes and the office),
+4. moves the camera toward the player,
+5. draws the current scene back to front (`scenes/outside.ts` or `scenes/office.ts`). On the street that is the sky wash,
+   sun, clouds, parallax layers (`art/scenery.ts`), the signpost, the ground, the static props (baked once into
+   world-sized layers and blitted), the cat, then the character, the note and the E prompt,
+6. opens or positions the speech bubble for the nearest stop, and updates the screen-reader announcement.
 
 The physics and input code is pure and unit-tested. Drawing is checked with screenshots.
 
@@ -29,8 +32,9 @@ The physics and input code is pure and unit-tested. Drawing is checked with scre
 (places where content opens). The world is 1300 px wide: office door on the left, the signpost start near
 x 300, then work, projects and the talks stage, ending at the water. Each stop has an id, `centerX`,
 `halfWidth` (footprint), a kind (`bubble`, `building`, `object`, `door`), the content it opens and a label.
-Adding a stop means adding an entry there, plus a drawing: `art/markers.ts` draws a placeholder per kind,
-to be replaced by real art. Parallax layers in `art/scenery.ts` are sized from `WORLD_W` and place scenery by
+Adding a stop means adding an entry there, plus a drawing: `art/markers.ts` picks the art for a stop (the buildings,
+objects, stage and office front, with a plain post-and-board marker for anything without art yet) and gives the prompt's height.
+The words shown (signpost boards, stop labels, the screen-reader announcement) live in `src/data/labels.ts`. Parallax layers in `art/scenery.ts` are sized from `WORLD_W` and place scenery by
 world x (`layerX`). `?x=<number>` starts the walk at that world x (for screenshots).
 
 Platforms are generated, not measured: `levels/platforms.ts` builds them from ledge functions that sit next to the
@@ -51,7 +55,7 @@ keeps the current level and runs the same physics, interaction, prompt and touch
 Pressing E at a door stop (or the touch action button) starts a transition (`beginTransition`, `stepTransition`,
 pure and tested in `levels/scenes.test.ts`): an ink iris (`render/iris.ts`) closes over about 180 ms, the scene swaps while it
 is fully closed, then it opens. It moves in six whole-pixel steps per half and uses ink only, so it never adds a color.
-Input is ignored while it runs. With `prefers-reduced-motion` the scene swaps at once. Leaving the office (the `exit` door,
+While it runs, E, Esc, jump and drop are ignored (`routeKey`, tested in `engine/keys.test.ts`), and the player stands still. With `prefers-reduced-motion` the scene swaps at once. Leaving the office (the `exit` door,
 or Esc when no panel is open) puts you at the office door outside. The office interior (`art/office-interior.ts`, drawn once
 into a canvas) has a `computer` stop that opens the desktop (below); the exterior is `art/office.ts`.
 
@@ -132,5 +136,3 @@ white with external link URLs shown.
 
   `--exact` fails on any pixel that is not ink or cream. The apple-touch-icon (180x180, the character's head from the sprite grid) is
   `node scripts/apple-touch-icon.mjs`. `shoot.mjs` also has `--no-js`, `--full` and `--reduced-motion`.
-
-## Planned

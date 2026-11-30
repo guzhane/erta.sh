@@ -10,7 +10,7 @@
 //   node scripts/shoot.mjs shots 390x844@3 --mobile --url http://localhost:4321/?x=600 --tap "[data-touch-action]"   # touch tap
 //   node scripts/shoot.mjs shots 1440x900 --url http://localhost:4321/?x=900   # start at world x 900 (any stop)
 //   node scripts/shoot.mjs shots 1440x900 --url http://localhost:4321/?x=70 --press e --delay 150   # capture 150 ms after E (mid-transition)
-//   node scripts/shoot.mjs shots 1440x900 --url http://localhost:4325/desktop-preview/ --click "#icon-resume" --name resume --page-colors
+//   node scripts/shoot.mjs shots 1440x900 --url "http://localhost:4321/?at=office&x=140" --press e --delay 1500 --click "#icon-resume" --name resume --page-colors
 //       --click SELECTOR (repeatable) clicks elements in order; --name sets the file name (default WxH[-mobile]);
 //       --page-colors checks the whole viewport screenshot instead of the canvas: colors covering more than 0.5% of
 //       the pixels must be ink or cream (text antialiasing adds a few in-between colors, which are only reported).

@@ -6,6 +6,7 @@ import {
   closePanel,
   enterRange,
   idleInteraction,
+  keepAnnounced,
   nearestInteractable,
   openPanel,
   promptVisible,
@@ -87,4 +88,19 @@ test("with a ground height, ground stops are only usable while standing on the g
   assert.equal(nearestInteractable(withRoof, 490, 40, 150, 214)?.id, "roof");
   // In the air: nothing.
   assert.equal(nearestInteractable(withRoof, 450, 40, null, 214), undefined);
+});
+
+test("keepAnnounced holds a stop through a jump and drops it when the player leaves its range", () => {
+  const stop = { id: "reyz", centerX: 100 };
+  const other = { id: "pile", centerX: 130 };
+  // Reachable: announce it.
+  assert.equal(keepAnnounced(undefined, stop, true, 100, 40), stop);
+  // Airborne and nothing reachable: keep the last one while still in range.
+  assert.equal(keepAnnounced(stop, undefined, false, 120, 40), stop);
+  // Walked out of range in the air: cleared.
+  assert.equal(keepAnnounced(stop, undefined, false, 150, 40), undefined);
+  // Grounded and nothing reachable (stepped away, or a panel is open): cleared.
+  assert.equal(keepAnnounced(stop, undefined, true, 100, 40), undefined);
+  // A new reachable stop replaces the old one.
+  assert.equal(keepAnnounced(stop, other, false, 120, 40), other);
 });

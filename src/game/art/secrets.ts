@@ -1,8 +1,8 @@
 // The small secrets on the street: a sleeping cat on the Reyz roof and a folded note on the Atölye15 roof, plus the
-// stepping crates. The cat wakes (opens its eyes and flicks its tail) when you land beside it.
+// stepping crates (the piles are baked into the street's static layer by scenes/outside.ts). The cat wakes (opens its eyes and flicks its tail) when you land beside it.
 
 import type { Platform } from "../engine/physics.ts";
-import { GROUND_Y, PILES, PLATFORMS } from "../levels/outside.ts";
+import { PILES, PLATFORMS } from "../levels/outside.ts";
 import { CREAM, INK } from "../render/palette.ts";
 import { spriteToCanvas } from "../render/sprite.ts";
 import { drawPile } from "./crates.ts";
@@ -98,18 +98,19 @@ const CAT_FRAMES: Record<CatFrame, string[]> = {
   "awake-b": CAT_AWAKE_B,
 };
 
-/** Draws the crate piles and the cat. `artY` is the screen y of world y = 0. */
-export function drawProps(
+/** Draws the crate piles (static). `left` is the screen x of world x = 0, `groundY` the screen y of the ground line. */
+export function drawPiles(ctx: CanvasRenderingContext2D, left: number, groundY: number) {
+  for (const pile of PILES) drawPile(ctx, { ...pile, left: left + pile.left }, groundY);
+}
+
+/** Draws the sleeping or awake cat. `artY` is the screen y of world y = 0. */
+export function drawCat(
   ctx: CanvasRenderingContext2D,
   offsetX: number,
   artY: number,
   time: number,
   player: { x: number; supportId: string | null },
 ) {
-  for (const pile of PILES) {
-    drawPile(ctx, { ...pile, left: offsetX + pile.left }, artY + GROUND_Y);
-  }
-
   const spot = catSpot(PLATFORMS);
   if (spot) {
     const frame = catFrame(time, catAwake(player, spot));

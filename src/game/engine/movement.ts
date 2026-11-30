@@ -1,6 +1,6 @@
 export type Direction = -1 | 0 | 1;
 
-export function isMovementKey(key: string): boolean {
+function isMovementKey(key: string): boolean {
   return ["a", "d", "arrowleft", "arrowright"].includes(key.toLowerCase());
 }
 
@@ -37,18 +37,6 @@ export function movementDirection(keys: ReadonlySet<string>): Direction {
   const left = normalized.has("a") || normalized.has("arrowleft");
   const right = normalized.has("d") || normalized.has("arrowright");
   return (Number(right) - Number(left)) as Direction;
-}
-
-export function advancePlayer(
-  position: number,
-  direction: Direction,
-  deltaSeconds: number,
-  speed: number,
-  min: number,
-  max: number,
-): number {
-  const elapsed = Math.min(Math.max(deltaSeconds, 0), 0.05);
-  return Math.min(max, Math.max(min, position + direction * speed * elapsed));
 }
 
 export function cameraForPlayer(

@@ -1,11 +1,13 @@
 // The office interior: one small room, about a screen wide. Same world units as the street (x grows right,
 // y grows down, the floor is the physics ground).
 
+import { stopLabels } from "../../data/labels.ts";
 import { DEFAULT_PHYSICS, type Platform } from "../engine/physics.ts";
-import type { Stop } from "./outside.ts";
+import { type Stop, WORLD_H } from "./outside.ts";
 
 export const OFFICE_W = 220;
-export const OFFICE_H = 235;
+// The room is as tall as the street, so the two scenes share one ground line on screen.
+export const OFFICE_H = WORLD_H;
 export const OFFICE_GROUND_Y = DEFAULT_PHYSICS.groundY;
 // Walls are 6 px thick; the character stops a little before them.
 export const OFFICE_WALL = 6;
@@ -22,6 +24,13 @@ export const COMPUTER_SCREEN = { x: 139, above: 62, size: 22 } as const;
 
 // Left to right. The computer opens the desktop (components/Desktop.astro) rather than a panel.
 export const OFFICE_STOPS: readonly Stop[] = [
-  { id: "exit", centerX: 30, halfWidth: 14, kind: "door", content: { type: "office", id: "exit" }, label: "Exit" },
-  { id: "computer", centerX: 148, halfWidth: 26, kind: "object", content: { type: "office", id: "computer" }, label: "Computer" },
+  { id: "exit", centerX: 30, halfWidth: 14, kind: "door", content: { type: "office", id: "exit" }, label: stopLabels.exit },
+  {
+    id: "computer",
+    centerX: 148,
+    halfWidth: 26,
+    kind: "object",
+    content: { type: "office", id: "computer" },
+    label: stopLabels.computer,
+  },
 ];

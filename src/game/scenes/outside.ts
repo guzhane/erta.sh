@@ -1,18 +1,55 @@
-// The street: sky, parallax scenery, the signpost, the ground, the end walls and the stops' markers.
+// The street: sky, parallax scenery, the signpost, the ground, the end walls and the stops' markers. Everything that
+// never changes (signpost, walls, shore, buildings and objects, the stage, the crate piles, the office front) is drawn
+// once into two world-sized layers and blitted each frame; only the cat, the prompts and the note stay per-frame.
 
 import { drawLeftWall, drawShore } from "../art/boundaries.ts";
 import { drawMarker } from "../art/markers.ts";
 import { CLOUD_BAND, CLOUDS, createGround, type createScenery, GROUND_LIP, LAYER_MARGIN, skyWash } from "../art/scenery.ts";
-import { drawNote, drawProps } from "../art/secrets.ts";
+import { drawCat, drawNote, drawPiles } from "../art/secrets.ts";
 import { drawSignpost } from "../art/signpost.ts";
-import { GROUND_Y, SIGN_LEFT, SIGN_RIGHT, SIGNPOST_X, STOPS } from "../levels/outside.ts";
+import { GROUND_Y, SIGN_LEFT, SIGN_RIGHT, SIGNPOST_X, STOPS, WORLD_H, WORLD_W } from "../levels/outside.ts";
+import { createCanvas } from "../render/canvas.ts";
 import { CREAM } from "../render/palette.ts";
 import type { SceneArt } from "./types.ts";
+
+// Room left of world x = 0 in the layers (a multiple of the 8 px dither cell): the wall's first stones start left of it.
+const LAYER_PAD = 16;
+
+// Draws the visible columns of a layer whose left edge is at screen x `left` and top at `top`.
+function blit(ctx: CanvasRenderingContext2D, layer: HTMLCanvasElement, left: number, top: number, W: number) {
+  const sx = Math.max(0, -left);
+  const sw = Math.min(layer.width - sx, W - left - sx);
+  if (sw > 0) ctx.drawImage(layer, sx, 0, sw, layer.height, left + sx, top, sw, layer.height);
+}
+
+function createLayer() {
+  const { canvas, ctx } = createCanvas(WORLD_W + LAYER_PAD * 2, WORLD_H);
+  return { canvas, ctx };
+}
+
+// The signpost stands behind the ground's lip.
+function createSignLayer(): HTMLCanvasElement {
+  const { canvas, ctx } = createLayer();
+  drawSignpost(ctx, LAYER_PAD + SIGNPOST_X, GROUND_Y, SIGN_RIGHT, SIGN_LEFT);
+  return canvas;
+}
+
+// Everything that stands on the ground, in the order it was drawn before: walls, shore, markers, crate piles.
+function createStandingLayer(): HTMLCanvasElement {
+  const { canvas, ctx } = createLayer();
+  drawLeftWall(ctx, LAYER_PAD, GROUND_Y);
+  drawShore(ctx, LAYER_PAD, GROUND_Y);
+  for (const stop of STOPS) drawMarker(ctx, stop, LAYER_PAD + stop.centerX, GROUND_Y);
+  drawPiles(ctx, LAYER_PAD, GROUND_Y);
+  return canvas;
+}
 
 export function createOutsideArt(scenery: ReturnType<typeof createScenery>): SceneArt {
   // Sized to the screen, so rebuilt on resize.
   let sky = skyWash(1);
   let ground = createGround(1);
+  const signLayer = createSignLayer();
+  const standingLayer = createStandingLayer();
 
   return {
     resize(W, _H, groundBand) {
@@ -36,12 +73,10 @@ export function createOutsideArt(scenery: ReturnType<typeof createScenery>): Sce
         ctx.drawImage(layer.canvas, Math.round(-LAYER_MARGIN - viewX * layer.speed), artY);
       }
 
-      drawSignpost(ctx, offsetX + SIGNPOST_X, artY + GROUND_Y, SIGN_RIGHT, SIGN_LEFT);
+      blit(ctx, signLayer, offsetX - LAYER_PAD, artY, W);
       ctx.drawImage(ground, offsetX - LAYER_MARGIN, artY + GROUND_Y - GROUND_LIP);
-      drawLeftWall(ctx, offsetX, artY + GROUND_Y);
-      drawShore(ctx, offsetX, artY + GROUND_Y);
-      for (const stop of STOPS) drawMarker(ctx, stop, offsetX + stop.centerX, artY + GROUND_Y);
-      drawProps(ctx, offsetX, artY, reducedMotion ? 0 : time, player);
+      blit(ctx, standingLayer, offsetX - LAYER_PAD, artY, W);
+      drawCat(ctx, offsetX, artY, reducedMotion ? 0 : time, player);
     },
     drawFront(ctx, { artY, offsetX }) {
       drawNote(ctx, offsetX, artY);

@@ -235,12 +235,11 @@ const person = {
 		font-family: "Pixelify Sans", system-ui, sans-serif;
 		font-size: 16px;
 		line-height: 24px;
-		transition: opacity 0.3s steps(4);
 	}
 
 	.scene-label.is-hidden {
 		pointer-events: none;
-		opacity: 0;
+		visibility: hidden;
 	}
 
 	.controls span {
@@ -379,21 +378,16 @@ const person = {
 		top: 0;
 		z-index: 1;
 		visibility: hidden;
-		opacity: 0;
 		transform: translateY(6px);
 		transition:
-			opacity 0.18s steps(3),
 			transform 0.18s steps(3),
 			visibility 0s 0.18s;
 	}
 
 	.js .bubble.is-open {
 		visibility: visible;
-		opacity: 1;
 		transform: none;
-		transition:
-			opacity 0.18s steps(3),
-			transform 0.18s steps(3);
+		transition: transform 0.18s steps(3);
 	}
 
 	.bubble::after {

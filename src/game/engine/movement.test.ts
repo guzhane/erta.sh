@@ -3,12 +3,10 @@ import test from "node:test";
 
 import {
   activeStop,
-  advancePlayer,
   cameraForPlayer,
   isDropKey,
   isGameKey,
   isJumpKey,
-  isMovementKey,
   jumpHeld,
   movementDirection,
   pauseMovementForFocus,
@@ -35,20 +33,6 @@ test("movementDirection cancels opposing controls and resumes the held side", ()
   assert.equal(movementDirection(new Set(["ArrowLeft", "ArrowRight"])), 0);
 });
 
-test("advancePlayer moves by speed and elapsed time", () => {
-  assert.equal(advancePlayer(10, 1, 0.02, 50, 0, 100), 11);
-  assert.equal(advancePlayer(10, -1, 0.02, 50, 0, 100), 9);
-});
-
-test("advancePlayer clamps position to the world bounds", () => {
-  assert.equal(advancePlayer(99, 1, 0.05, 50, 0, 100), 100);
-  assert.equal(advancePlayer(1, -1, 0.05, 50, 0, 100), 0);
-});
-
-test("advancePlayer clamps suspended frames to fifty milliseconds", () => {
-  assert.equal(advancePlayer(10, 1, 2, 50, 0, 100), 12.5);
-});
-
 test("cameraForPlayer clamps to both world edges", () => {
   assert.equal(cameraForPlayer(5, -1, 100, 500, true, 200), 0);
   assert.equal(cameraForPlayer(495, 1, 100, 500, true, 0), 400);
@@ -63,11 +47,6 @@ test("cameraForPlayer looks twenty four pixels ahead", () => {
 test("cameraForPlayer eases twelve percent unless motion is reduced", () => {
   assert.equal(cameraForPlayer(250, 1, 100, 500, false, 100), 114.88);
   assert.equal(cameraForPlayer(250, 1, 100, 500, true, 100), 224);
-});
-
-test("isMovementKey accepts only horizontal keyboard controls", () => {
-  for (const key of ["a", "A", "d", "D", "ArrowLeft", "ArrowRight"]) assert.equal(isMovementKey(key), true);
-  for (const key of ["w", "s", "ArrowUp", "ArrowDown", "Enter"]) assert.equal(isMovementKey(key), false);
 });
 
 test("game key classifiers cover jump and drop controls", () => {

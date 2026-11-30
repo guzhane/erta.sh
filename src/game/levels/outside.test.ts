@@ -95,6 +95,8 @@ test("startHeightFromSearch reads ?y= as a positive number", () => {
   assert.equal(startHeightFromSearch("?y=abc"), null);
   assert.equal(startHeightFromSearch("?y="), null);
   assert.equal(startHeightFromSearch("?y=0"), null);
+  assert.equal(startHeightFromSearch("?y=0.3"), null);
+  assert.equal(startHeightFromSearch("?y=0.5"), 1);
   assert.equal(startHeightFromSearch("?y=-5"), null);
   assert.equal(startHeightFromSearch("?y=73"), 73);
   assert.equal(startHeightFromSearch("?x=700&y=72.6"), 73);

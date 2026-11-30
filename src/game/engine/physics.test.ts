@@ -1,15 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  clearControlIntent,
-  createPlayer,
-  type PhysicsInput,
-  type Platform,
-  type PlayerState,
-  shadowSurfaceY,
-  stepPlayer,
-} from "./physics.ts";
+import { clearControlIntent, createPlayer, type PhysicsInput, type Platform, type PlayerState, stepPlayer } from "./physics.ts";
 
 const idle: PhysicsInput = { horizontal: 0, jumpPressed: false, jumpHeld: false, dropPressed: false };
 const right: PhysicsInput = { ...idle, horizontal: 1 };
@@ -173,11 +165,16 @@ test("suspended frames clamp before crossing a one way platform", () => {
   assert.equal(landed.supportId, "ledge");
 });
 
-test("shadowSurfaceY selects the nearest surface below the player", () => {
-  const airborne = { ...createPlayer(170, 214), y: 160, grounded: false, supportId: null };
-  assert.equal(shadowSurfaceY(airborne, platforms, 214), 190);
-  assert.equal(shadowSurfaceY({ ...airborne, x: 100 }, platforms, 214), 214);
-  assert.equal(shadowSurfaceY({ ...airborne, y: 198 }, platforms, 214), 205);
+test("a level's own ground line stops the fall", () => {
+  const falling = { ...createPlayer(100, 200), y: 178, vy: 100, grounded: false, supportId: null, coyoteRemaining: 0 };
+  const landed = stepPlayer(falling, idle, 2, [], BOUNDS, 180);
+  assert.equal(landed.y, 180);
+  assert.equal(landed.grounded, true);
+  assert.equal(landed.supportId, "ground");
+  // Without it the default floor (214) still applies.
+  let fell: PlayerState = falling;
+  for (let i = 0; i < 20; i++) fell = stepPlayer(fell, idle, 0.05, [], BOUNDS);
+  assert.equal(fell.y, 214);
 });
 
 test("clearControlIntent removes held keys and buffered jump without moving the player", () => {

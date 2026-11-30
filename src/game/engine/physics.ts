@@ -69,6 +69,7 @@ export function stepPlayer(
   deltaSeconds: number,
   _platforms: readonly Platform[],
   bounds: { minX: number; maxX: number },
+  groundY: number = DEFAULT_PHYSICS.groundY,
 ): PlayerState {
   const dt = Math.min(Math.max(deltaSeconds, 0), 0.05);
   let grounded = state.grounded;
@@ -138,8 +139,8 @@ export function stepPlayer(
                 x - DEFAULT_PHYSICS.footHalfWidth < platform.x2,
             )
             .sort((a, b) => a.y - b.y)[0];
-    const crossedGround = previousY <= DEFAULT_PHYSICS.groundY && y >= DEFAULT_PHYSICS.groundY;
-    const landingY = crossed?.y ?? (crossedGround ? DEFAULT_PHYSICS.groundY : null);
+    const crossedGround = previousY <= groundY && y >= groundY;
+    const landingY = crossed?.y ?? (crossedGround ? groundY : null);
 
     if (landingY !== null) {
       y = landingY;
@@ -160,8 +161,8 @@ export function stepPlayer(
     }
   }
 
-  if (!grounded && y > DEFAULT_PHYSICS.groundY) {
-    y = DEFAULT_PHYSICS.groundY;
+  if (!grounded && y > groundY) {
+    y = groundY;
     vy = 0;
     grounded = true;
     supportId = "ground";
@@ -182,19 +183,6 @@ export function stepPlayer(
     dropRemaining,
     jumpCutApplied,
   };
-}
-
-export function shadowSurfaceY(state: PlayerState, platforms: readonly Platform[], groundY: number): number {
-  return (
-    platforms
-      .filter(
-        (platform) =>
-          platform.y >= state.y &&
-          state.x + DEFAULT_PHYSICS.footHalfWidth > platform.x1 &&
-          state.x - DEFAULT_PHYSICS.footHalfWidth < platform.x2,
-      )
-      .sort((a, b) => a.y - b.y)[0]?.y ?? groundY
-  );
 }
 
 export function clearControlIntent(keys: Set<string>, state: PlayerState): PlayerState {

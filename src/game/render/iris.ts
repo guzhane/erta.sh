@@ -19,7 +19,8 @@ export function drawIris(ctx: CanvasRenderingContext2D, W: number, H: number, cx
       continue;
     }
     const half = Math.floor(Math.sqrt(span));
-    if (cxr - half > 0) ctx.fillRect(0, y, cxr - half, 1);
-    if (cxr + half + 1 < W) ctx.fillRect(cxr + half + 1, y, W - (cxr + half + 1), 1);
+    // Clamped, so a center off the screen edge never paints past it.
+    if (cxr - half > 0) ctx.fillRect(0, y, Math.min(W, cxr - half), 1);
+    if (cxr + half + 1 < W) ctx.fillRect(Math.max(0, cxr + half + 1), y, W - Math.max(0, cxr + half + 1), 1);
   }
 }

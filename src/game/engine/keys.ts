@@ -1,0 +1,68 @@
+// Keyboard routing as a pure decision: what a key press or release means right now. main.ts turns the answer into
+// effects (preventDefault, opening a panel, changing scene); nothing here touches the DOM.
+
+import { isDropKey, isGameKey, isJumpKey } from "./movement.ts";
+
+export type KeyInput = {
+  type: "down" | "up";
+  key: string;
+  repeat: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  /** Something earlier (the desktop, a widget) already handled this event. */
+  defaultPrevented: boolean;
+  /** The target is a link, button, field or other control that wants its own keys. */
+  interactiveTarget: boolean;
+  /** The game already counts this key as held (only matters for releases and repeats). */
+  held: boolean;
+};
+
+export type KeyState = {
+  desktopOpen: boolean;
+  /** The zoom into or out of the computer is running. */
+  zooming: boolean;
+  panelOpen: boolean;
+  scene: "outside" | "office";
+  /** A scene change is running. */
+  transition: boolean;
+};
+
+export type KeyAction =
+  | { kind: "none" }
+  /** A panel is open: it handles Esc and Tab itself. */
+  | { kind: "panel" }
+  | { kind: "leave-office" }
+  | { kind: "interact" }
+  /** A game key goes down or up (the page's default is prevented). `jump` and `drop` are fresh presses. */
+  | { kind: "move"; down: boolean; jump: boolean; drop: boolean };
+
+const NONE: KeyAction = { kind: "none" };
+
+export function routeKey(input: KeyInput, state: KeyState): KeyAction {
+  // The desktop handles its own keys, and the zoom ignores input.
+  if (state.desktopOpen || state.zooming) return NONE;
+
+  if (input.type === "up") {
+    // Only a key the game saw go down is released (so Space on a button keeps its default), and never behind a panel.
+    if (state.panelOpen || !isGameKey(input.key) || input.interactiveTarget || !input.held) return NONE;
+    return { kind: "move", down: false, jump: false, drop: false };
+  }
+
+  if (input.defaultPrevented) return NONE;
+  if (state.panelOpen) return { kind: "panel" };
+  // Browser and system shortcuts (Ctrl+D, Cmd+E, Alt+Left) are not the game's.
+  if (input.ctrlKey || input.metaKey || input.altKey) return NONE;
+
+  if (input.key === "Escape") {
+    return state.scene === "office" && !input.repeat && !state.transition ? { kind: "leave-office" } : NONE;
+  }
+
+  const interact = input.key === "Enter" || input.key.toLowerCase() === "e";
+  if (interact && !input.interactiveTarget) return !input.repeat && !state.transition ? { kind: "interact" } : NONE;
+
+  if (!isGameKey(input.key) || input.interactiveTarget) return NONE;
+  // During a scene change the player stands still: the key still counts as held, but a jump or drop is not queued.
+  const fresh = !input.repeat && !input.held && !state.transition;
+  return { kind: "move", down: true, jump: fresh && isJumpKey(input.key), drop: fresh && isDropKey(input.key) };
+}

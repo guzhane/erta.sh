@@ -1,6 +1,8 @@
 // Company logos redrawn by hand for tiny sign boards (about 7px tall).
-// Real logos turn to mush when shrunk that far, so these follow each brand's shapes and colors instead.
+// Real logos turn to mush when shrunk that far, so these follow each brand's shapes instead. The game is two colors,
+// so every key in a logo is drawn in ink.
 
+import { INK } from "../render/palette.ts";
 import { textRows } from "../render/pixel-font.ts";
 
 export type Logo = { rows: string[]; palette: Record<string, string> };
@@ -32,14 +34,14 @@ const ink = (rows: string[], key: string) => rows.map((r) => r.replaceAll("#", k
 export const logos = {
   reyz: {
     rows: ink(hcat([reyzLetters.R, reyzLetters.e, reyzLetters.y, reyzLetters.z], 1), "k"),
-    palette: { k: "#1d1d22" },
+    palette: { k: INK },
   },
   atolye15: {
     rows: hcat([ink(atolyeIcon, "p"), textRows("ATOLYE15", "t")]),
-    palette: { p: "#ff3d6e", t: "#2b2b33" },
+    palette: { p: INK, t: INK },
   },
   yonelis: {
     rows: hcat([ink(yonelisChevrons, "n"), textRows("YÖNELİŞ", "t")]),
-    palette: { n: "#233a73", t: "#2b2b33" },
+    palette: { n: INK, t: INK },
   },
 } satisfies Record<string, Logo>;

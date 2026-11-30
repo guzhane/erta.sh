@@ -32,7 +32,7 @@ pnpm check        # lint, typecheck, tests and build: what CI runs
 
 ```
 src/
-  pages/        routes: the game at /, /blog, /blog/<slug>, /resume and /rss.xml
+  pages/        routes: the game at /, /about, /blog, /blog/<slug>, /resume and /rss.xml
   content/blog/ blog posts as MDX; the file name is the slug
   layouts/      Page.astro, the layout for normal (non-game) pages
   styles/       page.css, two-color styles for those pages
@@ -41,10 +41,12 @@ src/
   data/         the content: jobs, projects, talks, profile
   game/
     main.ts     start-up: canvas, input, the loop, speech bubbles
-    engine/     physics, input, camera
+    engine/     physics, input (keys.ts routes key presses), camera
     render/     palette, dithering, sprites, pixel font, canvas helpers
     art/        everything drawn: the character, scenery, signpost, logos
-    levels/     level definitions: where things are
+    levels/     level definitions: where things are, and the scene state machine
+    scenes/     how each scene (the street, the office) is drawn each frame
+  desktop/      pure logic and icons for the retro desktop on the office computer
 docs/           architecture and art-style notes
 scripts/        tooling (screenshots)
 ```

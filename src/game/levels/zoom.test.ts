@@ -40,3 +40,18 @@ test("zoomOrigin keeps the point still at 1x and centres it at the top scale", (
   assert.equal(o.x + 100 * 20, 200);
   assert.equal(o.y + 60 * 20, 150);
 });
+
+test("zoomOrigin stays finite and whole on tiny screens and with a single step", () => {
+  for (const [W, H] of [
+    [0, 0],
+    [1, 1],
+    [3, 2],
+  ]) {
+    for (const k of [1, 2, 5]) {
+      for (const max of [0, 1, 5]) {
+        const o = zoomOrigin(0, 0, W, H, k, max);
+        assert.ok(Number.isInteger(o.x) && Number.isInteger(o.y), `${W}x${H} k${k} max${max}`);
+      }
+    }
+  }
+});

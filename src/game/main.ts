@@ -12,16 +12,15 @@ import {
   closePanel,
   enterRange,
   idleInteraction,
+  keepAnnounced,
   nearestInteractable,
   openPanel,
   promptVisible,
 } from "./engine/interaction.ts";
+import { type KeyAction, routeKey } from "./engine/keys.ts";
 import {
   activeStop,
   cameraForPlayer,
-  isDropKey,
-  isGameKey,
-  isJumpKey,
   jumpHeld,
   movementDirection,
   pauseMovementForFocus,
@@ -29,7 +28,15 @@ import {
 } from "./engine/movement.ts";
 import { clearControlIntent, createPlayer, type PlayerState, stepPlayer } from "./engine/physics.ts";
 import { COMPUTER_SCREEN } from "./levels/office.ts";
-import { SIGN_LEFT, SIGN_RIGHT, SIGNPOST_X, STOP_RANGE, standingStart, startHeightFromSearch } from "./levels/outside.ts";
+import {
+  SIGN_LEFT,
+  SIGN_RIGHT,
+  SIGNPOST_X,
+  STOP_RANGE,
+  type Stop,
+  standingStart,
+  startHeightFromSearch,
+} from "./levels/outside.ts";
 import {
   arrivalX,
   beginTransition,
@@ -63,6 +70,8 @@ const PROMPT_TIP = 58;
 // Rows between the hero's head and the prompt's pointer when the stop is on a platform.
 const PROMPT_GAP = 3;
 const REOPEN_GUARD_MS = 250;
+// Wait this long after the last resize event before rebuilding the layers (mobile URL bars resize on every scroll).
+const RESIZE_DEBOUNCE_MS = 100;
 const FOCUSABLE = "a[href], button:not([disabled])";
 
 function mirrored(src: HTMLCanvasElement): HTMLCanvasElement {
@@ -94,6 +103,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   // A polite live region: tells screen reader users which stop they are next to.
   const gameStatus = document.getElementById("game-status");
   let announced = "";
+  let announcedStop: Stop | undefined;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const standing = bothWays(side);
@@ -131,8 +141,12 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   let desktopOpen = false;
   const touch = touchRoot ? setupTouchControls(touchRoot, open) : undefined;
 
+  let sized = { w: 0, h: 0, dpr: 0 };
+
   function resize() {
     const dpr = window.devicePixelRatio || 1;
+    if (sized.w === window.innerWidth && sized.h === window.innerHeight && sized.dpr === dpr) return;
+    sized = { w: window.innerWidth, h: window.innerHeight, dpr };
     const deviceW = window.innerWidth * dpr;
     const deviceH = window.innerHeight * dpr;
     const scale = Math.max(1, Math.floor(Math.min(deviceW / MIN_VIEW_W, deviceH / MIN_VIEW_H)));
@@ -204,10 +218,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       { horizontal: direction, jumpPressed, jumpHeld: jumpHeld(keys) || (touch?.jumpHeld() ?? false), dropPressed },
       delta,
       level.platforms,
-      {
-        minX: level.playMin,
-        maxX: level.playMax,
-      },
+      { minX: level.playMin, maxX: level.playMax },
+      level.groundY,
     );
     jumpPressed = false;
     dropPressed = false;
@@ -253,7 +265,10 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     touch?.setPaused(interaction.open !== null || changing);
     touch?.setAction(promptVisible(interaction) && !changing);
     const nearStop = level.stops.find((item) => item.id === interaction.near);
-    const heard = announcement(nearStop && promptVisible(interaction) && !changing ? nearStop : undefined);
+    const promptStop = nearStop && promptVisible(interaction) && !changing ? nearStop : undefined;
+    // A jump does not clear what was announced: only walking out of range does.
+    announcedStop = changing ? undefined : keepAnnounced(announcedStop, promptStop, player.grounded, player.x, STOP_RANGE);
+    const heard = announcement(announcedStop);
     if (heard !== announced) {
       announced = heard;
       if (gameStatus) gameStatus.textContent = heard;
@@ -303,22 +318,66 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     else zoom = startZoom("in");
   }
 
-  // The skip link sits under the desktop but would still take Tab, so it is inert while the desktop is open.
-  const skipLink = document.querySelector<HTMLElement>(".skip-link");
+  // While the desktop is open it is a modal dialog: everything else on the page is inert (the skip link and the
+  // hidden panels included), and Tab stays inside it.
+  const inerted: HTMLElement[] = [];
+
+  function inertEverythingElse(keep: HTMLElement) {
+    for (let node: HTMLElement = keep; node.parentElement; node = node.parentElement) {
+      for (const sibling of node.parentElement.children) {
+        if (sibling !== node && sibling instanceof HTMLElement && !sibling.inert) {
+          sibling.inert = true;
+          inerted.push(sibling);
+        }
+      }
+    }
+  }
+
+  function restoreInert() {
+    for (const element of inerted) element.inert = false;
+    inerted.length = 0;
+  }
 
   function showDesktop() {
     desktopOpen = true;
-    if (skipLink) skipLink.inert = true;
+    if (desktop) {
+      desktop.setAttribute("role", "dialog");
+      desktop.setAttribute("aria-modal", "true");
+      desktop.setAttribute("aria-label", "Computer desktop");
+      inertEverythingElse(desktop);
+    }
     desktop?.classList.add("is-open");
     desktop?.dispatchEvent(new CustomEvent("desktop:show"));
+  }
+
+  // Tab wraps around the desktop's focusable controls (windows that are open take the focus themselves).
+  function trapTabInDesktop(event: KeyboardEvent) {
+    if (!desktopOpen || !desktop || event.key !== "Tab") return;
+    const items = [...desktop.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+      (item) => item.tabIndex >= 0 && !item.closest("[inert], [hidden]"),
+    );
+    const active = document.activeElement;
+    const index = active instanceof HTMLElement ? items.indexOf(active) : -1;
+    const last = items.length - 1;
+    if (event.shiftKey && index <= 0) {
+      event.preventDefault();
+      items[last]?.focus();
+    } else if (!event.shiftKey && (index === last || !desktop.contains(active))) {
+      event.preventDefault();
+      items[0]?.focus();
+    }
   }
 
   // Shut down: hide the desktop and zoom back out to the office, player still at the computer, focus on the game.
   function closeDesktop() {
     if (!desktopOpen) return;
     desktopOpen = false;
-    if (skipLink) skipLink.inert = false;
+    restoreInert();
+    desktop?.removeAttribute("role");
+    desktop?.removeAttribute("aria-modal");
+    desktop?.removeAttribute("aria-label");
     desktop?.classList.remove("is-open");
+    desktop?.dispatchEvent(new CustomEvent("desktop:hide"));
     closedAt = performance.now();
     gameFocus.focus();
     zoom = reducedMotion.matches ? null : startZoom("out");
@@ -399,33 +458,54 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     }
   }
 
+  function keyAction(event: KeyboardEvent, type: "down" | "up"): KeyAction {
+    return routeKey(
+      {
+        type,
+        key: event.key,
+        repeat: event.repeat,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        altKey: event.altKey,
+        defaultPrevented: event.defaultPrevented,
+        interactiveTarget: interactiveTarget(event.target),
+        held: keys.has(event.key.toLowerCase()),
+      },
+      {
+        desktopOpen,
+        zooming: zoom !== null,
+        panelOpen: interaction.open !== null,
+        scene: level.id,
+        transition: sceneState.transition !== null,
+      },
+    );
+  }
+
   function press(event: KeyboardEvent) {
-    // The desktop handles its own keys; the zoom ignores input.
-    if (desktopOpen || zoom) return;
-    if (interaction.open !== null) {
-      pressInPanel(event);
-      return;
+    trapTabInDesktop(event);
+    const action = keyAction(event, "down");
+    switch (action.kind) {
+      case "panel":
+        pressInPanel(event);
+        break;
+      case "leave-office":
+        event.preventDefault();
+        goTo("outside");
+        break;
+      case "interact":
+        open();
+        break;
+      case "move":
+        event.preventDefault();
+        if (action.jump) jumpPressed = true;
+        if (action.drop) dropPressed = true;
+        updateMovementKeys(keys, event.key, true);
+        break;
     }
-    if (event.key === "Escape" && level.id === "office" && !event.repeat && !sceneState.transition) {
-      event.preventDefault();
-      goTo("outside");
-      return;
-    }
-    const interact = event.key === "Enter" || event.key.toLowerCase() === "e";
-    if (interact && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !interactiveTarget(event.target)) {
-      open();
-      return;
-    }
-    if (!isGameKey(event.key) || interactiveTarget(event.target)) return;
-    event.preventDefault();
-    const wasHeld = keys.has(event.key.toLowerCase());
-    if (!event.repeat && !wasHeld && isJumpKey(event.key)) jumpPressed = true;
-    if (!event.repeat && !wasHeld && isDropKey(event.key)) dropPressed = true;
-    updateMovementKeys(keys, event.key, true);
   }
 
   function release(event: KeyboardEvent) {
-    if (interaction.open !== null || !isGameKey(event.key)) return;
+    if (keyAction(event, "up").kind !== "move") return;
     event.preventDefault();
     updateMovementKeys(keys, event.key, false);
   }
@@ -437,12 +517,20 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   }
 
   for (const panel of panels) {
+    // Without the game the panels are plain sections of the page, so they only become dialogs here.
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
     panel.querySelector("[data-panel-close]")?.addEventListener("click", close);
   }
 
   desktop?.addEventListener("desktop:exit", closeDesktop);
   resize();
-  window.addEventListener("resize", resize);
+  // Later resizes wait for things to settle: a phone's URL bar fires one on every scroll, and each rebuilds the layers.
+  let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(resize, RESIZE_DEBOUNCE_MS);
+  });
   window.addEventListener("keydown", press);
   window.addEventListener("keyup", release);
   window.addEventListener("blur", clearKeys);
