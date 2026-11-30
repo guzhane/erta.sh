@@ -16,14 +16,15 @@ pnpm dev          # http://localhost:4321
 pnpm check        # lint, typecheck, tests and build: what CI runs
 ```
 
-| Command                          | What it does                                                                                |
-| -------------------------------- | ------------------------------------------------------------------------------------------- |
-| `pnpm dev`                       | Dev server                                                                                  |
-| `pnpm build` / `pnpm preview`    | Static build into `dist/`, and serve it                                                     |
-| `pnpm test`                      | Unit tests (`node --test`)                                                                  |
-| `pnpm lint` / `pnpm format`      | Biome lint, or lint and fix                                                                 |
-| `pnpm typecheck`                 | `astro check`                                                                               |
-| `pnpm shoot <dir> <w>x<h>[@dpr]` | Screenshot the running site in headless Chromium; fails if a frame has more than two colors |
+| Command                               | What it does                                                                                                      |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                            | Dev server                                                                                                        |
+| `pnpm build` / `pnpm preview`         | Static build into `dist/`, and serve it                                                                           |
+| `pnpm test`                           | Unit tests (`node --test`)                                                                                        |
+| `pnpm lint` / `pnpm format`           | Biome lint, or lint and fix                                                                                       |
+| `pnpm typecheck`                      | `astro check`                                                                                                     |
+| `pnpm run deploy` / `pnpm preview:cf` | Build and deploy to Cloudflare, or build and serve locally the Workers way (see [docs/deploy.md](docs/deploy.md)) |
+| `pnpm shoot <dir> <w>x<h>[@dpr]`      | Screenshot the running site in headless Chromium; fails if a frame has more than two colors                       |
 
 ## How it's built
 
