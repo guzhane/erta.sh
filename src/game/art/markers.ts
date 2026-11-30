@@ -6,6 +6,7 @@ import { CREAM, INK } from "../render/palette.ts";
 import { drawText, pixelLabel, textWidth } from "../render/pixel-font.ts";
 import { buildingSize, drawBuilding, isBuildingId } from "./buildings.ts";
 import { drawObject, isObjectId, objectSize } from "./objects.ts";
+import { drawStage, STAGE_H } from "./stage.ts";
 
 type Marker = (ctx: CanvasRenderingContext2D, x: number, groundY: number, label: string) => void;
 
@@ -61,6 +62,7 @@ export const MARKERS: Record<Exclude<StopKind, "bubble">, Marker> = {
 export function markerHeight(stop: Stop): number {
   if (stop.kind === "building" && isBuildingId(stop.id)) return buildingSize(stop.id).h;
   if (stop.kind === "object" && isObjectId(stop.id)) return objectSize(stop.id).h;
+  if (stop.content.type === "talk") return STAGE_H;
   return 0;
 }
 
@@ -69,6 +71,10 @@ export function drawMarker(ctx: CanvasRenderingContext2D, stop: Stop, x: number,
   if (stop.kind === "bubble") return;
   if (stop.kind === "building" && isBuildingId(stop.id)) {
     drawBuilding(ctx, stop.id, Math.round(x), Math.round(groundY));
+    return;
+  }
+  if (stop.content.type === "talk") {
+    drawStage(ctx, Math.round(x), Math.round(groundY), stop.label);
     return;
   }
   if (stop.kind === "object" && isObjectId(stop.id)) {

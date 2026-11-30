@@ -78,7 +78,7 @@ export const STOPS: readonly Stop[] = [
   {
     id: talks[0].id,
     centerX: 1160,
-    halfWidth: 45,
+    halfWidth: 45, // the stage in src/game/art/stage.ts is 90 wide
     kind: "object",
     content: { type: "talk", id: talks[0].id },
     label: "Talks",
