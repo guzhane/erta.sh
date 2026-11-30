@@ -56,10 +56,10 @@ const jobStop = (id: string, centerX: number, halfWidth: number): Stop => ({
   label: found(jobs, id).company,
 });
 
-const projectStop = (id: string, centerX: number): Stop => ({
+const projectStop = (id: string, centerX: number, halfWidth: number): Stop => ({
   id,
   centerX,
-  halfWidth: 35,
+  halfWidth,
   kind: "object",
   content: { type: "project", id },
   label: found(projects, id).name,
@@ -73,8 +73,8 @@ export const STOPS: readonly Stop[] = [
   jobStop("yonelis", 450, 34),
   jobStop("atolye15", 600, 44),
   jobStop("reyz", 750, 40),
-  projectStop("pinlet", 900),
-  projectStop("ember", 1020),
+  projectStop("pinlet", 900, 28),
+  projectStop("ember", 1020, 28),
   {
     id: talks[0].id,
     centerX: 1160,

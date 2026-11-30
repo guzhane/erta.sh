@@ -9,9 +9,9 @@ import { logos } from "./logos.ts";
 
 export type BuildingId = "yonelis" | "atolye15" | "reyz";
 
-type ToneFn = number | ((x: number, y: number) => number);
+export type ToneFn = number | ((x: number, y: number) => number);
 
-type Pen = {
+export type Pen = {
   /** Solid rectangle, local coordinates. */
   fill: (x: number, y: number, w: number, h: number, color: string) => void;
   /** Dithered rectangle; tone may depend on the local x, y. */
@@ -21,7 +21,7 @@ type Pen = {
   dot: (x: number, y: number, color?: string) => void;
 };
 
-function pen(ctx: CanvasRenderingContext2D, left: number, top: number): Pen {
+export function pen(ctx: CanvasRenderingContext2D, left: number, top: number): Pen {
   const fill: Pen["fill"] = (x, y, w, h, color) => {
     ctx.fillStyle = color;
     ctx.fillRect(left + x, top + y, w, h);
