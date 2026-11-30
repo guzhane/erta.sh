@@ -5,6 +5,8 @@ import { jumpFall, jumpRise, palette, side, walk } from "./art/character.ts";
 import { markerHeight } from "./art/markers.ts";
 import { drawPrompt } from "./art/prompt.ts";
 import { createScenery } from "./art/scenery.ts";
+import { signpostBounds } from "./art/signpost.ts";
+import { bubblePlacement } from "./engine/bubble.ts";
 import { closePanel, enterRange, idleInteraction, nearestInteractable, openPanel, promptVisible } from "./engine/interaction.ts";
 import {
   activeStop,
@@ -18,7 +20,7 @@ import {
   updateMovementKeys,
 } from "./engine/movement.ts";
 import { clearControlIntent, createPlayer, type PlayerState, stepPlayer } from "./engine/physics.ts";
-import { STOP_RANGE, standingStart, startHeightFromSearch } from "./levels/outside.ts";
+import { SIGN_LEFT, SIGN_RIGHT, SIGNPOST_X, STOP_RANGE, standingStart, startHeightFromSearch } from "./levels/outside.ts";
 import {
   arrivalX,
   beginTransition,
@@ -147,13 +149,23 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     if (!bubble) return;
 
     const dpr = window.devicePixelRatio || 1;
-    const x = (headX * layout.scale) / dpr;
-    const y = (headY * layout.scale) / dpr;
-    const width = bubble.offsetWidth;
-    const left = Math.min(window.innerWidth - width - BUBBLE_GUTTER, Math.max(BUBBLE_GUTTER, x - width / 2));
-    bubble.style.left = `${Math.round(left)}px`;
-    bubble.style.top = `${Math.round(Math.max(BUBBLE_GUTTER, y - bubble.offsetHeight - 24))}px`;
-    bubble.style.setProperty("--tail", `${Math.round(Math.min(width - 20, Math.max(20, x - left)))}px`);
+    const css = (art: number) => (art * layout.scale) / dpr;
+    // The signpost's boards in screen CSS pixels (only the street has one).
+    const board = signpostBounds(worldOffsetX() + SIGNPOST_X, layout.artY + level.groundY, SIGN_RIGHT, SIGN_LEFT);
+    const sign =
+      level.id === "outside"
+        ? { left: css(board.left), right: css(board.right), top: css(board.top), bottom: css(board.bottom) }
+        : null;
+    const place = bubblePlacement(
+      { w: window.innerWidth, h: window.innerHeight },
+      { x: css(headX), y: css(headY) },
+      sign,
+      { w: bubble.offsetWidth, h: bubble.offsetHeight },
+      BUBBLE_GUTTER,
+    );
+    bubble.style.left = `${place.left}px`;
+    bubble.style.top = `${place.top}px`;
+    bubble.style.setProperty("--tail", `${place.tail}px`);
   }
 
   function frame(now: number) {

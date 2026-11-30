@@ -15,7 +15,7 @@ export const WORLD_H = 235;
 export const GROUND_Y = DEFAULT_PHYSICS.groundY;
 // Start in the middle: content lies both ways.
 export const START_X = 300;
-export const SIGNPOST_X = 330;
+export const SIGNPOST_X = 345;
 // The left end is a stone wall (WALL_END), the right end a bank with rocks (ROCKS_START..SHORE_X) and open water
 // beyond it. The character stops before the art; stops keep their footprints clear of it.
 export const WALL_END = 28;
