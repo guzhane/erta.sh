@@ -1,0 +1,223 @@
+/*
+ * Styles for normal (non-game) pages, used by src/layouts/Page.astro.
+ * Two colors only: ink and cream. No grays, opacity, blur or shadows. Secondary text is the same ink,
+ * set apart by size and weight instead.
+ */
+
+:root {
+  --ink: #1b1b1b;
+  --cream: #f2ead8;
+  --pixel: "Pixelify Sans", ui-monospace, monospace;
+  --serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --measure: 65ch;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--cream);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+main {
+  max-width: calc(var(--measure) + 2rem);
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+
+/* Headings */
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--pixel);
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 2em 0 0.5em;
+}
+
+h1 {
+  font-size: clamp(2rem, 6vw, 2.75rem);
+  margin-top: 0.5em;
+}
+
+h2 {
+  font-size: 1.6rem;
+}
+
+h3 {
+  font-size: 1.3rem;
+}
+
+/* Links and focus */
+
+a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+}
+
+a:hover {
+  text-decoration-thickness: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -100vh;
+  padding: 0.5rem 0.75rem;
+  background: var(--ink);
+  color: var(--cream);
+  font-family: var(--pixel);
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+/* Small navigation row, for links such as "back to the office" */
+
+.page-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  font-family: var(--pixel);
+  font-size: 1rem;
+}
+
+/* Prose */
+
+p,
+ul,
+ol,
+blockquote,
+pre,
+figure,
+table {
+  margin: 0 0 1.25em;
+}
+
+ul,
+ol {
+  padding-left: 1.5em;
+}
+
+li + li {
+  margin-top: 0.25em;
+}
+
+blockquote {
+  margin-left: 0;
+  padding-left: 1em;
+  border-left: 4px solid var(--ink);
+  font-style: italic;
+}
+
+hr {
+  border: 0;
+  border-top: 2px solid var(--ink);
+  margin: 2.5em 0;
+}
+
+/* Code: cream on ink for blocks, an ink frame for inline code. */
+
+code,
+kbd,
+pre {
+  font-family: var(--mono);
+  font-size: 0.875em;
+}
+
+:not(pre) > code {
+  padding: 0 0.25em;
+  border: 1px solid var(--ink);
+}
+
+pre {
+  background: var(--ink);
+  color: var(--cream);
+  padding: 1rem;
+  overflow-x: auto;
+  line-height: 1.5;
+}
+
+pre code {
+  font-size: inherit;
+}
+
+pre::selection,
+pre ::selection {
+  background: var(--cream);
+  color: var(--ink);
+}
+
+/* Images: framed in ink. No filters, which would bring in other colors. */
+
+img,
+video {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 3px solid var(--ink);
+}
+
+figcaption {
+  font-size: 0.875rem;
+  margin-top: 0.5em;
+}
+
+/* Tables */
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  display: block;
+  overflow-x: auto;
+}
+
+th,
+td {
+  border: 1px solid var(--ink);
+  padding: 0.35em 0.6em;
+  text-align: left;
+}
+
+th {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+/* Dates and other secondary text: same ink, smaller and in the pixel face. */
+
+.meta {
+  font-family: var(--pixel);
+  font-size: 1rem;
+}

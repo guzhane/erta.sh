@@ -31,7 +31,11 @@ pnpm check        # lint, typecheck, tests and build: what CI runs
 
 ```
 src/
-  pages/        routes (the game at /, and later /blog and /resume)
+  pages/        routes: the game at /, /blog, /blog/<slug> and /rss.xml (later /resume)
+  content/blog/ blog posts as MDX; the file name is the slug
+  layouts/      Page.astro, the layout for normal (non-game) pages
+  styles/       page.css, two-color styles for those pages
+  lib/          small pure helpers (post dates and sorting)
   data/         the content: jobs, projects, talks, profile
   game/
     main.ts     start-up: canvas, input, the loop, speech bubbles
