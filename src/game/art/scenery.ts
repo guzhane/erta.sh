@@ -88,7 +88,7 @@ function bay(): Layer {
 // --- Pines -------------------------------------------------------------------------------
 
 // Red pines: thin leaning trunk, flat layered crown in solid ink with a soft lit top edge.
-function pine(ctx: CanvasRenderingContext2D, x: number, height: number, lean: number) {
+export function pine(ctx: CanvasRenderingContext2D, x: number, height: number, lean: number) {
   const topY = GROUND_Y - height;
   for (let y = GROUND_Y; y > topY; y--) {
     const t = (GROUND_Y - y) / height;
@@ -114,25 +114,6 @@ function pine(ctx: CanvasRenderingContext2D, x: number, height: number, lean: nu
       ry,
     );
   }
-}
-
-const PINE_SPEED = 0.7;
-
-// World x, height, lean: dense around the start and the work stops, one lone pine by the office,
-// few near the water.
-const PINES: [number, number, number][] = [
-  [150, 54, -0.5],
-  [215, 62, -1],
-  [375, 70, 0.6],
-  [525, 58, 1],
-  [810, 66, -0.6],
-  [1065, 56, 0.4],
-];
-
-function pines(): Layer {
-  const { canvas, ctx } = blank(layerWidth(PINE_SPEED), WORLD_H);
-  for (const [x, height, lean] of PINES) pine(ctx, layerX(x, PINE_SPEED), height, lean);
-  return { canvas, speed: PINE_SPEED };
 }
 
 // --- Village -------------------------------------------------------------------------------
@@ -243,7 +224,7 @@ export function skyWash(width: number): HTMLCanvasElement {
 }
 
 export function createScenery() {
-  return { layers: [bay(), village(), pines()], cloud: cloud(), sun: sun() };
+  return { layers: [bay(), village()], cloud: cloud(), sun: sun() };
 }
 
 // Clouds drift slowly; positions wrap around a band wider than any screen.

@@ -20,9 +20,16 @@ Each frame, `main.ts`:
 3. advances a scene change or the computer zoom if one is running (see Scenes and the office),
 4. moves the camera toward the player,
 5. draws the current scene back to front (`scenes/outside.ts` or `scenes/office.ts`). On the street that is the sky wash,
-   sun, clouds, parallax layers (`art/scenery.ts`), the signpost, the ground, the static props (baked once into
+   sun, clouds, parallax layers (`art/scenery.ts`: bay and village only), the red pines and the signpost (world space, in
+   the gaps between stops: `PINES` in `levels/outside.ts`), the ground, the static props (baked once into
    world-sized layers and blitted), the cat, then the character, the note and the E prompt,
 6. opens or positions the speech bubble for the nearest stop, and updates the screen-reader announcement.
+
+Each scene picks its own integer scale (`layoutFor` in `main.ts`): the street shows at least 160 art pixels, and the
+office is scaled down on narrow screens until the whole room fits. On portrait screens the ground line sits at 66% of
+the height (76% otherwise), so the world isn't squashed under an empty sky. The character sprites carry a one pixel
+cream halo so they read over dithered scenery. The HTML text uses Jersey 15 (`@fontsource/jersey-15`): unlike
+Pixelify Sans, its 5/S and C/O are distinct.
 
 The physics and input code is pure and unit-tested. Drawing is checked with screenshots.
 

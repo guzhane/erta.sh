@@ -1,7 +1,6 @@
 ---
 // The layout for normal, non-game pages: the blog, the resume, the about page and the 404.
-import "@fontsource/pixelify-sans/400.css";
-import "@fontsource/pixelify-sans/700.css";
+import "@fontsource/jersey-15/400.css";
 import "../styles/page.css";
 import SeoHead from "../components/SeoHead.astro";
 
@@ -32,5 +31,15 @@ const { title, description, ogType = "website", image } = Astro.props;
     <main id="main">
       <slot />
     </main>
+    <footer class="site-footer">
+      <div class="footer-rule" aria-hidden="true"></div>
+      <nav class="page-nav" aria-label="Footer">
+        <a href="/?at=office">← Back to the office</a>
+        <a href="/blog/">Blog</a>
+        <a href="/resume/">Resume</a>
+        <a href="/about/">About</a>
+        <a href="/rss.xml">RSS</a>
+      </nav>
+    </footer>
   </body>
 </html>

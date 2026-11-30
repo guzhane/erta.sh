@@ -118,6 +118,7 @@ export function drawCat(
     const left = Math.round(offsetX + spot.x - CAT_W / 2);
     const top = artY + spot.y - img.height;
     ctx.drawImage(img, left, top);
-    if (frame === "asleep-z") ctx.drawImage(sprite("z", Z), left + 1, top - 6);
+    // On the far side from the Reyz prompt (centred over the door, left of the cat) so the two never overlap.
+    if (frame === "asleep-z") ctx.drawImage(sprite("z", Z), left + CAT_W - 3, top - 6);
   }
 }

@@ -72,7 +72,7 @@ const { id, title, tall = false } = Astro.props;
     background: var(--cream);
     font-family: var(--pixel);
     font-weight: 700;
-    font-size: 1rem;
+    font-size: 1.25rem;
     line-height: 20px;
   }
 
@@ -85,6 +85,13 @@ const { id, title, tall = false } = Astro.props;
     border: 2px solid var(--ink);
     background: var(--cream);
     cursor: pointer;
+  }
+
+  /* The look stays small, the hit area is at least 44px. */
+  .window .close::before {
+    content: "";
+    position: absolute;
+    inset: -13px;
   }
 
   @media (hover: hover) {

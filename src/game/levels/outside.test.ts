@@ -4,13 +4,20 @@ import { jobs } from "../../data/jobs.ts";
 import { projects } from "../../data/projects.ts";
 import { roofNote } from "../../data/secrets.ts";
 import { talks } from "../../data/talks.ts";
+import { signpostBounds } from "../art/signpost.ts";
 import {
   GROUND_Y,
+  PILES,
+  PINES,
   PLATFORMS,
   PLAY_MAX,
   PLAY_MIN,
+  pineSpan,
   ROCKS_START,
   SHORE_X,
+  SIGN_LEFT,
+  SIGN_RIGHT,
+  SIGNPOST_X,
   START_X,
   STOPS,
   standingStart,
@@ -119,5 +126,26 @@ test("standingStart puts the player on a platform or the ground, never inside th
       assert.ok(spot.y <= GROUND_Y);
       if (spot.supportId !== "ground") assert.equal(PLATFORMS.find((p) => p.id === spot.supportId)?.y, spot.y);
     }
+  }
+});
+
+test("pines stand clear of every stop footprint, the signpost and the ends", () => {
+  const board = signpostBounds(SIGNPOST_X, GROUND_Y, SIGN_RIGHT, SIGN_LEFT);
+  const margin = 8;
+  for (const pine of PINES) {
+    const span = pineSpan(pine);
+    for (const stop of GROUND_STOPS) {
+      const clear = span.right + margin <= stop.centerX - stop.halfWidth || span.left - margin >= stop.centerX + stop.halfWidth;
+      assert.ok(clear, `pine at ${pine.x} overlaps ${stop.id}`);
+    }
+    assert.ok(span.right + margin <= board.left || span.left - margin >= board.right, `pine at ${pine.x} overlaps the signpost`);
+    for (const pile of PILES) {
+      const width = pile.items.reduce((most, item) => Math.max(most, item.w), 0);
+      assert.ok(
+        span.right + margin <= pile.left || span.left - margin >= pile.left + width,
+        `pine at ${pine.x} overlaps ${pile.id}`,
+      );
+    }
+    assert.ok(span.left >= WALL_END && span.right <= ROCKS_START);
   }
 });

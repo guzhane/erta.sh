@@ -182,15 +182,17 @@ function computer(ctx: Ctx) {
 }
 
 function chair(ctx: Ctx) {
-  // Side view, facing the desk: tall back on the left, seat, post and a star base.
-  rect(ctx, INK, 100, G - 44, 4, 30);
-  shade(ctx, 100, G - 44, 4, 30, 15);
-  rect(ctx, INK, 100, G - 44, 4, 3);
-  rect(ctx, INK, 100, G - 18, 22, 4);
-  rect(ctx, CREAM, 105, G - 17, 14, 1);
-  rect(ctx, INK, 110, G - 14, 3, 11);
-  rect(ctx, INK, 102, G - 3, 20, 2);
-  for (const wx of [102, 111, 120]) rect(ctx, INK, wx, G - 2, 3, 2);
+  // Side view, facing the desk, clear of it: a padded back on the left, a thick cushioned seat, a post and a star base.
+  box(ctx, 87, G - 50, 6, 34);
+  shade(ctx, 88, G - 49, 4, 32, 10);
+  // The seat: an ink slab with a cream cushion on top, joined to the back.
+  rect(ctx, INK, 87, G - 18, 26, 5);
+  rect(ctx, CREAM, 93, G - 17, 18, 2);
+  rect(ctx, INK, 93, G - 15, 18, 1);
+  // Post, star base and casters.
+  rect(ctx, INK, 98, G - 13, 4, 11);
+  rect(ctx, INK, 90, G - 3, 20, 2);
+  for (const wx of [90, 98, 107]) rect(ctx, INK, wx, G - 2, 3, 2);
 }
 
 function shelf(ctx: Ctx) {
@@ -276,6 +278,6 @@ export function createOfficeRoom(exitLabel: string, floorDepth: number): HTMLCan
 /** A tile of dark dither that fills the screen around the room. */
 export function createBackdrop(width: number, height: number): HTMLCanvasElement {
   const { canvas, ctx } = createCanvas(width + 8, height);
-  fillTone(ctx, 0, 0, width + 8, height, () => 12);
+  fillTone(ctx, 0, 0, width + 8, height, () => 6);
   return canvas;
 }

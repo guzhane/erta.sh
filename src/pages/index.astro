@@ -1,6 +1,5 @@
 ---
-import "@fontsource/pixelify-sans/400.css";
-import "@fontsource/pixelify-sans/700.css";
+import "@fontsource/jersey-15/400.css";
 import Desktop from "../components/Desktop.astro";
 import Elsewhere from "../components/Elsewhere.astro";
 import Panel from "../components/Panel.astro";
@@ -10,14 +9,15 @@ import { jobs } from "../data/jobs.ts";
 import { profile } from "../data/profile.ts";
 import { OFFICE_STOPS } from "../game/levels/office.ts";
 import { STOPS } from "../game/levels/outside.ts";
+import { newestFirst } from "../lib/resume.ts";
 
 // Doors change scene, bubbles open by themselves and the computer opens the desktop: only the other stops have panels.
 const panelStops = [...STOPS, ...OFFICE_STOPS].filter(
   (stop) => stop.kind !== "bubble" && stop.kind !== "door" && stop.id !== "computer",
 );
-// Without JS the panels are the page: grouped under a heading each, in the order you walk past them.
+// Without JS the panels are the page: grouped under a heading each, in the order you walk past them (Work newest first, like the resume).
 const groups = [
-  { id: "work", title: "Work", stops: panelStops.filter((stop) => stop.content.type === "job") },
+  { id: "work", title: "Work", stops: newestFirst(panelStops.filter((stop) => stop.content.type === "job")) },
   { id: "projects", title: "Projects", stops: panelStops.filter((stop) => stop.content.type === "project") },
   { id: "talks", title: "Talks", stops: panelStops.filter((stop) => stop.content.type === "talk") },
 ];
@@ -121,6 +121,7 @@ const person = {
 		--ink: #1b1b1b;
 		--cream: #f2ead8;
 		--px: 4px;
+		font-synthesis-weight: none;
 	}
 
 	/* Without JS the page scrolls and reads top to bottom: the name, the intro, Work, Projects, Talks and the links.
@@ -148,18 +149,18 @@ const person = {
 	.group-title {
 		margin: 32px 16px 0;
 		color: var(--ink);
-		font-family: "Pixelify Sans", system-ui, sans-serif;
+		font-family: "Jersey 15", system-ui, sans-serif;
 		font-weight: 700;
 		line-height: 1.1;
 		text-align: center;
 	}
 
 	html:not(.js) .page-title {
-		font-size: 36px;
+		font-size: 45px;
 	}
 
 	.group-title {
-		font-size: 28px;
+		font-size: 35px;
 	}
 
 	/* With JS the name stays for screen readers, and the group headings and plain links list (which only make the
@@ -188,7 +189,7 @@ const person = {
 		padding: 6px 12px;
 		background: var(--ink);
 		color: var(--cream);
-		font: 700 16px/24px "Pixelify Sans", system-ui, sans-serif;
+		font: 700 20px/24px "Jersey 15", system-ui, sans-serif;
 		text-decoration: underline;
 		text-underline-offset: 3px;
 	}
@@ -232,12 +233,13 @@ const person = {
 		transform: translateX(-50%);
 		background: var(--cream);
 		color: var(--ink);
-		font-family: "Pixelify Sans", system-ui, sans-serif;
-		font-size: 16px;
+		font-family: "Jersey 15", system-ui, sans-serif;
+		font-size: 20px;
 		line-height: 24px;
 	}
 
-	.scene-label.is-hidden {
+	.scene-label.is-hidden,
+	.scene-label.is-busy {
 		pointer-events: none;
 		visibility: hidden;
 	}
@@ -261,7 +263,7 @@ const person = {
 	/* On-screen buttons for touch devices, in the band below the ground line (the game sets --ground-band).
 	   They have the same notched frame as the bubbles and invert while held. */
 	.touch {
-		--size: clamp(48px, calc(var(--ground-band, 120px) - 32px), 72px);
+		--size: clamp(44px, min(calc(var(--ground-band, 120px) - 32px), calc((100vw - 88px) / 4)), 72px);
 		position: fixed;
 		z-index: 2;
 		left: 0;
@@ -272,7 +274,7 @@ const person = {
 		justify-content: space-between;
 		box-sizing: border-box;
 		height: max(var(--ground-band, 120px), calc(var(--size) + 24px));
-		padding: 0 20px;
+		padding: 0 16px;
 		touch-action: none;
 		user-select: none;
 		-webkit-user-select: none;
@@ -296,7 +298,7 @@ const person = {
 	.touch-group {
 		display: flex;
 		align-items: center;
-		gap: 16px;
+		gap: 8px;
 	}
 
 	.touch-button {
@@ -312,7 +314,7 @@ const person = {
 		border-radius: 0;
 		background: var(--ink);
 		color: var(--cream);
-		font: 700 28px/1 "Pixelify Sans", system-ui, sans-serif;
+		font: 700 35px/1 "Jersey 15", system-ui, sans-serif;
 		touch-action: none;
 		-webkit-tap-highlight-color: transparent;
 		box-shadow:
@@ -362,9 +364,9 @@ const person = {
 		padding: 12px 14px 10px;
 		background: var(--cream);
 		color: var(--ink);
-		font-family: "Pixelify Sans", system-ui, sans-serif;
-		font-size: 15px;
-		line-height: 1.35;
+		font-family: "Jersey 15", system-ui, sans-serif;
+		font-size: 18.75px;
+		line-height: 1.2;
 		box-shadow:
 			0 calc(var(--px) * -1) 0 0 var(--ink),
 			0 var(--px) 0 0 var(--ink),
@@ -403,7 +405,7 @@ const person = {
 
 	.bubble h2 {
 		margin: 0 0 6px;
-		font-size: 19px;
+		font-size: 23.75px;
 		font-weight: 700;
 		line-height: 1.1;
 	}

@@ -14,3 +14,32 @@ export function spriteToCanvas(rows: string[], palette: Record<string, string>):
   });
   return canvas;
 }
+
+/**
+ * Like spriteToCanvas, with a one pixel `halo` around the sides and the top of the sprite (not under it, so it never
+ * nicks the ground line). The canvas is 2 wider and 1 taller; draw it one pixel left of and above the plain sprite.
+ */
+export function spriteToCanvasWithHalo(rows: string[], palette: Record<string, string>, halo: string): HTMLCanvasElement {
+  const width = Math.max(...rows.map((r) => r.length));
+  const { canvas, ctx } = createCanvas(width + 2, rows.length + 1);
+  ctx.fillStyle = halo;
+  rows.forEach((row, y) => {
+    [...row].forEach((ch, x) => {
+      if (ch === ".") return;
+      for (const [dx, dy] of [
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+      ])
+        ctx.fillRect(x + 1 + dx, y + 1 + dy, 1, 1);
+    });
+  });
+  rows.forEach((row, y) => {
+    [...row].forEach((ch, x) => {
+      if (ch === ".") return;
+      ctx.fillStyle = palette[ch];
+      ctx.fillRect(x + 1, y + 1, 1, 1);
+    });
+  });
+  return canvas;
+}

@@ -42,6 +42,7 @@ import {
   beginTransition,
   irisOpenness,
   LEVELS,
+  type Level,
   type SceneId,
   sceneAt,
   startFromSearch,
@@ -50,8 +51,8 @@ import {
 import { startZoom, stepZoom, type Zoom, zoomFactor, zoomFactors, zoomOrigin } from "./levels/zoom.ts";
 import { context2d } from "./render/canvas.ts";
 import { drawIris } from "./render/iris.ts";
-import { INK } from "./render/palette.ts";
-import { spriteToCanvas } from "./render/sprite.ts";
+import { CREAM, INK } from "./render/palette.ts";
+import { spriteToCanvasWithHalo } from "./render/sprite.ts";
 import { createOfficeArt } from "./scenes/office.ts";
 import { createOutsideArt } from "./scenes/outside.ts";
 import type { SceneArt } from "./scenes/types.ts";
@@ -65,6 +66,8 @@ const MIN_VIEW_W = 160;
 const MIN_VIEW_H = 200;
 // Highest the ground line may sit on screen, as a fraction of screen height.
 const GROUND_SCREEN_RATIO = 0.76;
+// The same on portrait phones, where the sky above the world is otherwise a huge empty band.
+const GROUND_SCREEN_RATIO_TALL = 0.66;
 // Rows between the ground and the tip of the "E" prompt's pointer.
 const PROMPT_TIP = 58;
 // Rows between the hero's head and the prompt's pointer when the stop is on a platform.
@@ -86,7 +89,7 @@ function mirrored(src: HTMLCanvasElement): HTMLCanvasElement {
 }
 
 function bothWays(rows: string[]) {
-  const right = spriteToCanvas(rows, palette);
+  const right = spriteToCanvasWithHalo(rows, palette, CREAM);
   return [right, mirrored(right)];
 }
 
@@ -107,7 +110,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const standing = bothWays(side);
-  const walkingRight = walk.map((rows) => spriteToCanvas(rows, palette));
+  const walkingRight = walk.map((rows) => spriteToCanvasWithHalo(rows, palette, CREAM));
   const walking = [walkingRight, walkingRight.map(mirrored)];
   const rising = bothWays(jumpRise);
   const falling = bothWays(jumpFall);
@@ -143,19 +146,27 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
 
   let sized = { w: 0, h: 0, dpr: 0 };
 
-  function resize() {
-    const dpr = window.devicePixelRatio || 1;
-    if (sized.w === window.innerWidth && sized.h === window.innerHeight && sized.dpr === dpr) return;
-    sized = { w: window.innerWidth, h: window.innerHeight, dpr };
+  // The street is scaled so at least MIN_VIEW_W art pixels show; the office is scaled down further on narrow screens
+  // so the whole room (door to plant) fits.
+  function layoutFor(scene: Level, dpr: number) {
     const deviceW = window.innerWidth * dpr;
     const deviceH = window.innerHeight * dpr;
-    const scale = Math.max(1, Math.floor(Math.min(deviceW / MIN_VIEW_W, deviceH / MIN_VIEW_H)));
+    let scale = Math.max(1, Math.floor(Math.min(deviceW / MIN_VIEW_W, deviceH / MIN_VIEW_H)));
+    if (scene.id === "office") scale = Math.max(1, Math.min(scale, Math.floor(deviceW / scene.worldW)));
     const W = Math.ceil(deviceW / scale);
     const H = Math.ceil(deviceH / scale);
     // On tall screens (phones) lift the ground off the bottom so the scene isn't squashed under a huge sky.
-    const artY =
-      H > level.worldH ? Math.min(H - level.worldH, Math.round(H * GROUND_SCREEN_RATIO) - level.groundY) : H - level.worldH;
-    layout = { scale, W, H, artY };
+    const ratio = H > W * 1.5 ? GROUND_SCREEN_RATIO_TALL : GROUND_SCREEN_RATIO;
+    const artY = H > scene.worldH ? Math.min(H - scene.worldH, Math.round(H * ratio) - scene.groundY) : H - scene.worldH;
+    return { scale, W, H, artY };
+  }
+
+  function resize(force = false) {
+    const dpr = window.devicePixelRatio || 1;
+    if (!force && sized.w === window.innerWidth && sized.h === window.innerHeight && sized.dpr === dpr) return;
+    sized = { w: window.innerWidth, h: window.innerHeight, dpr };
+    layout = layoutFor(level, dpr);
+    const { scale, W, H, artY } = layout;
 
     canvas.width = W;
     canvas.height = H;
@@ -232,6 +243,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     sceneState = stepTransition(sceneState, delta * 1000);
     if (sceneState.scene !== previousScene) enterScene(sceneState.scene, previousScene);
 
+    // The hint is out of the way during scene changes, the zoom and while the desktop is open.
+    prompt?.classList.toggle("is-busy", sceneState.transition !== null || zoom !== null || desktopOpen);
     if (direction !== 0) facing = direction;
     walked += Math.abs(player.x - previousX);
     if (Math.abs(player.x - startX) > 8 || !player.grounded) prompt?.classList.add("is-hidden");
@@ -255,7 +268,9 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         : standing[facingIndex];
     const heroX = Math.round(offsetX + player.x - HERO_HALF_W);
     const feetY = Math.round(artY + player.y);
-    ctx.drawImage(sprite, heroX, feetY - sprite.height);
+    // The sprites carry a one pixel cream halo (one wider each side, one taller), so the hero reads over dithered scenery.
+    const spriteH = sprite.height - 1;
+    ctx.drawImage(sprite, heroX - 1, feetY - sprite.height);
     art[level.id].drawFront?.(ctx, view);
 
     interaction = enterRange(
@@ -279,14 +294,14 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       const tip =
         nearStop.y === undefined
           ? level.groundY - Math.max(PROMPT_TIP, markerHeight(nearStop) + 6)
-          : nearStop.y - sprite.height - PROMPT_GAP;
+          : nearStop.y - spriteH - PROMPT_GAP;
       drawPrompt(ctx, offsetX + nearStop.centerX, artY + tip - bob);
     }
 
     const bubbleStops = level.stops.filter((item) => item.kind === "bubble");
     const bubbleStop = interaction.open === null && !changing ? activeStop(bubbleStops, player.x, STOP_RANGE) : undefined;
-    updateBubbles(bubbleStop?.id ?? null, heroX + HERO_HALF_W, feetY - sprite.height);
-    drawIris(ctx, layout.W, layout.H, heroX + HERO_HALF_W, feetY - sprite.height / 2, irisOpenness(sceneState));
+    updateBubbles(bubbleStop?.id ?? null, heroX + HERO_HALF_W, feetY - spriteH);
+    drawIris(ctx, layout.W, layout.H, heroX + HERO_HALF_W, feetY - spriteH / 2, irisOpenness(sceneState));
     if (zoom) drawZoom(zoom, offsetX, artY);
     requestAnimationFrame(frame);
   }
@@ -393,6 +408,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   // The player arrives in the new scene: standing at the spot the old scene leads to, with the camera on them.
   function enterScene(to: SceneId, from: SceneId) {
     level = LEVELS[to];
+    // Each scene picks its own scale (the office is scaled to fit the room), so the layout is rebuilt here.
+    resize(true);
     player = createPlayer(arrivalX(from, to), level.groundY);
     facing = 1;
     interaction = idleInteraction;

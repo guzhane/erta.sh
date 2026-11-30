@@ -94,10 +94,12 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
 
 <style is:global>
   .desktop {
-    --pixel: "Pixelify Sans", ui-monospace, monospace;
+    --pixel: "Jersey 15", ui-monospace, monospace;
     --checker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='2' height='2' fill='%231b1b1b'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%231b1b1b'/%3E%3C/svg%3E");
     position: fixed;
     inset: 0;
+    height: 100vh;
+    height: 100dvh;
     z-index: 10;
     display: flex;
     flex-direction: column;
@@ -156,7 +158,7 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
     height: 32px;
     background: var(--cream);
     border-bottom: 2px solid var(--ink);
-    font-size: 1.05rem;
+    font-size: 1.312rem;
     line-height: 30px;
   }
 
@@ -224,7 +226,7 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
     background: var(--cream);
     color: var(--ink);
     font: inherit;
-    font-size: 1rem;
+    font-size: 1.25rem;
     line-height: 1.15;
     text-align: center;
     text-decoration: none;
@@ -295,7 +297,7 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
 
   .desktop .contact-win h3 {
     margin: 1.25em 0 0.4em;
-    font-size: 1.2rem;
+    font-size: 1.5rem;
   }
 
   .desktop .contact-win p {
@@ -312,7 +314,7 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
   .desktop .email {
     font-family: var(--pixel);
     font-weight: 700;
-    font-size: clamp(1.25rem, 5vw, 1.75rem);
+    font-size: clamp(1.5rem, 6vw, 2.1rem);
     overflow-wrap: anywhere;
   }
 
@@ -374,8 +376,13 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
     font-family: var(--pixel);
   }
 
-  /* Phones: two icons per row still, a little tighter. */
+  /* Phones: two icons per row still, a little tighter. Short windows sit at the bottom, clear of the icon grid. */
   @media (max-width: 640px) {
+    .desktop .windows {
+      align-items: flex-end;
+      padding-bottom: 8px;
+    }
+
     .desktop .icons {
       grid-template-columns: repeat(2, 1fr);
       width: 100%;

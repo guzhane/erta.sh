@@ -101,6 +101,23 @@ const GROUND_STOPS: readonly Stop[] = [
 ];
 export const STOP_RANGE = 40;
 
+// The red pines stand in world space, behind the props, only in the gaps between stop footprints (and clear of the
+// signpost). x is the trunk's foot, lean bends the crown sideways (by lean * 10 px at the top).
+export type Pine = { x: number; height: number; lean: number };
+export const PINES: readonly Pine[] = [
+  { x: 150, height: 54, lean: -0.5 },
+  { x: 215, height: 62, lean: -1 },
+  { x: 830, height: 66, lean: 0 },
+  { x: 1080, height: 56, lean: 0 },
+];
+/** The widest the crown reaches either side of the trunk's top (see pine() in art/scenery.ts), plus a little air. */
+export const PINE_CROWN = { left: 19, right: 21 };
+/** World x range a pine's crown covers. */
+export function pineSpan(pine: Pine): { left: number; right: number } {
+  const top = pine.x + pine.lean * 10;
+  return { left: Math.min(pine.x, top - PINE_CROWN.left), right: Math.max(pine.x + 2, top + PINE_CROWN.right) };
+}
+
 // Stepping barrels and crates, as few and as low as the jumps allow, drawn between the buildings (clear of every stop's
 // footprint). Their tops are platforms: pile-a leads to the Atölye15 roof, pile-b to the Reyz roof, pile-c to the Pinlet
 // board and the Ember TV.

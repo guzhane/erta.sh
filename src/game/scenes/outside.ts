@@ -4,12 +4,12 @@
 
 import { drawLeftWall, drawShore } from "../art/boundaries.ts";
 import { drawMarker } from "../art/markers.ts";
-import { CLOUD_BAND, CLOUDS, createGround, type createScenery, GROUND_LIP, LAYER_MARGIN, skyWash } from "../art/scenery.ts";
+import { CLOUD_BAND, CLOUDS, createGround, type createScenery, GROUND_LIP, LAYER_MARGIN, pine, skyWash } from "../art/scenery.ts";
 import { drawCat, drawNote, drawPiles } from "../art/secrets.ts";
 import { drawSignpost } from "../art/signpost.ts";
-import { GROUND_Y, SIGN_LEFT, SIGN_RIGHT, SIGNPOST_X, STOPS, WORLD_H, WORLD_W } from "../levels/outside.ts";
+import { GROUND_Y, PINES, SIGN_LEFT, SIGN_RIGHT, SIGNPOST_X, STOPS, WORLD_H, WORLD_W } from "../levels/outside.ts";
 import { createCanvas } from "../render/canvas.ts";
-import { CREAM } from "../render/palette.ts";
+import { CREAM, INK } from "../render/palette.ts";
 import type { SceneArt } from "./types.ts";
 
 // Room left of world x = 0 in the layers (a multiple of the 8 px dither cell): the wall's first stones start left of it.
@@ -27,9 +27,11 @@ function createLayer() {
   return { canvas, ctx };
 }
 
-// The signpost stands behind the ground's lip.
+// The pines and the signpost stand behind the ground's lip (and behind the buildings and objects).
 function createSignLayer(): HTMLCanvasElement {
   const { canvas, ctx } = createLayer();
+  ctx.fillStyle = INK;
+  for (const tree of PINES) pine(ctx, LAYER_PAD + tree.x, tree.height, tree.lean);
   drawSignpost(ctx, LAYER_PAD + SIGNPOST_X, GROUND_Y, SIGN_RIGHT, SIGN_LEFT);
   return canvas;
 }
