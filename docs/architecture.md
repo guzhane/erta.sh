@@ -33,6 +33,15 @@ Adding a stop means adding an entry there, plus a drawing: `art/markers.ts` draw
 to be replaced by real art. Parallax layers in `art/scenery.ts` are sized from `WORLD_W` and place scenery by
 world x (`layerX`). `?x=<number>` starts the walk at that world x (for screenshots).
 
+## Touch controls
+
+On `(pointer: coarse)` devices `#touch` (in `index.astro`) shows HTML buttons in the ground band: left, right, jump, and an
+action button that appears only while a prompt shows and does what E does. `src/game/touch-controls.ts` wires them with
+pointer events (capture, `pointercancel`, `lostpointercapture`, cleared on blur and `visibilitychange`), and
+`engine/touch-input.ts` is the pure, tested pointers-to-direction/jump state. They hide while a panel is open. The
+controller is scene-agnostic, so the office and computer scenes can reuse it. `pnpm shoot --mobile` emulates touch, and
+`--tap <selector>` taps an element.
+
 ## Interaction
 
 `engine/interaction.ts` is pure logic: the nearest non-bubble stop in range, and a small state (`near`, `open`) with

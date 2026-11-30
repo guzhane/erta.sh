@@ -32,6 +32,25 @@ const panelStops = STOPS.filter((stop) => stop.kind !== "bubble");
 			<span><kbd>E</kbd> interact</span>
 		</div>
 
+		<div id="touch" class="touch">
+			<div class="touch-group">
+				<button class="touch-button" type="button" data-touch="left" aria-label="Move left">
+					<svg viewBox="0 0 4 7" width="16" height="28" aria-hidden="true" shape-rendering="crispEdges"><path d="M0 3h1v1H0zM1 2h1v3H1zM2 1h1v5H2zM3 0h1v7H3z" /></svg>
+				</button>
+				<button class="touch-button" type="button" data-touch="right" aria-label="Move right">
+					<svg viewBox="0 0 4 7" width="16" height="28" aria-hidden="true" shape-rendering="crispEdges"><path d="M3 3h1v1H3zM2 2h1v3H2zM1 1h1v5H1zM0 0h1v7H0z" /></svg>
+				</button>
+			</div>
+			<div class="touch-group">
+				<button class="touch-button" type="button" data-touch-action hidden aria-label="Open">
+					<span aria-hidden="true">E</span>
+				</button>
+				<button class="touch-button" type="button" data-touch="jump" aria-label="Jump">
+					<svg viewBox="0 0 7 4" width="28" height="16" aria-hidden="true" shape-rendering="crispEdges"><path d="M3 0h1v1H3zM2 1h3v1H2zM1 2h5v1H1zM0 3h7v1H0z" /></svg>
+				</button>
+			</div>
+		</div>
+
 		<section class="stops" aria-label="Introduction">
 			<article class="bubble" data-stop="intro">
 				<h2>{intro.heading}</h2>
@@ -64,7 +83,8 @@ const panelStops = STOPS.filter((stop) => stop.kind !== "bubble");
 	}
 
 	html:not(.js) #scene,
-	html:not(.js) .controls {
+	html:not(.js) .controls,
+	html:not(.js) .touch {
 		display: none;
 	}
 
@@ -130,6 +150,93 @@ const panelStops = STOPS.filter((stop) => stop.kind !== "bubble");
 		font: inherit;
 		line-height: 22px;
 		text-align: center;
+	}
+
+	/* On-screen buttons for touch devices, in the band below the ground line (the game sets --ground-band).
+	   They have the same notched frame as the bubbles and invert while held. */
+	.touch {
+		--size: clamp(48px, calc(var(--ground-band, 120px) - 32px), 72px);
+		position: fixed;
+		z-index: 2;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		display: none;
+		align-items: center;
+		justify-content: space-between;
+		box-sizing: border-box;
+		height: max(var(--ground-band, 120px), calc(var(--size) + 24px));
+		padding: 0 20px;
+		touch-action: none;
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+	}
+
+	.touch.is-paused {
+		visibility: hidden;
+	}
+
+	@media (pointer: coarse) {
+		.js .touch {
+			display: flex;
+		}
+
+		.controls {
+			display: none;
+		}
+	}
+
+	.touch-group {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+	}
+
+	.touch-button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		width: var(--size);
+		height: var(--size);
+		margin: var(--px);
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: var(--ink);
+		color: var(--cream);
+		font: 700 28px/1 "Pixelify Sans", system-ui, sans-serif;
+		touch-action: none;
+		-webkit-tap-highlight-color: transparent;
+		box-shadow:
+			0 calc(var(--px) * -1) 0 0 var(--cream),
+			0 var(--px) 0 0 var(--cream),
+			calc(var(--px) * -1) 0 0 0 var(--cream),
+			var(--px) 0 0 0 var(--cream);
+	}
+
+	.touch-button[hidden] {
+		display: none;
+	}
+
+	.touch-button svg {
+		fill: currentColor;
+		pointer-events: none;
+	}
+
+	.touch-button span {
+		pointer-events: none;
+	}
+
+	.touch-button.is-down {
+		background: var(--cream);
+		color: var(--ink);
+		box-shadow:
+			0 calc(var(--px) * -1) 0 0 var(--ink),
+			0 var(--px) 0 0 var(--ink),
+			calc(var(--px) * -1) 0 0 0 var(--ink),
+			var(--px) 0 0 0 var(--ink);
 	}
 
 	.sr-only {

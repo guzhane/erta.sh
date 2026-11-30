@@ -36,6 +36,7 @@ import {
 import { context2d } from "./render/canvas.ts";
 import { CREAM } from "./render/palette.ts";
 import { spriteToCanvas } from "./render/sprite.ts";
+import { setupTouchControls } from "./touch-controls.ts";
 
 const HERO_HALF_W = 9;
 const STRIDE = 5;
@@ -73,6 +74,7 @@ function interactiveTarget(target: EventTarget | null): boolean {
 export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], panels: HTMLElement[]) {
   const ctx = context2d(canvas);
   const prompt = document.getElementById("controls");
+  const touchRoot = document.getElementById("touch");
   // Where focus goes when a panel closes: the canvas is not focusable, so a hidden focusable region stands in for the game.
   const gameFocus = document.getElementById("game-focus") ?? document.body;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -100,6 +102,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   let closedAt = Number.NEGATIVE_INFINITY;
   let jumpPressed = false;
   let dropPressed = false;
+  const touch = touchRoot ? setupTouchControls(touchRoot, open) : undefined;
 
   function resize() {
     const dpr = window.devicePixelRatio || 1;
@@ -118,7 +121,10 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     canvas.style.height = `${(H * scale) / dpr}px`;
     ctx.imageSmoothingEnabled = false;
     sky = skyWash(W);
-    ground = createGround(Math.max(8, H - (artY + GROUND_Y)));
+    const groundBand = H - (artY + GROUND_Y);
+    ground = createGround(Math.max(8, groundBand));
+    // The touch buttons live in this band below the ground line (CSS pixels).
+    document.documentElement.style.setProperty("--ground-band", `${Math.round((groundBand * scale) / dpr)}px`);
     cameraX = cameraForPlayer(player.x, facing, W, WORLD_W, true, cameraX);
   }
 
@@ -169,12 +175,21 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const time = now / 1000;
     const delta = previousTime ? time - previousTime : 0;
     previousTime = time;
-    const direction = interaction.open !== null || interactiveTarget(document.activeElement) ? 0 : movementDirection(keys);
+    const keyboardDirection =
+      interaction.open !== null || interactiveTarget(document.activeElement) ? 0 : movementDirection(keys);
+    const direction = keyboardDirection || (touch?.direction() ?? 0);
+    if (touch?.consumeJump()) jumpPressed = true;
     const previousX = player.x;
-    player = stepPlayer(player, { horizontal: direction, jumpPressed, jumpHeld: jumpHeld(keys), dropPressed }, delta, PLATFORMS, {
-      minX: PLAY_MIN,
-      maxX: PLAY_MAX,
-    });
+    player = stepPlayer(
+      player,
+      { horizontal: direction, jumpPressed, jumpHeld: jumpHeld(keys) || (touch?.jumpHeld() ?? false), dropPressed },
+      delta,
+      PLATFORMS,
+      {
+        minX: PLAY_MIN,
+        maxX: PLAY_MAX,
+      },
+    );
     jumpPressed = false;
     dropPressed = false;
 
@@ -208,6 +223,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     ctx.drawImage(sprite, heroX, feetY - sprite.height);
 
     interaction = enterRange(interaction, nearestInteractable(STOPS, player.x, STOP_RANGE)?.id ?? null);
+    touch?.setPaused(interaction.open !== null);
+    touch?.setAction(promptVisible(interaction));
     const nearStop = STOPS.find((item) => item.id === interaction.near);
     if (nearStop && promptVisible(interaction)) {
       const bob = reducedMotion.matches ? 0 : Math.floor(time * 2) % 2;
@@ -232,6 +249,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     if (!panel) return;
     interaction = next;
     clearKeys();
+    touch?.clear();
     panel.classList.add("is-open");
     panel.querySelector<HTMLElement>("h2")?.focus();
   }
@@ -308,7 +326,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   window.addEventListener("keyup", release);
   window.addEventListener("blur", clearKeys);
   document.addEventListener("focusin", (event) => {
-    if (!(event.target instanceof HTMLElement)) return;
+    if (!(event.target instanceof HTMLElement) || touchRoot?.contains(event.target)) return;
     if (pauseMovementForFocus(keys, event.target.tagName, event.target.isContentEditable)) clearKeys();
   });
   document.addEventListener("visibilitychange", () => {

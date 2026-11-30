@@ -1,12 +1,13 @@
 // Screenshots the running site in headless Chromium, the way a visitor sees it, and checks that the game
 // canvas holds only the two allowed colors. Uses the DevTools protocol directly (no dependencies).
 //
-//   node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS ...] [--press KEY]
+//   node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS ...] [--press KEY] [--tap SELECTOR]
 //
 //   node scripts/shoot.mjs shots 1440x900
 //   node scripts/shoot.mjs shots 390x844@3 --mobile
 //   node scripts/shoot.mjs shots 1440x900 --hold d=1500        # walk right for 1.5 s first
 //   node scripts/shoot.mjs shots 1440x900 --url http://localhost:4321/?x=600 --press e   # tap E after loading and holds
+//   node scripts/shoot.mjs shots 390x844@3 --mobile --url http://localhost:4321/?x=600 --tap "[data-touch-action]"   # touch tap
 //   node scripts/shoot.mjs shots 1440x900 --url http://localhost:4321/?x=900   # start at world x 900 (any stop)
 //
 // Exits non-zero if the canvas contains any color other than ink and cream.
@@ -25,12 +26,13 @@ const url = flag("--url") ?? "http://localhost:4321/";
 const holds = [];
 for (let h = flag("--hold"); h; h = flag("--hold")) holds.push(h.split("="));
 const press = flag("--press");
+const tap = flag("--tap");
 const mobile = args.includes("--mobile");
 const [outDir, size] = args.filter((a) => a !== "--mobile");
 const match = size?.match(/^(\d+)x(\d+)(?:@(\d+(?:\.\d+)?))?$/);
 if (!outDir || !match) {
   console.error(
-    "usage: node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS] [--press KEY]",
+    "usage: node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS] [--press KEY] [--tap SELECTOR]",
   );
   process.exit(2);
 }
@@ -68,6 +70,10 @@ const send = (method, params = {}) =>
   });
 
 await send("Emulation.setDeviceMetricsOverride", { width: +w, height: +h, deviceScaleFactor: +dpr, mobile });
+if (mobile) {
+  // Make `(pointer: coarse)` match, like a phone.
+  await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+}
 await send("Page.enable");
 await send("Page.navigate", { url });
 await sleep(2000);
@@ -82,6 +88,27 @@ for (const [key, ms] of holds) {
 if (press) {
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: press, text: press.length === 1 ? press : undefined });
   await send("Input.dispatchKeyEvent", { type: "keyUp", key: press });
+  await sleep(600);
+}
+
+if (tap) {
+  const { result: box } = await send("Runtime.evaluate", {
+    returnByValue: true,
+    expression: `(() => {
+      const el = document.querySelector(${JSON.stringify(tap)});
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2];
+    })()`,
+  });
+  if (!box.value) {
+    console.error(`--tap: nothing matches ${tap}`);
+    process.exit(1);
+  }
+  const [x, y] = box.value;
+  await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] });
+  await sleep(80);
+  await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await sleep(600);
 }
 
