@@ -1,0 +1,344 @@
+---
+import { jobs } from "../data/jobs.ts";
+import { profile } from "../data/profile.ts";
+import { projects } from "../data/projects.ts";
+// The whole resume, rendered from src/data/. Used by the /resume page and, later, the desktop window.
+// Self-contained: its styles are scoped here and two-color only, so it works on a cream page and inside a framed window.
+import { education, skills } from "../data/resume.ts";
+import { talks } from "../data/talks.ts";
+import { newestFirst, splitDates } from "../lib/resume.ts";
+
+interface Props {
+  /** The level of the name heading. Sections go one level below it. */
+  headingLevel?: 1 | 2;
+}
+
+const { headingLevel = 1 } = Astro.props;
+const Name = `h${headingLevel}` as "h1" | "h2";
+const Section = `h${headingLevel + 1}` as "h2" | "h3";
+const Item = `h${headingLevel + 2}` as "h3" | "h4";
+
+const orderedJobs = newestFirst(jobs);
+---
+
+<article class="resume">
+  <header class="head">
+    <Name class="name">{profile.name}</Name>
+    <p class="title">{profile.title} · {profile.location}</p>
+    <p class="summary">{profile.summary}</p>
+    <ul class="contact">
+      <li><a href={`mailto:${profile.email}`}>{profile.email}</a></li>
+      {profile.links.map((link) => <li><a href={link.url}>{link.label}: {link.handle}</a></li>)}
+    </ul>
+    <p class="download">
+      <a class="button" href={profile.cv.href} download={profile.cv.filename}>Download CV</a>
+    </p>
+  </header>
+
+  <section aria-labelledby="resume-experience">
+    <Section id="resume-experience">Experience</Section>
+    <ul class="entries">
+      {
+        orderedJobs.map((job) => {
+          const parts = splitDates(job.dates);
+          return (
+            <li class="entry">
+              <Item class="entry-title">
+                {job.role}, {job.url ? <a href={job.url}>{job.company}</a> : job.company}
+              </Item>
+              <p class="meta">
+                {parts.map((part, i) => (
+                  <>
+                    {i > 0 && " – "}
+                    {part.iso ? <time datetime={part.iso}>{part.text}</time> : part.text}
+                  </>
+                ))}
+                {job.previousRole && <> · promoted from {job.previousRole}</>}
+              </p>
+              <ul class="points">
+                {job.points.map((point) => <li>{point}</li>)}
+              </ul>
+            </li>
+          );
+        })
+      }
+    </ul>
+  </section>
+
+  <section aria-labelledby="resume-projects">
+    <Section id="resume-projects">Projects</Section>
+    <ul class="entries">
+      {
+        projects.map((project) => (
+          <li class="entry">
+            <Item class="entry-title">
+              {project.url ? <a href={project.url}>{project.name}</a> : project.name}
+            </Item>
+            <p class="meta">
+              {project.tagline} <span class="status">{project.status}</span>
+            </p>
+            <p>{project.summary}</p>
+            <ul class="points">
+              {project.points.map((point) => <li>{point}</li>)}
+            </ul>
+            <p class="stack">{project.stack.join(" · ")}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  {
+    talks.length > 0 && (
+      <section aria-labelledby="resume-talks">
+        <Section id="resume-talks">Talks</Section>
+        <ul class="entries">
+          {talks.map((talk) => (
+            <li class="entry">
+              <Item class="entry-title">{talk.title}</Item>
+              <p class="meta">
+                {talk.event}, <time datetime={String(talk.year)}>{talk.year}</time>
+              </p>
+              <p>{talk.summary}</p>
+              {talk.links.length > 0 && (
+                <ul class="links">
+                  {talk.links.map((link) => <li><a href={link.url}>{link.label}</a></li>)}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  {
+    education.length > 0 && (
+      <section aria-labelledby="resume-education">
+        <Section id="resume-education">Education</Section>
+        <ul class="entries">
+          {education.map((item) => (
+            <li class="entry">
+              <Item class="entry-title">{item.school}</Item>
+              <p class="meta">{item.degree} · {item.dates}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  {
+    skills.length > 0 && (
+      <section aria-labelledby="resume-skills">
+        <Section id="resume-skills">Skills</Section>
+        <ul class="skills">
+          {skills.map((group) => (
+            <li>
+              <span class="skill-category">{group.category}:</span> {group.items.join(", ")}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+</article>
+
+<style>
+  .resume {
+    --r-ink: var(--ink, #1b1b1b);
+    --r-cream: var(--cream, #f2ead8);
+    --r-pixel: var(--pixel, "Pixelify Sans", ui-monospace, monospace);
+    color: var(--r-ink);
+    background: var(--r-cream);
+    font-family: var(--serif, Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif);
+    font-size: 1rem;
+    line-height: 1.55;
+    overflow-wrap: break-word;
+    max-width: 100%;
+  }
+
+  .resume :is(h1, h2, h3, h4) {
+    font-family: var(--r-pixel);
+    font-weight: 700;
+    line-height: 1.2;
+    margin: 0;
+  }
+
+  .resume .name {
+    font-size: clamp(1.9rem, 6vw, 2.6rem);
+  }
+
+  .resume section > :is(h2, h3) {
+    font-size: 1.4rem;
+    margin: 1.75em 0 0.6em;
+    padding-bottom: 0.2em;
+    border-bottom: 2px solid var(--r-ink);
+  }
+
+  .resume .entry-title {
+    font-size: 1.15rem;
+  }
+
+  .resume p {
+    margin: 0 0 0.6em;
+  }
+
+  .resume ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .resume a {
+    color: var(--r-ink);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.15em;
+  }
+
+  .resume a:hover {
+    background: var(--r-ink);
+    color: var(--r-cream);
+  }
+
+  .resume a:focus-visible {
+    outline: 2px solid var(--r-ink);
+    outline-offset: 2px;
+  }
+
+  .title {
+    font-family: var(--r-pixel);
+    font-size: 1.15rem;
+    margin: 0.25em 0 0.75em;
+  }
+
+  .summary {
+    max-width: 60ch;
+  }
+
+  .contact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin: 0 0 1rem;
+    font-family: var(--r-pixel);
+  }
+
+  .resume .button {
+    display: inline-block;
+    padding: 0.35rem 0.9rem;
+    border: 2px solid var(--r-ink);
+    background: var(--r-ink);
+    color: var(--r-cream);
+    font-family: var(--r-pixel);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .resume .button:hover {
+    background: var(--r-cream);
+    color: var(--r-ink);
+  }
+
+  .resume .button:focus-visible {
+    outline-offset: 3px;
+  }
+
+  .download {
+    margin: 0;
+  }
+
+  .entries > li + li {
+    margin-top: 1.25rem;
+  }
+
+  .entry {
+    break-inside: avoid;
+  }
+
+  .meta {
+    font-family: var(--r-pixel);
+    font-size: 0.95rem;
+    margin: 0.15em 0 0.5em;
+  }
+
+  .status {
+    display: inline-block;
+    padding: 0 0.4em;
+    border: 1px solid var(--r-ink);
+    font-size: 0.85em;
+  }
+
+  .points {
+    margin: 0 0 0.5em;
+  }
+
+  .points li {
+    position: relative;
+    padding-left: 1.1em;
+  }
+
+  .points li + li {
+    margin-top: 0.25em;
+  }
+
+  .points li::before {
+    content: "";
+    position: absolute;
+    left: 0.1em;
+    top: 0.6em;
+    width: 0.4em;
+    height: 0.4em;
+    background: var(--r-ink);
+  }
+
+  .stack {
+    font-family: var(--r-pixel);
+    font-size: 0.9rem;
+    margin: 0;
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+  }
+
+  .skills li + li {
+    margin-top: 0.4em;
+  }
+
+  .skill-category {
+    font-family: var(--r-pixel);
+    font-weight: 700;
+  }
+
+  /* Printing: plain black on white, and show where external links go. */
+  @media print {
+    .resume {
+      --r-ink: #000;
+      --r-cream: #fff;
+      font-size: 11pt;
+    }
+
+    .resume a {
+      text-decoration: none;
+    }
+
+    .resume a[href^="http"]::after {
+      content: " (" attr(href) ")";
+      font-family: var(--r-pixel);
+      font-size: 0.85em;
+      font-weight: 400;
+    }
+
+    .resume .download {
+      display: none;
+    }
+
+    .resume .status {
+      border-color: #000;
+    }
+  }
+</style>

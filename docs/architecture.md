@@ -30,17 +30,21 @@ The physics and input code is pure and unit-tested. Drawing is checked with scre
 
 ## Normal pages
 
-`/blog` and `/blog/<slug>` are ordinary pages, not part of the game. Posts are MDX files in
+`/blog`, `/blog/<slug>` and `/resume` are ordinary pages, not part of the game. Posts are MDX files in
 `src/content/blog/` (a content collection defined in `src/content.config.ts`: title, publishedAt, summary),
 rendered with `src/layouts/Page.astro` and `src/styles/page.css`. The layout sets the title, description,
-canonical URL and OG tags, so `/resume` can reuse it. The same two colors apply: code blocks are cream on ink
-(Shiki is off), images get an ink frame. Both pages link back to the game at `/?at=office`. The build also
+canonical URL and OG tags. The same two colors apply: code blocks are cream on ink
+(Shiki is off), images get an ink frame. The pages link back to the game at `/?at=office`. The build also
 writes `/rss.xml` and a sitemap.
+
+`/resume` renders `src/components/Resume.astro` (profile, jobs newest first, projects, talks, education, skills, and a CV
+download link). The component carries its own scoped two-color styles and takes a `headingLevel`, so the desktop window
+can embed it too. Empty sections (education, for now) are hidden. A print stylesheet drops the nav and prints black on
+white with external link URLs shown.
 
 ## Planned
 
 - Interaction: a prompt near objects, then E/Enter or a tap opens a panel.
 - On-screen controls for phones.
 - The office interior, and a computer that zooms into a 1-bit desktop (blog, resume, CV, contact).
-- `/resume` as a normal page, on `Page.astro`.
 - The game reading `?at=office` to start in the office.

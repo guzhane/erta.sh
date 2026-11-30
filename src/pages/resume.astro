@@ -1,0 +1,38 @@
+---
+import Resume from "../components/Resume.astro";
+import { profile } from "../data/profile.ts";
+import Page from "../layouts/Page.astro";
+---
+
+<Page title="Resume · Oguzhan Ertas" description={profile.summary}>
+  <nav class="page-nav" aria-label="Site">
+    <a href="/?at=office">← Back to the office</a>
+    <a href="/blog/">Blog</a>
+  </nav>
+
+  <Resume headingLevel={1} />
+</Page>
+
+<style>
+  nav {
+    margin-bottom: 1.5rem;
+  }
+
+  @media print {
+    nav,
+    :global(.skip-link) {
+      display: none;
+    }
+
+    :global(html),
+    :global(body) {
+      background: #fff;
+      color: #000;
+    }
+
+    :global(main) {
+      max-width: none;
+      padding: 0;
+    }
+  }
+</style>

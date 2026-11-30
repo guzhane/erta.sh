@@ -1,0 +1,31 @@
+// Pure helpers for the resume. No astro: imports, so `node --test` can run them.
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Jobs are stored newest last (the walk order); the resume lists them newest first. Returns a new array. */
+export function newestFirst<T>(jobs: readonly T[]): T[] {
+  return [...jobs].reverse();
+}
+
+/** "Jun 2014" becomes "2014-06", for `<time datetime>`. Anything else (such as "Present") gives null. */
+export function monthToIso(text: string): string | null {
+  const match = /^([A-Za-z]{3}) (\d{4})$/.exec(text.trim());
+  if (!match) return null;
+  const month = MONTHS.indexOf(match[1]);
+  if (month < 0) return null;
+  return `${match[2]}-${String(month + 1).padStart(2, "0")}`;
+}
+
+export interface DatePart {
+  text: string;
+  iso: string | null;
+}
+
+/** Splits "Jun 2014 – Feb 2021" into its two ends. A single date gives one part. */
+export function splitDates(dates: string): DatePart[] {
+  return dates
+    .split(/\s+[–-]\s+/)
+    .map((text) => text.trim())
+    .filter(Boolean)
+    .map((text) => ({ text, iso: monthToIso(text) }));
+}
