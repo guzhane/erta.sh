@@ -13,6 +13,8 @@ import {
 
 const idle: PhysicsInput = { horizontal: 0, jumpPressed: false, jumpHeld: false, dropPressed: false };
 const right: PhysicsInput = { ...idle, horizontal: 1 };
+// A 664 px wide world, feet inside it.
+const BOUNDS = { minX: 3, maxX: 661 };
 const platforms: Platform[] = [
   { id: "ledge", x1: 150, x2: 196, y: 190 },
   { id: "lower", x1: 150, x2: 196, y: 205 },
@@ -20,16 +22,16 @@ const platforms: Platform[] = [
 
 test("ground movement accelerates to ninety pixels per second", () => {
   let player = createPlayer(100, 214);
-  player = stepPlayer(player, right, 0.05, [], 664);
+  player = stepPlayer(player, right, 0.05, [], BOUNDS);
   assert.equal(player.vx, 26);
 
-  for (let i = 0; i < 20; i++) player = stepPlayer(player, right, 0.05, [], 664);
+  for (let i = 0; i < 20; i++) player = stepPlayer(player, right, 0.05, [], BOUNDS);
   assert.equal(player.vx, 90);
 });
 
 test("ground movement brakes promptly when horizontal input cancels", () => {
   const moving = { ...createPlayer(100, 214), vx: 90 };
-  const stopped = stepPlayer(moving, idle, 0.05, [], 664);
+  const stopped = stepPlayer(moving, idle, 0.05, [], BOUNDS);
   assert.equal(stopped.vx, 55);
 });
 
@@ -43,18 +45,25 @@ test("airborne movement preserves momentum when no direction is held", () => {
     supportId: null,
     coyoteRemaining: 0,
   };
-  assert.equal(stepPlayer(airborne, idle, 0.05, [], 664).vx, 72);
+  assert.equal(stepPlayer(airborne, idle, 0.05, [], BOUNDS).vx, 72);
 });
 
 test("player feet stay inside horizontal world bounds", () => {
-  const rightEdge = stepPlayer({ ...createPlayer(660, 214), vx: 90 }, right, 0.05, [], 664);
-  const leftEdge = stepPlayer({ ...createPlayer(4, 214), vx: -90 }, { ...idle, horizontal: -1 }, 0.05, [], 664);
+  const rightEdge = stepPlayer({ ...createPlayer(660, 214), vx: 90 }, right, 0.05, [], BOUNDS);
+  const leftEdge = stepPlayer({ ...createPlayer(4, 214), vx: -90 }, { ...idle, horizontal: -1 }, 0.05, [], BOUNDS);
   assert.equal(rightEdge.x, 661);
   assert.equal(leftEdge.x, 3);
 });
 
+test("x is clamped to exactly the given bounds on both sides", () => {
+  const bounds = { minX: 40, maxX: 900 };
+  const fast = { ...createPlayer(899, 214), vx: 90 };
+  assert.equal(stepPlayer(fast, right, 0.05, [], bounds).x, 900);
+  assert.equal(stepPlayer({ ...fast, x: 41, vx: -90 }, { ...idle, horizontal: -1 }, 0.05, [], bounds).x, 40);
+});
+
 test("grounded and coyote jumps start with the configured velocity", () => {
-  const grounded = stepPlayer(createPlayer(100, 214), { ...idle, jumpPressed: true, jumpHeld: true }, 0.016, [], 664);
+  const grounded = stepPlayer(createPlayer(100, 214), { ...idle, jumpPressed: true, jumpHeld: true }, 0.016, [], BOUNDS);
   assert.equal(grounded.vy, -165);
   assert.equal(grounded.grounded, false);
 
@@ -63,17 +72,17 @@ test("grounded and coyote jumps start with the configured velocity", () => {
     { ...idle, jumpPressed: true, jumpHeld: true },
     0.016,
     [],
-    664,
+    BOUNDS,
   );
   assert.equal(coyote.vy, -165);
 });
 
 test("releasing jump early cuts upward velocity only once", () => {
   const rising = { ...createPlayer(100, 214), y: 190, vy: -100, grounded: false, supportId: null, coyoteRemaining: 0 };
-  const cut = stepPlayer(rising, idle, 0, [], 664);
+  const cut = stepPlayer(rising, idle, 0, [], BOUNDS);
   assert.ok(Math.abs(cut.vy + 55) < 1e-9);
   assert.equal(cut.jumpCutApplied, true);
-  assert.ok(Math.abs(stepPlayer(cut, idle, 0, [], 664).vy + 55) < 1e-9);
+  assert.ok(Math.abs(stepPlayer(cut, idle, 0, [], BOUNDS).vy + 55) < 1e-9);
 });
 
 test("jump input buffered before landing fires on the landing frame", () => {
@@ -85,7 +94,7 @@ test("jump input buffered before landing fires on the landing frame", () => {
     supportId: null,
     coyoteRemaining: 0,
   };
-  const bounced = stepPlayer(falling, { ...idle, jumpPressed: true, jumpHeld: true }, 0.02, [], 664);
+  const bounced = stepPlayer(falling, { ...idle, jumpPressed: true, jumpHeld: true }, 0.02, [], BOUNDS);
   assert.equal(bounced.y, 214);
   assert.equal(bounced.vy, -165);
   assert.equal(bounced.grounded, false);
@@ -101,12 +110,12 @@ test("one way platforms pass ascent and catch a descending crossing", () => {
     coyoteRemaining: 0,
     jumpCutApplied: true,
   };
-  const passed = stepPlayer(ascending, { ...idle, jumpHeld: true }, 0.05, platforms, 664);
+  const passed = stepPlayer(ascending, { ...idle, jumpHeld: true }, 0.05, platforms, BOUNDS);
   assert.ok(passed.y < 195);
   assert.equal(passed.grounded, false);
 
   const falling = { ...ascending, y: 188, vy: 50 };
-  const landed = stepPlayer(falling, idle, 0.05, platforms, 664);
+  const landed = stepPlayer(falling, idle, 0.05, platforms, BOUNDS);
   assert.equal(landed.y, 190);
   assert.equal(landed.vy, 0);
   assert.equal(landed.grounded, true);
@@ -122,7 +131,7 @@ test("platform edges require actual foot box overlap", () => {
     supportId: null,
     coyoteRemaining: 0,
   };
-  assert.equal(stepPlayer(falling, idle, 0.05, platforms, 664).grounded, false);
+  assert.equal(stepPlayer(falling, idle, 0.05, platforms, BOUNDS).grounded, false);
 });
 
 test("drop input clears jump buffer and falls through to a lower platform", () => {
@@ -131,20 +140,20 @@ test("drop input clears jump buffer and falls through to a lower platform", () =
     supportId: "ledge",
     jumpBufferRemaining: 0.1,
   };
-  player = stepPlayer(player, { ...idle, dropPressed: true }, 0.016, platforms, 664);
+  player = stepPlayer(player, { ...idle, dropPressed: true }, 0.016, platforms, BOUNDS);
   assert.equal(player.grounded, false);
   assert.equal(player.jumpBufferRemaining, 0);
   assert.equal(player.dropRemaining, 0.16);
   assert.ok(player.y > 190);
 
-  for (let i = 0; i < 8 && !player.grounded; i++) player = stepPlayer(player, idle, 0.05, platforms, 664);
+  for (let i = 0; i < 8 && !player.grounded; i++) player = stepPlayer(player, idle, 0.05, platforms, BOUNDS);
   assert.equal(player.grounded, true);
   assert.equal(player.supportId, "lower");
   assert.equal(player.y, 205);
 });
 
 test("drop input cannot pass through the main ground", () => {
-  const player = stepPlayer(createPlayer(100, 214), { ...idle, dropPressed: true }, 0.016, platforms, 664);
+  const player = stepPlayer(createPlayer(100, 214), { ...idle, dropPressed: true }, 0.016, platforms, BOUNDS);
   assert.equal(player.y, 214);
   assert.equal(player.grounded, true);
   assert.equal(player.supportId, "ground");
@@ -159,7 +168,7 @@ test("suspended frames clamp before crossing a one way platform", () => {
     supportId: null,
     coyoteRemaining: 0,
   };
-  const landed = stepPlayer(falling, idle, 2, platforms, 664);
+  const landed = stepPlayer(falling, idle, 2, platforms, BOUNDS);
   assert.equal(landed.y, 190);
   assert.equal(landed.supportId, "ledge");
 });

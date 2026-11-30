@@ -1,7 +1,9 @@
 // Starts the game: canvas, input, the loop, and the speech bubbles over the character.
 
+import { drawLeftWall, drawShore } from "./art/boundaries.ts";
 import { jumpFall, jumpRise, palette, side, walk } from "./art/character.ts";
-import { CLOUDS, createGround, createScenery, GROUND_LIP, LAYER_MARGIN, LAYER_W, skyWash } from "./art/scenery.ts";
+import { drawMarker } from "./art/markers.ts";
+import { CLOUD_BAND, CLOUDS, createGround, createScenery, GROUND_LIP, LAYER_MARGIN, skyWash } from "./art/scenery.ts";
 import { drawSignpost } from "./art/signpost.ts";
 import {
   activeStop,
@@ -18,12 +20,15 @@ import { clearControlIntent, createPlayer, stepPlayer } from "./engine/physics.t
 import {
   GROUND_Y,
   PLATFORMS,
+  PLAY_MAX,
+  PLAY_MIN,
   SIGN_LEFT,
   SIGN_RIGHT,
   SIGNPOST_X,
   START_X,
   STOP_RANGE,
   STOPS,
+  startXFromSearch,
   WORLD_H,
   WORLD_W,
 } from "./levels/outside.ts";
@@ -77,7 +82,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[]) {
   const keys = new Set<string>();
 
   let layout = { scale: 1, W: 0, H: 0, artY: 0 };
-  let player = createPlayer(START_X, GROUND_Y);
+  let player = createPlayer(startXFromSearch(window.location.search), GROUND_Y);
+  const startX = player.x;
   let cameraX = 0;
   let facing: -1 | 1 = 1;
   let walked = 0;
@@ -139,7 +145,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[]) {
     // Screen-left edge in world x; parallax layers move by a fraction of it.
     const viewX = -offsetX;
     ctx.drawImage(scenery.sun, Math.round(W * 0.72 - viewX * 0.05), artY + 30);
-    const band = LAYER_W;
+    const band = CLOUD_BAND;
     for (const [x, y, speed] of CLOUDS) {
       const drift = reducedMotion.matches ? 0 : time * speed;
       const cx = ((((x + drift - viewX * 0.1) % band) + band) % band) - LAYER_MARGIN;
@@ -156,19 +162,16 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[]) {
     previousTime = time;
     const direction = interactiveTarget(document.activeElement) ? 0 : movementDirection(keys);
     const previousX = player.x;
-    player = stepPlayer(
-      player,
-      { horizontal: direction, jumpPressed, jumpHeld: jumpHeld(keys), dropPressed },
-      delta,
-      PLATFORMS,
-      WORLD_W,
-    );
+    player = stepPlayer(player, { horizontal: direction, jumpPressed, jumpHeld: jumpHeld(keys), dropPressed }, delta, PLATFORMS, {
+      minX: PLAY_MIN,
+      maxX: PLAY_MAX,
+    });
     jumpPressed = false;
     dropPressed = false;
 
     if (direction !== 0) facing = direction;
     walked += Math.abs(player.x - previousX);
-    if (Math.abs(player.x - START_X) > 8 || !player.grounded) prompt?.classList.add("is-hidden");
+    if (Math.abs(player.x - startX) > 8 || !player.grounded) prompt?.classList.add("is-hidden");
 
     cameraX = cameraForPlayer(player.x, facing, layout.W, WORLD_W, reducedMotion.matches, cameraX);
     const offsetX = worldOffsetX();
@@ -177,6 +180,9 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[]) {
     drawBackground(offsetX, time);
     drawSignpost(ctx, offsetX + SIGNPOST_X, artY + GROUND_Y, SIGN_RIGHT, SIGN_LEFT);
     ctx.drawImage(ground, offsetX - LAYER_MARGIN, artY + GROUND_Y - GROUND_LIP);
+    drawLeftWall(ctx, offsetX, artY + GROUND_Y);
+    drawShore(ctx, offsetX, artY + GROUND_Y);
+    for (const stop of STOPS) drawMarker(ctx, stop, offsetX + stop.centerX, artY + GROUND_Y);
 
     const facingIndex = facing === 1 ? 0 : 1;
     const frames = walking[facingIndex];

@@ -26,7 +26,12 @@ The physics and input code is pure and unit-tested. Drawing is checked with scre
 ## Levels
 
 `levels/outside.ts` holds the world size, the ground, the start position, the platforms and the **stops**
-(places where content opens). Adding a stop means adding an entry there, plus a drawing in `art/`.
+(places where content opens). The world is 1300 px wide: office door on the left, the signpost start near
+x 300, then work, projects and the talks stage, ending at the water. Each stop has an id, `centerX`,
+`halfWidth` (footprint), a kind (`bubble`, `building`, `object`, `door`), the content it opens and a label.
+Adding a stop means adding an entry there, plus a drawing: `art/markers.ts` draws a placeholder per kind,
+to be replaced by real art. Parallax layers in `art/scenery.ts` are sized from `WORLD_W` and place scenery by
+world x (`layerX`). `?x=<number>` starts the walk at that world x (for screenshots).
 
 ## Normal pages
 

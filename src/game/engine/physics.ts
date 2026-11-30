@@ -68,7 +68,7 @@ export function stepPlayer(
   input: PhysicsInput,
   deltaSeconds: number,
   _platforms: readonly Platform[],
-  worldWidth: number,
+  bounds: { minX: number; maxX: number },
 ): PlayerState {
   const dt = Math.min(Math.max(deltaSeconds, 0), 0.05);
   let grounded = state.grounded;
@@ -94,7 +94,7 @@ export function stepPlayer(
     : grounded
       ? moveToward(state.vx, 0, DEFAULT_PHYSICS.groundDeceleration * dt)
       : state.vx;
-  const x = Math.min(worldWidth - DEFAULT_PHYSICS.footHalfWidth, Math.max(DEFAULT_PHYSICS.footHalfWidth, state.x + vx * dt));
+  const x = Math.min(bounds.maxX, Math.max(bounds.minX, state.x + vx * dt));
 
   if (grounded && supportId && supportId !== "ground") {
     const support = _platforms.find((platform) => platform.id === supportId);

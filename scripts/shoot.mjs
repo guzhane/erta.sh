@@ -6,6 +6,7 @@
 //   node scripts/shoot.mjs shots 1440x900
 //   node scripts/shoot.mjs shots 390x844@3 --mobile
 //   node scripts/shoot.mjs shots 1440x900 --hold d=1500        # walk right for 1.5 s first
+//   node scripts/shoot.mjs shots 1440x900 --url http://localhost:4321/?x=900   # start at world x 900 (any stop)
 //
 // Exits non-zero if the canvas contains any color other than ink and cream.
 import { spawn } from "node:child_process";

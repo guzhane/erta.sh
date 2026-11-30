@@ -80,3 +80,15 @@ export function drawText(ctx: CanvasRenderingContext2D, text: string, x: number,
     });
   });
 }
+
+// Folds text to what the font can draw: Turkish letters stay, other accents lose their marks, and
+// anything else becomes a space.
+export function pixelLabel(text: string): string {
+  return [...text.toUpperCase()]
+    .map((ch) => {
+      if (glyphs[ch] || marked[ch]) return ch;
+      const base = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      return glyphs[base] ? base : " ";
+    })
+    .join("");
+}
