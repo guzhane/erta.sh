@@ -20,6 +20,7 @@ import {
   updateMovementKeys,
 } from "./engine/movement.ts";
 import { clearControlIntent, createPlayer, type PlayerState, stepPlayer } from "./engine/physics.ts";
+import { COMPUTER_SCREEN } from "./levels/office.ts";
 import { SIGN_LEFT, SIGN_RIGHT, SIGNPOST_X, STOP_RANGE, standingStart, startHeightFromSearch } from "./levels/outside.ts";
 import {
   arrivalX,
@@ -31,8 +32,10 @@ import {
   startFromSearch,
   stepTransition,
 } from "./levels/scenes.ts";
+import { startZoom, stepZoom, type Zoom, zoomFactor, zoomFactors, zoomOrigin } from "./levels/zoom.ts";
 import { context2d } from "./render/canvas.ts";
 import { drawIris } from "./render/iris.ts";
+import { INK } from "./render/palette.ts";
 import { spriteToCanvas } from "./render/sprite.ts";
 import { createOfficeArt } from "./scenes/office.ts";
 import { createOutsideArt } from "./scenes/outside.ts";
@@ -109,6 +112,12 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   let closedAt = Number.NEGATIVE_INFINITY;
   let jumpPressed = false;
   let dropPressed = false;
+  // The desktop on the office computer: zooming in or out, or open (the game is paused behind it).
+  const desktop = document.getElementById("desktop");
+  const snapshot = document.createElement("canvas");
+  const snapshotCtx = context2d(snapshot);
+  let zoom: Zoom | null = null;
+  let desktopOpen = false;
   const touch = touchRoot ? setupTouchControls(touchRoot, open) : undefined;
 
   function resize() {
@@ -173,7 +182,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const delta = previousTime ? time - previousTime : 0;
     previousTime = time;
     // Mid-transition the player stands still and nothing can be pressed.
-    const changing = sceneState.transition !== null;
+    const changing = sceneState.transition !== null || zoom !== null || desktopOpen;
     const keyboardDirection =
       interaction.open !== null || changing || interactiveTarget(document.activeElement) ? 0 : movementDirection(keys);
     const direction = keyboardDirection || (touch?.direction() ?? 0);
@@ -191,6 +200,11 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     );
     jumpPressed = false;
     dropPressed = false;
+    if (zoom) {
+      const wasIn = zoom.dir === "in";
+      zoom = stepZoom(zoom, delta * 1000);
+      if (!zoom && wasIn) showDesktop();
+    }
     const previousScene = sceneState.scene;
     sceneState = stepTransition(sceneState, delta * 1000);
     if (sceneState.scene !== previousScene) enterScene(sceneState.scene, previousScene);
@@ -225,7 +239,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       interaction,
       nearestInteractable(level.stops, player.x, STOP_RANGE, player.grounded ? player.y : null, level.groundY)?.id ?? null,
     );
-    touch?.setPaused(interaction.open !== null);
+    touch?.setPaused(interaction.open !== null || changing);
     touch?.setAction(promptVisible(interaction) && !changing);
     const nearStop = level.stops.find((item) => item.id === interaction.near);
     if (nearStop && promptVisible(interaction) && !changing) {
@@ -242,7 +256,51 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const bubbleStop = interaction.open === null && !changing ? activeStop(bubbleStops, player.x, STOP_RANGE) : undefined;
     updateBubbles(bubbleStop?.id ?? null, heroX + HERO_HALF_W, feetY - sprite.height);
     drawIris(ctx, layout.W, layout.H, heroX + HERO_HALF_W, feetY - sprite.height / 2, irisOpenness(sceneState));
+    if (zoom) drawZoom(zoom, offsetX, artY);
     requestAnimationFrame(frame);
+  }
+
+  // Draws the finished frame again, scaled by a whole number around the computer's screen (nearest neighbor).
+  function drawZoom(active: Zoom, offsetX: number, artY: number) {
+    const { W, H } = layout;
+    const max = Math.ceil(Math.max(W, H) / (COMPUTER_SCREEN.size - 4));
+    const factors = zoomFactors(max);
+    const k = zoomFactor(active, factors);
+    if (k === 1) return;
+    snapshot.width = W;
+    snapshot.height = H;
+    snapshotCtx.drawImage(canvas, 0, 0);
+    const px = offsetX + COMPUTER_SCREEN.x;
+    const py = artY + level.groundY - COMPUTER_SCREEN.above;
+    const origin = zoomOrigin(px, py, W, H, k, factors[factors.length - 1]);
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, 0, W, H);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(snapshot, origin.x, origin.y, W * k, H * k);
+  }
+
+  // The computer: zoom into its screen, then show the HTML desktop (at once with reduced motion).
+  function openDesktop() {
+    clearKeys();
+    touch?.clear();
+    if (reducedMotion.matches) showDesktop();
+    else zoom = startZoom("in");
+  }
+
+  function showDesktop() {
+    desktopOpen = true;
+    desktop?.classList.add("is-open");
+    desktop?.dispatchEvent(new CustomEvent("desktop:show"));
+  }
+
+  // Shut down: hide the desktop and zoom back out to the office, player still at the computer, focus on the game.
+  function closeDesktop() {
+    if (!desktopOpen) return;
+    desktopOpen = false;
+    desktop?.classList.remove("is-open");
+    closedAt = performance.now();
+    gameFocus.focus();
+    zoom = reducedMotion.matches ? null : startZoom("out");
   }
 
   // Starts a door's scene change (at once with reduced motion).
@@ -270,6 +328,10 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     if (performance.now() - closedAt < REOPEN_GUARD_MS) return;
     if (sceneState.transition) return;
     const next = openPanel(interaction);
+    if (next.open === "computer") {
+      openDesktop();
+      return;
+    }
     const door = next.open === null ? undefined : level.doors[next.open];
     if (door) {
       goTo(door);
@@ -317,6 +379,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   }
 
   function press(event: KeyboardEvent) {
+    // The desktop handles its own keys; the zoom ignores input.
+    if (desktopOpen || zoom) return;
     if (interaction.open !== null) {
       pressInPanel(event);
       return;
@@ -355,6 +419,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     panel.querySelector("[data-panel-close]")?.addEventListener("click", close);
   }
 
+  desktop?.addEventListener("desktop:exit", closeDesktop);
   resize();
   window.addEventListener("resize", resize);
   window.addEventListener("keydown", press);

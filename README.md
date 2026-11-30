@@ -36,7 +36,7 @@ src/
   content/blog/ blog posts as MDX; the file name is the slug
   layouts/      Page.astro, the layout for normal (non-game) pages
   styles/       page.css, two-color styles for those pages
-  components/   Resume.astro, the resume rendered from src/data (the /resume page, later the desktop window)
+  components/   Resume.astro (the /resume page and the desktop's Resume window), Desktop.astro and Window.astro (the retro desktop on the office computer)
   lib/          small pure helpers (post dates and sorting, resume ordering)
   data/         the content: jobs, projects, talks, profile
   game/

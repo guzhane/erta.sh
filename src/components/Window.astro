@@ -1,0 +1,140 @@
+---
+// A window on the retro desktop: striped title bar, close box, cream body, 2px ink frame and a hard ink drop shadow.
+// Hidden until Desktop.astro opens it. It only looks draggable.
+interface Props {
+  id: string;
+  title: string;
+  /** Fills the screen on phones (long content). Otherwise the window is as tall as its content. */
+  tall?: boolean;
+}
+
+const { id, title, tall = false } = Astro.props;
+---
+
+<section class:list={["window", { tall }]} id={id} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} tabindex="-1" hidden>
+  <div class="titlebar">
+    <button class="close" type="button" data-close aria-label={`Close ${title}`}></button>
+    <span class="window-title" id={`${id}-title`}><span class="window-title-text">{title}</span></span>
+  </div>
+  <div class="body">
+    <slot />
+  </div>
+</section>
+
+<style is:global>
+  .window {
+    --stripes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='4' shape-rendering='crispEdges'%3E%3Crect width='2' height='2' fill='%231b1b1b'/%3E%3C/svg%3E");
+    display: flex;
+    flex-direction: column;
+    width: min(680px, calc(100% - 32px));
+    max-height: calc(100% - 32px);
+    background: var(--cream);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    box-shadow: 6px 6px 0 var(--ink);
+    text-align: left;
+  }
+
+  .window[hidden] {
+    display: none;
+  }
+
+  .window:focus {
+    outline: none;
+  }
+
+  .window .titlebar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: none;
+    height: 28px;
+    padding: 0 6px;
+    border-bottom: 2px solid var(--ink);
+    background: var(--stripes) 0 4px;
+    image-rendering: pixelated;
+    cursor: grab;
+  }
+
+  .window .window-title {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    max-width: calc(100% - 96px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .window .window-title-text {
+    padding: 0 10px;
+    background: var(--cream);
+    font-family: var(--pixel);
+    font-weight: 700;
+    font-size: 1rem;
+    line-height: 20px;
+  }
+
+  .window .close {
+    position: relative;
+    z-index: 1;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    .window .close:hover {
+      background: var(--ink);
+    }
+  }
+
+  .desktop:not([data-pointer]) .window .close:focus-visible {
+    background: var(--ink);
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .window .close:active {
+    background: var(--ink);
+  }
+
+  .window .body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: 16px 20px 20px;
+  }
+
+  /* Phones: fill the screen with a small gutter, and bigger touch targets. */
+  @media (max-width: 640px) {
+    .window {
+      width: calc(100% - 16px);
+      max-height: calc(100% - 16px);
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+
+    .window.tall {
+      height: calc(100% - 16px);
+    }
+
+    .window .body {
+      padding: 12px 14px 16px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .window .titlebar {
+      height: 40px;
+    }
+
+    .window .close {
+      width: 28px;
+      height: 28px;
+    }
+  }
+</style>

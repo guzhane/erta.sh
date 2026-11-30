@@ -1,7 +1,7 @@
 // Screenshots the running site in headless Chromium, the way a visitor sees it, and checks that the game
 // canvas holds only the two allowed colors. Uses the DevTools protocol directly (no dependencies).
 //
-//   node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS ...] [--press KEY] [--tap SELECTOR] [--delay MS]
+//   node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS ...] [--press KEY ...] [--tap SELECTOR] [--delay MS]
 //
 //   node scripts/shoot.mjs shots 1440x900
 //   node scripts/shoot.mjs shots 390x844@3 --mobile
@@ -10,6 +10,10 @@
 //   node scripts/shoot.mjs shots 390x844@3 --mobile --url http://localhost:4321/?x=600 --tap "[data-touch-action]"   # touch tap
 //   node scripts/shoot.mjs shots 1440x900 --url http://localhost:4321/?x=900   # start at world x 900 (any stop)
 //   node scripts/shoot.mjs shots 1440x900 --url http://localhost:4321/?x=70 --press e --delay 150   # capture 150 ms after E (mid-transition)
+//   node scripts/shoot.mjs shots 1440x900 --url http://localhost:4325/desktop-preview/ --click "#icon-resume" --name resume --page-colors
+//       --click SELECTOR (repeatable) clicks elements in order; --name sets the file name (default WxH[-mobile]);
+//       --page-colors checks the whole viewport screenshot instead of the canvas: colors covering more than 0.5% of
+//       the pixels must be ink or cream (text antialiasing adds a few in-between colors, which are only reported).
 //
 // Exits non-zero if the canvas contains any color other than ink and cream.
 import { spawn } from "node:child_process";
@@ -26,16 +30,21 @@ const flag = (name) => {
 const url = flag("--url") ?? "http://localhost:4321/";
 const holds = [];
 for (let h = flag("--hold"); h; h = flag("--hold")) holds.push(h.split("="));
-const press = flag("--press");
+const presses = [];
+for (let k = flag("--press"); k; k = flag("--press")) presses.push(k);
 const tap = flag("--tap");
 // How long to wait after --press / --tap before capturing (default 600 ms); a short one catches transitions.
 const delay = Number(flag("--delay") ?? 600);
+const clicks = [];
+for (let c = flag("--click"); c; c = flag("--click")) clicks.push(c);
+const name = flag("--name");
+const pageColors = args.includes("--page-colors");
 const mobile = args.includes("--mobile");
-const [outDir, size] = args.filter((a) => a !== "--mobile");
+const [outDir, size] = args.filter((a) => a !== "--mobile" && a !== "--page-colors");
 const match = size?.match(/^(\d+)x(\d+)(?:@(\d+(?:\.\d+)?))?$/);
 if (!outDir || !match) {
   console.error(
-    "usage: node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS] [--press KEY] [--tap SELECTOR] [--delay MS]",
+    "usage: node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS] [--press KEY ...] [--tap SELECTOR] [--delay MS] [--click SELECTOR] [--name NAME] [--page-colors]",
   );
   process.exit(2);
 }
@@ -88,10 +97,11 @@ for (const [key, ms] of holds) {
   await sleep(600);
 }
 
-if (press) {
+// Several --press keys go in order; all but the last wait 900 ms so a transition can finish.
+for (const [i, press] of presses.entries()) {
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: press, text: press.length === 1 ? press : undefined });
   await send("Input.dispatchKeyEvent", { type: "keyUp", key: press });
-  await sleep(delay);
+  await sleep(i === presses.length - 1 ? delay : 900);
 }
 
 if (tap) {
@@ -115,6 +125,27 @@ if (tap) {
   await sleep(delay);
 }
 
+for (const selector of clicks) {
+  const { result: box } = await send("Runtime.evaluate", {
+    returnByValue: true,
+    expression: `(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2];
+    })()`,
+  });
+  if (!box.value) {
+    console.error(`--click: nothing matches ${selector}`);
+    process.exit(1);
+  }
+  const [x, y] = box.value;
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  await send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+  await send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+  await sleep(600);
+}
+
 const { result } = await send("Runtime.evaluate", {
   returnByValue: true,
   expression: `(() => {
@@ -127,12 +158,52 @@ const { result } = await send("Runtime.evaluate", {
   })()`,
 });
 const { data } = await send("Page.captureScreenshot", { format: "png" });
-const file = join(outDir, `${w}x${h}${mobile ? "-mobile" : ""}.png`);
+const file = join(outDir, `${name ?? `${w}x${h}${mobile ? "-mobile" : ""}`}.png`);
 writeFileSync(file, Buffer.from(data, "base64"));
+
+let pageFail = false;
+if (pageColors) {
+  // Decode the screenshot in the page and count its colors.
+  const { result: counted } = await send("Runtime.evaluate", {
+    returnByValue: true,
+    awaitPromise: true,
+    expression: `new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = img.width;
+        c.height = img.height;
+        const g = c.getContext("2d");
+        g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data;
+        const counts = {};
+        for (let i = 0; i < d.length; i += 4) {
+          const k = d[i] + "," + d[i + 1] + "," + d[i + 2] + "," + d[i + 3];
+          counts[k] = (counts[k] || 0) + 1;
+        }
+        resolve({ total: c.width * c.height, counts });
+      };
+      img.src = "data:image/png;base64,${data}";
+    })`,
+  });
+  const { total, counts } = counted.value;
+  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const big = entries.filter(([, n]) => n / total > 0.005);
+  const stray = big.filter(([c]) => !ALLOWED.has(c));
+  const minor = entries.length - big.length;
+  console.log(
+    `page colors over 0.5%: ${big.map(([c, n]) => `${c} (${((n / total) * 100).toFixed(1)}%)`).join(" | ")}; ${minor} minor (antialiasing)`,
+  );
+  if (stray.length) {
+    console.error(`page has ${stray.length} stray color fill(s): ${stray.map(([c]) => c).join(" | ")}`);
+    pageFail = true;
+  } else console.log("page colors: ink and cream only (above 0.5%)");
+}
 ws.close();
 chrome.kill();
 
 console.log(file);
+if (pageFail) process.exit(1);
 const extra = (result.value ?? []).filter((c) => !ALLOWED.has(c));
 if (extra.length) {
   console.error(`canvas has ${extra.length} color(s) besides ink and cream: ${extra.slice(0, 5).join(" | ")}`);

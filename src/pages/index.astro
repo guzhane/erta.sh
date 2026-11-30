@@ -1,13 +1,16 @@
 ---
 import "@fontsource/pixelify-sans/400.css";
 import "@fontsource/pixelify-sans/700.css";
+import Desktop from "../components/Desktop.astro";
 import Panel from "../components/Panel.astro";
 import { intro } from "../data/intro.ts";
 import { OFFICE_STOPS } from "../game/levels/office.ts";
 import { STOPS } from "../game/levels/outside.ts";
 
-// Doors change scene and bubbles open by themselves: only the other stops have panels.
-const panelStops = [...STOPS, ...OFFICE_STOPS].filter((stop) => stop.kind !== "bubble" && stop.kind !== "door");
+// Doors change scene, bubbles open by themselves and the computer opens the desktop: only the other stops have panels.
+const panelStops = [...STOPS, ...OFFICE_STOPS].filter(
+  (stop) => stop.kind !== "bubble" && stop.kind !== "door" && stop.id !== "computer",
+);
 ---
 
 <html lang="en">
@@ -63,6 +66,8 @@ const panelStops = [...STOPS, ...OFFICE_STOPS].filter((stop) => stop.kind !== "b
 		<section class="panels" aria-label="Work, projects, talks and the office">
 			{panelStops.map((stop) => <Panel stop={stop} />)}
 		</section>
+
+		<Desktop />
 	</body>
 </html>
 

@@ -9,6 +9,9 @@ import { drawObject, isObjectId, objectSize } from "./objects.ts";
 import { drawOffice, OFFICE_BUILDING_H } from "./office.ts";
 import { drawStage, STAGE_H } from "./stage.ts";
 
+// Rows from the floor to the top of the office computer's monitor.
+const OFFICE_COMPUTER_H = 77;
+
 type Marker = (ctx: CanvasRenderingContext2D, x: number, groundY: number, label: string) => void;
 
 function plaque(ctx: CanvasRenderingContext2D, cx: number, y: number, label: string) {
@@ -54,6 +57,8 @@ export function markerHeight(stop: Stop): number {
   if (stop.kind === "object" && isObjectId(stop.id)) return objectSize(stop.id).h;
   if (stop.content.type === "talk") return STAGE_H;
   if (stop.kind === "door" && stop.id === "office") return OFFICE_BUILDING_H;
+  // The office computer: the top of its monitor (art/office-interior.ts), so the prompt floats above it.
+  if (stop.id === "computer") return OFFICE_COMPUTER_H;
   return 0;
 }
 

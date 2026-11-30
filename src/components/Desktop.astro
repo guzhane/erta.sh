@@ -1,0 +1,405 @@
+---
+// The retro 1-bit desktop on the office computer: a menu bar, four icons and two windows (Resume, Contact).
+// Original early-80s-style design in ink and cream. Behaviour lives in src/desktop/desktop.ts.
+// It fills the viewport once the game adds `.is-open` (and dispatches `desktop:show` on #desktop). Esc with no window
+// open, or "Shut down", fires a bubbling `desktop:exit` event on #desktop. Without JS it is a plain block in the page.
+import { profile } from "../data/profile.ts";
+import { type IconName, iconRects } from "../desktop/icons.ts";
+import Window from "./Window.astro";
+
+const icons: { name: IconName; label: string; href?: string; download?: string; window?: string }[] = [
+  { name: "blog", label: "Blog", href: "/blog/" },
+  { name: "resume", label: "Resume", window: "resume-window" },
+  { name: "cv", label: "Download CV", href: profile.cv.href, download: profile.cv.filename },
+  { name: "contact", label: "Contact", window: "contact-window" },
+];
+---
+
+<div class="desktop" id="desktop">
+  <header class="menubar">
+    <span class="menu-label">erta.sh</span>
+    <span class="menu-spacer"></span>
+    <time class="clock" id="desktop-clock" aria-label="Local time">--:--</time>
+    <button class="shutdown" type="button" id="desktop-shutdown">Shut down</button>
+  </header>
+
+  <nav class="icons" id="desktop-icons" aria-label="Desktop">
+    {
+      icons.map((icon, i) => {
+        const art = (
+          <svg class="art" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" shape-rendering="crispEdges">
+            {iconRects(icon.name).map((r) => (
+              <rect class={r.ink ? "ink" : "cream"} x={r.x} y={r.y} width={r.w} height={r.h} />
+            ))}
+          </svg>
+        );
+        return icon.href ? (
+          <a
+            class="icon"
+            id={`icon-${icon.name}`}
+            href={icon.href}
+            download={icon.download}
+            tabindex={i === 0 ? 0 : -1}
+          >
+            {art}
+            <span class="label">{icon.label}</span>
+          </a>
+        ) : (
+          <button
+            class="icon"
+            id={`icon-${icon.name}`}
+            type="button"
+            data-window={icon.window}
+            aria-haspopup="dialog"
+            tabindex={i === 0 ? 0 : -1}
+          >
+            {art}
+            <span class="label">{icon.label}</span>
+          </button>
+        );
+      })
+    }
+  </nav>
+
+  <div class="windows"></div>
+</div>
+
+<style is:global>
+  .desktop {
+    --pixel: "Pixelify Sans", ui-monospace, monospace;
+    --checker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='2' height='2' fill='%231b1b1b'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%231b1b1b'/%3E%3C/svg%3E");
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--cream);
+    background-image: var(--checker);
+    background-size: 4px 4px;
+    image-rendering: pixelated;
+    color: var(--ink);
+    font-family: var(--pixel);
+    overflow: hidden;
+  }
+
+  .js .desktop:not(.is-open) {
+    display: none;
+  }
+
+  .desktop,
+  .desktop *,
+  .desktop ::before,
+  .desktop ::after {
+    box-sizing: border-box;
+  }
+
+  .desktop ::selection {
+    background: var(--ink);
+    color: var(--cream);
+  }
+
+  .desktop a {
+    color: var(--ink);
+  }
+
+  /* No browser default (blue) focus ring: links get an ink ring, and nothing shows after a tap. */
+  .desktop a:focus-visible,
+  .desktop button:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .desktop[data-pointer] :focus-visible {
+    outline: none;
+  }
+
+  /* Without JS the page scrolls: the desktop is a block, and its windows are open sections below the icons. */
+  html:not(.js) .desktop {
+    position: static;
+    height: auto;
+    overflow: visible;
+  }
+
+  html:not(.js) .desktop .menubar {
+    display: none;
+  }
+
+  html:not(.js) .desktop .windows {
+    position: static;
+    display: block;
+    padding: 16px;
+  }
+
+  html:not(.js) .desktop .window[hidden] {
+    display: flex;
+    margin: 0 auto 32px;
+    max-height: none;
+  }
+
+  /* Menu bar */
+
+  .desktop .menubar {
+    display: flex;
+    align-items: stretch;
+    flex: none;
+    height: 32px;
+    background: var(--cream);
+    border-bottom: 2px solid var(--ink);
+    font-size: 1.05rem;
+    line-height: 30px;
+  }
+
+  .desktop .menu-label {
+    padding: 0 14px;
+    font-weight: 700;
+    background: var(--ink);
+    color: var(--cream);
+  }
+
+  .desktop .menu-spacer {
+    flex: 1;
+  }
+
+  .desktop .clock {
+    padding: 0 14px;
+  }
+
+  .desktop .shutdown {
+    padding: 0 14px;
+    border: 0;
+    border-left: 2px solid var(--ink);
+    background: var(--cream);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    .desktop .shutdown:hover {
+      background: var(--ink);
+      color: var(--cream);
+    }
+  }
+
+  /* Focus styles show for keyboard use only: a tap that opens the desktop sets data-pointer (see the script). */
+  .desktop:not([data-pointer]) .shutdown:focus-visible {
+    background: var(--ink);
+    color: var(--cream);
+    outline: 2px solid var(--cream);
+    outline-offset: -4px;
+  }
+
+  /* Icons */
+
+  .desktop .icons {
+    display: grid;
+    grid-template-columns: repeat(2, 104px);
+    gap: 16px 8px;
+    align-self: flex-start;
+    padding: 20px 16px;
+  }
+
+  .desktop .icons[inert] {
+    pointer-events: none;
+  }
+
+  .desktop .icon {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 4px 6px;
+    border: 2px solid var(--cream);
+    background: var(--cream);
+    color: var(--ink);
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1.15;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .desktop .icon .art {
+    width: 64px;
+    height: 64px;
+    image-rendering: pixelated;
+  }
+
+  .desktop .icon .ink {
+    fill: var(--ink);
+  }
+
+  .desktop .icon .cream {
+    fill: var(--cream);
+  }
+
+  .desktop .icon .label {
+    padding: 1px 4px;
+  }
+
+  @media (hover: hover) {
+    .desktop .icon:hover .label {
+      background: var(--ink);
+      color: var(--cream);
+    }
+  }
+
+  .desktop:not([data-pointer]) .icon:focus-visible {
+    outline: none;
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--cream);
+  }
+
+  .desktop:not([data-pointer]) .icon:focus-visible .ink {
+    fill: var(--cream);
+  }
+
+  .desktop:not([data-pointer]) .icon:focus-visible .cream {
+    fill: var(--ink);
+  }
+
+  .desktop:not([data-pointer]) .icon:focus-visible .label {
+    background: var(--cream);
+    color: var(--ink);
+  }
+
+  /* Windows sit centered below the menu bar. */
+
+  .desktop .windows {
+    position: absolute;
+    inset: 32px 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .desktop .windows > .window {
+    pointer-events: auto;
+  }
+
+  /* Phones: two icons per row still, a little tighter. */
+  @media (max-width: 640px) {
+    .desktop .icons {
+      grid-template-columns: repeat(2, 1fr);
+      width: 100%;
+      padding: 16px 12px;
+      gap: 12px 8px;
+    }
+  }
+
+  /* Steps only: nothing fades. */
+  @media (prefers-reduced-motion: no-preference) {
+    .desktop .icon,
+    .desktop .copy {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  import {
+    closedState,
+    closeWindow,
+    escapeAction,
+    formatClock,
+    isFocusKey,
+    moveFocus,
+    openWindow,
+    type WindowState,
+  } from "../desktop/desktop.ts";
+
+  const root = document.getElementById("desktop");
+  const iconBox = document.getElementById("desktop-icons");
+  if (root && iconBox) {
+    const icons = [...iconBox.querySelectorAll<HTMLElement>(".icon")];
+    let state: WindowState = closedState;
+
+    // Roving tabindex: one tab stop for the whole grid.
+    const focusIcon = (index: number) => {
+      icons.forEach((el, i) => {
+        el.tabIndex = i === index ? 0 : -1;
+      });
+      icons[index]?.focus();
+    };
+    const columns = () => {
+      const top = icons[0]?.offsetTop;
+      return icons.filter((el) => el.offsetTop === top).length;
+    };
+
+    iconBox.addEventListener("focusin", (e) => {
+      const i = icons.indexOf(e.target as HTMLElement);
+      if (i >= 0) icons.forEach((el, j) => (el.tabIndex = j === i ? 0 : -1));
+    });
+    iconBox.addEventListener("keydown", (e) => {
+      const current = icons.indexOf(e.target as HTMLElement);
+      if (current < 0) return;
+      if (isFocusKey(e.key)) {
+        e.preventDefault();
+        focusIcon(moveFocus(current, icons.length, columns(), e.key));
+      } else if (e.key === " " && icons[current] instanceof HTMLAnchorElement) {
+        e.preventDefault();
+        icons[current].click();
+      }
+    });
+
+    // Windows
+    const show = (id: string, opener: HTMLElement | null) => {
+      const win = document.getElementById(id);
+      if (!win) return;
+      if (state.open) document.getElementById(state.open)?.setAttribute("hidden", "");
+      state = openWindow(state, id, opener?.id ?? null);
+      win.removeAttribute("hidden");
+      iconBox.inert = true;
+      win.scrollTop = 0;
+      win.querySelector(".body")?.scrollTo(0, 0);
+      win.focus();
+    };
+    const close = () => {
+      if (!state.open) return;
+      document.getElementById(state.open)?.setAttribute("hidden", "");
+      const opener = state.opener ? document.getElementById(state.opener) : null;
+      state = closeWindow(state);
+      iconBox.inert = false;
+      const i = opener ? icons.indexOf(opener) : -1;
+      focusIcon(i >= 0 ? i : 0);
+    };
+    const shutDown = () => root.dispatchEvent(new CustomEvent("desktop:exit", { bubbles: true }));
+
+    for (const icon of icons) {
+      const target = icon.dataset.window;
+      if (target) icon.addEventListener("click", () => show(target, icon));
+    }
+    for (const button of root.querySelectorAll("[data-close]")) button.addEventListener("click", close);
+    document.getElementById("desktop-shutdown")?.addEventListener("click", shutDown);
+    // Keyboard or pointer? Focus styles (:focus-visible) only show for the keyboard, so a tap that opens the desktop
+    // does not leave the first icon looking selected.
+    document.addEventListener("pointerdown", () => root.setAttribute("data-pointer", ""), true);
+    document.addEventListener("keydown", () => root.removeAttribute("data-pointer"), true);
+
+    // The game opens the desktop: start from a clean state with focus on the first icon.
+    root.addEventListener("desktop:show", () => {
+      if (state.open) document.getElementById(state.open)?.setAttribute("hidden", "");
+      state = closedState;
+      iconBox.inert = false;
+      focusIcon(0);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || getComputedStyle(root).display === "none" || e.defaultPrevented) return;
+      e.preventDefault();
+      if (escapeAction(state) === "close-window") close();
+      else shutDown();
+    });
+
+    // Clock
+    const clock = document.getElementById("desktop-clock");
+    const tick = () => {
+      if (clock) clock.textContent = formatClock(new Date());
+    };
+    tick();
+    setInterval(tick, 10_000);
+
+  }
+</script>

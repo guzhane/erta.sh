@@ -53,12 +53,25 @@ pure and tested in `levels/scenes.test.ts`): an ink iris (`render/iris.ts`) clos
 is fully closed, then it opens. It moves in six whole-pixel steps per half and uses ink only, so it never adds a color.
 Input is ignored while it runs. With `prefers-reduced-motion` the scene swaps at once. Leaving the office (the `exit` door,
 or Esc when no panel is open) puts you at the office door outside. The office interior (`art/office-interior.ts`, drawn once
-into a canvas) has a `computer` stop that opens a placeholder panel (`data/office.ts`) until ticket 10; the exterior is
-`art/office.ts`.
+into a canvas) has a `computer` stop that opens the desktop (below); the exterior is `art/office.ts`.
 
 `?at=office` starts inside the office (the blog and resume pages link to it) and `?x=` picks the position in whichever
 scene starts. Parsing is the pure `startFromSearch` in `levels/scenes.ts`. `scripts/shoot.mjs --delay MS` waits that long
 after a key press or tap before capturing, to catch the mid-transition frame.
+
+## The computer and its desktop
+
+E at the `computer` stop zooms into the screen (`levels/zoom.ts`, pure and tested; drawn by `drawZoom` in `main.ts`): the finished
+frame is copied and redrawn scaled by whole numbers (7 steps over 420 ms, nearest neighbor, around `COMPUTER_SCREEN` in
+`levels/office.ts`), then the HTML desktop covers the viewport. Reduced motion skips the zoom. While it is open the game is paused,
+keys are ignored and the touch buttons are hidden. "Shut down" or Esc with no window open fires `desktop:exit` on `#desktop`;
+`main.ts` hides it, zooms back out with the player still at the computer, and focuses `#game-focus`.
+
+`components/Desktop.astro` (in `index.astro`, shown by the `.is-open` class, readable as plain blocks without JS) holds the menu bar,
+the four icons (32x32 pixel grids in `desktop/icons.ts`, rendered as `<rect>`s), and the Resume and Contact windows, built on
+`components/Window.astro`. The Resume window embeds `Resume.astro`; the Contact window copy lives in `data/desk.ts`. Behaviour that
+needs no DOM (roving focus, window state, Esc, clock, copy with fallback) is in `desktop/desktop.ts`. `shoot.mjs` has `--click`,
+`--name` and `--page-colors` (checks HTML pages for stray color fills) for it.
 
 ## Touch controls
 
@@ -93,9 +106,7 @@ writes `/rss.xml` and a sitemap.
 
 `/resume` renders `src/components/Resume.astro` (profile, jobs newest first, projects, talks, education, skills, and a CV
 download link). The component carries its own scoped two-color styles and takes a `headingLevel`, so the desktop window
-can embed it too. Empty sections (education, for now) are hidden. A print stylesheet drops the nav and prints black on
+embeds it too (the desktop's Resume window). Empty sections (education, for now) are hidden. A print stylesheet drops the nav and prints black on
 white with external link URLs shown.
 
 ## Planned
-
-- A computer that zooms into a 1-bit desktop (blog, resume, CV, contact), ticket 10.
