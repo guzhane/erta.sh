@@ -3,6 +3,7 @@
 // Original early-80s-style design in ink and cream. Behaviour lives in src/desktop/desktop.ts.
 // It fills the viewport once the game adds `.is-open` (and dispatches `desktop:show` on #desktop). Esc with no window
 // open, or "Shut down", fires a bubbling `desktop:exit` event on #desktop. Without JS it is a plain block in the page.
+import { contactNote } from "../data/desk.ts";
 import { profile } from "../data/profile.ts";
 import { type IconName, iconRects } from "../desktop/icons.ts";
 import Resume from "./Resume.astro";
@@ -65,6 +66,28 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
   <div class="windows">
     <Window id="resume-window" title="Resume" tall>
       <Resume headingLevel={2} />
+    </Window>
+
+    <Window id="contact-window" title="Contact">
+      <div class="contact-win">
+        <p class="email-row">
+          <a class="email" id="contact-email" href={`mailto:${profile.email}`}>{profile.email}</a>
+          <button class="copy" type="button" id="contact-copy">Copy</button>
+        </p>
+        <p class="copy-status" id="contact-status" role="status" aria-live="polite"></p>
+        <ul class="elsewhere">
+          {
+            profile.links.map((link) => (
+              <li>
+                <a href={link.url}>{link.label}</a>
+                <span class="handle">{link.handle}</span>
+              </li>
+            ))
+          }
+        </ul>
+        <h3>{contactNote.heading}</h3>
+        {contactNote.lines.map((line) => <p>{line}</p>)}
+      </div>
     </Window>
   </div>
 </div>
@@ -285,6 +308,89 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
     pointer-events: auto;
   }
 
+  /* Contact window */
+
+  .desktop .contact-win h3 {
+    margin: 1.25em 0 0.4em;
+    font-size: 1.2rem;
+  }
+
+  .desktop .contact-win p {
+    margin: 0 0 0.8em;
+  }
+
+  .desktop .email-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .desktop .email {
+    font-family: var(--pixel);
+    font-weight: 700;
+    font-size: clamp(1.25rem, 5vw, 1.75rem);
+    overflow-wrap: anywhere;
+  }
+
+  .desktop .copy {
+    padding: 4px 14px;
+    border: 2px solid var(--ink);
+    background: var(--ink);
+    color: var(--cream);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    .desktop .copy:hover {
+      background: var(--cream);
+      color: var(--ink);
+    }
+  }
+
+  .desktop:not([data-pointer]) .copy:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .desktop .copy-status {
+    min-height: 28px;
+  }
+
+  .desktop .copy-status:not(:empty) {
+    display: inline-block;
+    padding: 2px 10px;
+    border: 2px solid var(--ink);
+    font-family: var(--pixel);
+  }
+
+  .desktop .copy-status.is-ok {
+    background: var(--ink);
+    color: var(--cream);
+  }
+
+  .desktop .elsewhere {
+    margin: 0 0 0.5em;
+    padding: 0;
+    list-style: none;
+  }
+
+  .desktop .elsewhere li + li {
+    margin-top: 0.4em;
+  }
+
+  .desktop .elsewhere a {
+    font-family: var(--pixel);
+    font-weight: 700;
+  }
+
+  .desktop .handle {
+    margin-left: 0.6em;
+    font-family: var(--pixel);
+  }
+
   /* Phones: two icons per row still, a little tighter. */
   @media (max-width: 640px) {
     .desktop .icons {
@@ -308,6 +414,7 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
   import {
     closedState,
     closeWindow,
+    copyText,
     escapeAction,
     formatClock,
     isFocusKey,
@@ -406,5 +513,39 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
     tick();
     setInterval(tick, 10_000);
 
+    // Copy the email
+    const email = document.getElementById("contact-email");
+    const status = document.getElementById("contact-status");
+    let statusTimer: ReturnType<typeof setTimeout> | undefined;
+    const say = (text: string, ok: boolean) => {
+      if (!status) return;
+      status.textContent = text;
+      status.classList.toggle("is-ok", ok);
+      clearTimeout(statusTimer);
+      statusTimer = setTimeout(() => {
+        status.textContent = "";
+        status.classList.remove("is-ok");
+      }, 2000);
+    };
+    document.getElementById("contact-copy")?.addEventListener("click", async () => {
+      if (!email) return;
+      const text = email.textContent ?? "";
+      const result = await copyText(text, navigator.clipboard, () => {
+        const range = document.createRange();
+        range.selectNodeContents(email);
+        const selection = getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+        return document.execCommand("copy");
+      });
+      if (result === "copied") say("Copied!", true);
+      else {
+        const range = document.createRange();
+        range.selectNodeContents(email);
+        getSelection()?.removeAllRanges();
+        getSelection()?.addRange(range);
+        say("Couldn't copy. The address is selected: press Ctrl+C.", false);
+      }
+    });
   }
 </script>

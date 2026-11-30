@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closedState, closeWindow, escapeAction, formatClock, moveFocus, openWindow } from "./desktop.ts";
+import { closedState, closeWindow, copyText, escapeAction, formatClock, moveFocus, openWindow } from "./desktop.ts";
 import { ICON_SIZE, type IconName, iconGrid, iconRects } from "./icons.ts";
 
 test("moveFocus steps along rows and columns and stops at the edges", () => {
@@ -33,6 +33,26 @@ test("window state and Esc", () => {
 test("formatClock pads to HH:MM", () => {
   assert.equal(formatClock(new Date(2026, 0, 1, 7, 5)), "07:05");
   assert.equal(formatClock(new Date(2026, 0, 1, 23, 59)), "23:59");
+});
+
+test("copyText uses the clipboard, then the fallback, then reports failure", async () => {
+  const seen: string[] = [];
+  const ok = { writeText: async (t: string) => void seen.push(t) };
+  const bad = {
+    writeText: async () => {
+      throw new Error("denied");
+    },
+  };
+  assert.equal(await copyText("a@b.c", ok, () => false), "copied");
+  assert.deepEqual(seen, ["a@b.c"]);
+  assert.equal(await copyText("a@b.c", bad, () => true), "copied");
+  assert.equal(await copyText("a@b.c", undefined, () => false), "failed");
+  assert.equal(
+    await copyText("a@b.c", bad, () => {
+      throw new Error("no");
+    }),
+    "failed",
+  );
 });
 
 test("icons are 32x32 two-color grids and their rects rebuild them", () => {

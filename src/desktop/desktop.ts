@@ -61,3 +61,26 @@ export function formatClock(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
+
+export type CopyResult = "copied" | "failed";
+
+/** Copies with the clipboard API; if it is missing or refuses, tries `fallback` (select and execCommand). */
+export async function copyText(
+  text: string,
+  clipboard: { writeText(text: string): Promise<void> } | undefined,
+  fallback: () => boolean,
+): Promise<CopyResult> {
+  if (clipboard) {
+    try {
+      await clipboard.writeText(text);
+      return "copied";
+    } catch {
+      // Fall through to the fallback.
+    }
+  }
+  try {
+    return fallback() ? "copied" : "failed";
+  } catch {
+    return "failed";
+  }
+}
