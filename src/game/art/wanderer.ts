@@ -1,72 +1,76 @@
-// The old warrior: a medieval soldier with a closed great helm, a padded mail shirt, a short cape and a bandaged knee,
-// sitting on the fallen log at the end of the forest with his sword planted point-down and his shield leaning on the
-// log. Generic medieval parts: an original character. He faces left, toward the street you came from. His speech bubble
+// The old warrior: a medieval soldier in a round helm with a T-shaped visor, sitting on the left end of the fallen log
+// at the end of the forest, one hand on the sword planted in front of him and his shield leaning on the log behind
+// him. Generic medieval parts: an original character. He faces left, toward the street you came from. His speech bubble
 // is in src/data/forest.ts; here is only his picture and a tiny idle animation (a slow nod of the helm).
+//
+// He has to read at 1x, so he is built like the hero: a cream head on a solid ink body, a few large shapes and no
+// dither. The gaps matter as much as the shapes: the air under his arm, between the sword and his shin, and between
+// his back and the shield.
 
 import { WANDERER_X } from "../levels/outside.ts";
 import { createCanvas } from "../render/canvas.ts";
 import { CREAM, INK } from "../render/palette.ts";
 
 const palette: Record<string, string> = {
-  K: INK, // outline
-  c: INK, // cape, trousers, boots, mail, sword grip
-  h: CREAM, // buckle
-  f: CREAM, // helm, mail highlights, bandage, shield
-  e: INK, // helm ridge and shading, bandage stripes, shield rim
+  K: INK, // outlines, the visor, the sword, the shield's rim and field
+  c: INK, // body: arm, torso, leg and boot
+  f: CREAM, // helm, the bandage on his knee, the shield's inner line and boss
+  e: INK, // the helm's shadow side (light comes from the left)
 };
 
 export const WANDERER_W = 36;
-// A 36x36 grid: the log's top edge is row 21, so the seat is there and his legs hang down in front of it.
+// A 36x36 grid: the log's top edge is row 21, so he sits on rows 17 to 20 and his shin hangs down over the log's end.
+// Left to right: the sword (columns 0 to 5), his knee and shin (7 to 12), his body (14 to 25) and the shield (27 to 35).
 const REST: string[] = [
-  "...........ccccccccc................",
-  "..........cffefffcfcc...............",
-  "..........cfeeffffccc...............",
-  "..........cffefffcfcc...............",
-  "..........cffeffffccc...............",
-  "..........ccccccccfcc...............",
-  "..........cccccccfccc...............",
-  "..........cffefffcfcc...............",
-  "..........cefeffffccc...............",
-  "..........cfeefefcfcc...............",
-  "..KKK.....cefeffffcccccc............",
-  ".Kfffccccccfeefefcfccccc............",
-  ".Kfffccccccfeeffffcccccc............",
-  ".cccK....ccccccccccccccc............",
-  "..c.......Kfcfcfcccfccccc...........",
-  "..c.......Kfccfcfccfccccc...........",
-  "..c.......Kfcfcfcccfccccc...........",
-  "ccccccKKK.Kfcccccccfccccc...........",
-  "..cfffeffccfeehheeefcccccc..........",
-  "..cffeffeccfcccccccfcccccc..........",
-  "..cfeffefcccfcfcfcfKcccccc..........",
-  "..cfffeffcccccccccc.cccccc..........",
-  "..cffeffeK..........ccccccc.........",
-  "..cfeffefK..........ccccccc..ccc....",
-  "..cfffeffK..........ccccccc.ceffc...",
-  "..cfKcccc..................cfefcec..",
-  "..cfKcccc.................cffeffcfc.",
-  "..cfKcccc................cffccccfc..",
-  "..cfKcccc................cffchcecc..",
-  "..cfKcccc................cffccccfc..",
-  "..cfKcccc................cffefcecc..",
-  "..cfKcccc................cffeffcfc..",
-  "..cfKcccc...............cffeffcfc...",
-  "..cfcccccc...............cfefcec....",
-  "..chcccccc................ceffc.....",
-  "..cccccccc.................ccc......",
+  ".................KKKKK..............",
+  "...............KKfffffKK............",
+  "..............KfffffffffK...........",
+  "..............KffffffffeK...........",
+  "..............KffffffffeK...........",
+  "..............KKKKKKKffeK...........",
+  "..............KKKKKKKffeK...........",
+  "..............KffKKffffeK...........",
+  "..KK..........KffKKffffeK...........",
+  "..KK..........KffKKffffeK...........",
+  ".ccccc.........KfKKfffeK............",
+  ".cccccccc.......KKKKKKK.............",
+  "..KK..cccccc...ccccccccc............",
+  "..KK.....cccccccccccccccc...........",
+  "KKKKKK......ccccccccccccc...........",
+  "..KK...........cccccccccc...........",
+  "..KK...........cccccccccc...........",
+  "..KK....cccccccccccccccccc..........",
+  "..KK...ccccccccccccccccccc..........",
+  "..KK...ccccccccccccccccccc.KKKKKKKKK",
+  "..KK...ccccccccccccccccccc.KfffffffK",
+  "..KK...cccccc..............KfKKKKKfK",
+  "..KK....ccccc..............KfKKKKKfK",
+  "..KK....cfffc..............KfKKKKKfK",
+  "..KK....ccccc..............KfKfffKfK",
+  "..KK....cfffc..............KfKfffKfK",
+  "..KK....ccccc..............KfKfffKfK",
+  "..KK....ccccc..............KfKKKKKfK",
+  "..KK....ccccc..............KfKKKKKfK",
+  "..KK....ccccc..............KfKKKKKfK",
+  "..KK....ccccc..............KfKKKKKfK",
+  "..KK....ccccc...............KfKKKfK.",
+  "..KK....ccccc...............KffKffK.",
+  "..KK...cccccc................KfffK..",
+  "..KK.cccccccc.................KfK...",
+  "..KK.cccccccc..................K....",
 ];
 export const WANDERER_H = REST.length;
-/** The column of the sprite that sits on the stop's x (the middle of his body). */
-const ANCHOR_COL = 15;
+/** The column of the sprite that sits on the stop's x (the middle of his helm). */
+const ANCHOR_COL = 19;
 /** Where the top of his helm is, from the stop's x: the speech bubble points there. */
 export const WANDERER_HEAD_DX = 0;
 const HALO = 2;
 /** The log's top edge: below this row the halo is thinner, so the log's outline still shows round his legs. */
 const SEAT_ROW = 21;
 
-// Rows 0..HEAD_ROWS - 1 are the helm; columns from HEAD_LEFT on move when he nods (the sword does not).
-const HEAD_ROWS = 13;
-const HEAD_LEFT = 6;
+// Rows 0..HEAD_ROWS - 1 are the helm; columns from HEAD_LEFT on move when he nods (the sword and his arm do not).
+const HEAD_ROWS = 12;
+const HEAD_LEFT = 14;
 
 export type WandererFrame = "open" | "nod";
 

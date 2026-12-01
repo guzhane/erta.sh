@@ -10,7 +10,7 @@ test("every frame is a full rectangle of known sprite keys", () => {
     assert.equal(rows.length, WANDERER_H);
     for (const row of rows) {
       assert.equal(row.length, WANDERER_W, frame);
-      assert.match(row, /^[.Kchfe]+$/, frame);
+      assert.match(row, /^[.Kcfe]+$/, frame);
     }
   }
 });
