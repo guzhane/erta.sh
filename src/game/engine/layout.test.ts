@@ -10,6 +10,8 @@ import {
   layoutFor,
   MIN_VIEW_H,
   MIN_VIEW_W,
+  outgrows,
+  resolutionQuery,
 } from "./layout.ts";
 
 const street = LEVELS.outside;
@@ -145,4 +147,18 @@ test("widening the window a pixel at a time never moves the world by more than t
       before = after;
     }
   }
+});
+
+test("a window that grew in either direction outgrows the canvas; one that shrank or only moved does not", () => {
+  const sized = { w: 800, h: 600 };
+  assert.equal(outgrows(sized, 800, 600), false);
+  assert.equal(outgrows(sized, 801, 600), true);
+  assert.equal(outgrows(sized, 800, 640), true);
+  assert.equal(outgrows(sized, 1200, 500), true);
+  assert.equal(outgrows(sized, 700, 500), false);
+});
+
+test("the resolution query matches exactly the pixel ratio it was made for", () => {
+  assert.equal(resolutionQuery(1), "(resolution: 1dppx)");
+  assert.equal(resolutionQuery(2.625), "(resolution: 2.625dppx)");
 });

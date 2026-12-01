@@ -11,6 +11,7 @@ import { bubbleAnchor, bubblePlacement } from "./engine/bubble.ts";
 import { START_REMAINDER } from "./engine/fixed-step.ts";
 import {
   announcement,
+  canOpen,
   closePanel,
   enterRange,
   idleInteraction,
@@ -20,7 +21,7 @@ import {
   promptVisible,
 } from "./engine/interaction.ts";
 import { type KeyAction, routeKey } from "./engine/keys.ts";
-import { type Layout, layoutFor } from "./engine/layout.ts";
+import { type Layout, layoutFor, outgrows, resolutionQuery } from "./engine/layout.ts";
 import {
   activeStop,
   cameraForPlayer,
@@ -418,7 +419,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   function open() {
     // The keypress that just closed a panel (Esc, or Enter on the close button) must not reopen it.
     if (performance.now() - closedAt < REOPEN_GUARD_MS) return;
-    if (sceneState.transition) return;
+    if (!canOpen({ transition: sceneState.transition !== null, zooming: zoom !== null, desktopOpen })) return;
     const next = openPanel(interaction);
     if (next.open === "computer") {
       openDesktop();
@@ -507,6 +508,9 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       case "interact":
         open();
         break;
+      case "release-all":
+        clearKeys();
+        break;
       case "move":
         event.preventDefault();
         if (action.jump) jumpPressed = true;
@@ -517,7 +521,9 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   }
 
   function release(event: KeyboardEvent) {
-    if (keyAction(event, "up").kind !== "move") return;
+    const action = keyAction(event, "up");
+    if (action.kind === "release-all") clearKeys();
+    if (action.kind !== "move") return;
     event.preventDefault();
     updateMovementKeys(keys, event.key, false);
   }
@@ -539,10 +545,41 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   resize();
   // Later resizes wait for things to settle: a phone's URL bar fires one on every scroll, and each rebuilds the layers.
   let resizeTimer: ReturnType<typeof setTimeout> | undefined;
-  window.addEventListener("resize", () => {
+  function resizeSoon() {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(resize, RESIZE_DEBOUNCE_MS);
+  }
+  // A window that grew would show a bare strip beside the old canvas until then. So the canvas takes the new size at
+  // once and the scenes draw with the layers they have; `sized` is left alone, so the resize above still rebuilds them.
+  function coverGrowth() {
+    if (!outgrows(sized, window.innerWidth, window.innerHeight)) return;
+    const dpr = window.devicePixelRatio || 1;
+    layout = layoutFor(level, window.innerWidth * dpr, window.innerHeight * dpr);
+    canvas.width = layout.W;
+    canvas.height = layout.H;
+    canvas.style.width = `${(layout.W * layout.scale) / dpr}px`;
+    canvas.style.height = `${(layout.H * layout.scale) / dpr}px`;
+    ctx.imageSmoothingEnabled = false;
+    cameraX = cameraForPlayer(player.x, facing, layout.W, level.worldW, true, cameraX, 0);
+  }
+  window.addEventListener("resize", () => {
+    coverGrowth();
+    resizeSoon();
   });
+  // The pixel ratio can change with no resize event (another monitor, page zoom). The query is for one ratio, so it is
+  // made again after each change.
+  function watchPixelRatio() {
+    const query = window.matchMedia(resolutionQuery(window.devicePixelRatio || 1));
+    query.addEventListener(
+      "change",
+      () => {
+        resizeSoon();
+        watchPixelRatio();
+      },
+      { once: true },
+    );
+  }
+  watchPixelRatio();
   window.addEventListener("keydown", press);
   window.addEventListener("keyup", release);
   window.addEventListener("blur", clearKeys);

@@ -98,3 +98,20 @@ test("finding 5: during a scene change E, Esc, jump and drop do nothing, but key
   assert.deepEqual(routeKey(down("s"), busy), { kind: "move", down: true, jump: false, drop: false });
   assert.deepEqual(routeKey(down("d"), busy), { kind: "move", down: true, jump: false, drop: false });
 });
+
+test("Meta going down or up releases every held key (macOS sends no keyup for a key let go while Cmd is down)", () => {
+  assert.deepEqual(routeKey(down("Meta", { metaKey: true }), state()), { kind: "release-all" });
+  assert.deepEqual(routeKey(up("Meta", { held: false }), state()), { kind: "release-all" });
+  assert.deepEqual(routeKey(down("Meta", { metaKey: true, interactiveTarget: true }), state({ panelOpen: true })), {
+    kind: "release-all",
+  });
+  // A key still down after Cmd is let go comes back with its next repeat, without a fresh jump.
+  assert.deepEqual(routeKey(down("w", { repeat: true, held: false }), state()), {
+    kind: "move",
+    down: true,
+    jump: false,
+    drop: false,
+  });
+  // Other modifiers do not release anything.
+  for (const key of ["Control", "Alt", "Shift"]) assert.equal(routeKey(down(key), state()).kind, "none", key);
+});
