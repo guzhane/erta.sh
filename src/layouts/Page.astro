@@ -12,9 +12,11 @@ interface Props {
   ogType?: "website" | "article";
   /** Path of the share image. Defaults to the site image (public/og.png). */
   image?: string;
+  /** Keeps the page out of search engines (the 404). */
+  noindex?: boolean;
 }
 
-const { title, description, ogType = "website", image } = Astro.props;
+const { title, description, ogType = "website", image, noindex } = Astro.props;
 ---
 
 <html lang="en">
@@ -22,7 +24,7 @@ const { title, description, ogType = "website", image } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
-    <SeoHead title={title} description={description} ogType={ogType} image={image} />
+    <SeoHead title={title} description={description} ogType={ogType} image={image} noindex={noindex} />
     <link rel="alternate" type="application/rss+xml" title="Oguzhan Ertas's blog" href="/rss.xml" />
     <slot name="head" />
   </head>
