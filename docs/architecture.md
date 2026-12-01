@@ -154,7 +154,8 @@ whole device pixels. `scripts/shoot.mjs --press e` opens a panel for screenshots
 `src/content/blog/` (a content collection defined in `src/content.config.ts`: title, publishedAt, summary),
 rendered with `src/layouts/Page.astro` and `src/styles/page.css`. The layout sets the title, description,
 canonical URL and OG tags. The same two colors apply: code blocks are cream on ink
-(Shiki is off), images get an ink frame. `Page.astro` puts the same row of links in a `<header class="site-header">` before
+(Shiki is off), images get an ink frame and keep their own colors (blog images are exempt from the two-color rule, see
+`docs/art-style.md`). `Page.astro` puts the same row of links in a `<header class="site-header">` before
 `<main>` (so the skip link passes them) and again in the footer (back to the game at `/?at=office`, Blog, Resume, About,
 RSS), with the current page marked by `aria-current`. Printing drops both, prints in ink without backgrounds (status chips
 get an ink frame, `pre` and `th` print ink on white) and keeps headings with what follows. The build also
