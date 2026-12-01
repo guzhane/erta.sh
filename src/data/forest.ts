@@ -1,4 +1,4 @@
-// The old warrior who sits on the fallen log at the end of the forest: a game joke, so it appears in his speech bubble
+// The old warrior who stands by the fallen log at the end of the forest: a game joke, so it appears in his speech bubble
 // only (not in /about or the no-JS page).
 
 export const wanderer = {
