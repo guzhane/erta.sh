@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { clearControlIntent, createPlayer, type PhysicsInput, type Platform, type PlayerState, stepPlayer } from "./physics.ts";
+import { FIXED_STEP, START_REMAINDER } from "./fixed-step.ts";
+import {
+  advancePlayer,
+  clearControlIntent,
+  createPlayer,
+  DEFAULT_PHYSICS,
+  type PhysicsInput,
+  type Platform,
+  type PlayerState,
+  stepPlayer,
+} from "./physics.ts";
 
 const idle: PhysicsInput = { horizontal: 0, jumpPressed: false, jumpHeld: false, dropPressed: false };
 const right: PhysicsInput = { ...idle, horizontal: 1 };
@@ -81,7 +91,7 @@ test("speed along a bound is only lost when moving into it, also in the air", ()
 
 test("grounded and coyote jumps start with the configured velocity", () => {
   const grounded = stepPlayer(createPlayer(100, 214), { ...idle, jumpPressed: true, jumpHeld: true }, 0.016, [], BOUNDS);
-  assert.equal(grounded.vy, -165);
+  assert.equal(grounded.vy, DEFAULT_PHYSICS.jumpVelocity);
   assert.equal(grounded.grounded, false);
 
   const coyote = stepPlayer(
@@ -91,7 +101,7 @@ test("grounded and coyote jumps start with the configured velocity", () => {
     [],
     BOUNDS,
   );
-  assert.equal(coyote.vy, -165);
+  assert.equal(coyote.vy, DEFAULT_PHYSICS.jumpVelocity);
 });
 
 test("releasing jump early cuts upward velocity only once", () => {
@@ -113,7 +123,7 @@ test("jump input buffered before landing fires on the landing frame", () => {
   };
   const bounced = stepPlayer(falling, { ...idle, jumpPressed: true, jumpHeld: true }, 0.02, [], BOUNDS);
   assert.equal(bounced.y, 214);
-  assert.equal(bounced.vy, -165);
+  assert.equal(bounced.vy, DEFAULT_PHYSICS.jumpVelocity);
   assert.equal(bounced.grounded, false);
 });
 
@@ -211,4 +221,79 @@ test("clearControlIntent removes held keys and buffered jump without moving the 
   assert.equal(cleared.y, 214);
   assert.equal(cleared.vx, 42);
   assert.equal(cleared.jumpBufferRemaining, 0);
+});
+
+// The loop as main.ts runs it: one advancePlayer per display frame, and a press is kept until a step has used it.
+// Stops at the first landing after take-off.
+function play(hz: number, seconds: number, input: (frame: number) => PhysicsInput, from = createPlayer(100, 214)) {
+  let player = from;
+  let remainder = START_REMAINDER;
+  let jumpPressed = false;
+  let peak = 0;
+  let flown = false;
+  for (let frame = 0; frame < Math.round(seconds * hz); frame++) {
+    const sampled = input(frame);
+    jumpPressed ||= sampled.jumpPressed;
+    const tick = advancePlayer(player, remainder, { ...sampled, jumpPressed }, 1 / hz, [], { minX: 0, maxX: 5000 });
+    ({ player, remainder } = tick);
+    if (tick.steps > 0) jumpPressed = false;
+    peak = Math.max(peak, 214 - player.y);
+    flown ||= !player.grounded;
+    if (flown && player.grounded) break;
+  }
+  return { player, peak };
+}
+
+const RATES = [30, 60, 120, 144, 240];
+// Measured at 60 Hz before the fixed step, when one frame was one step. The feel at 60 Hz is meant to stay.
+const BEFORE_60HZ = { jumpPeak: 39.2, tapPeak: 13.44, walkedInOneSecond: 82.94, runningJump: 84 };
+
+test("a held jump peaks at the same height, within a pixel, at every frame rate, and where it did at 60 Hz", () => {
+  const peaks = RATES.map((hz) => play(hz, 1.5, (frame) => ({ ...idle, jumpPressed: frame === 0, jumpHeld: true })).peak);
+  for (const [i, peak] of peaks.entries()) assert.ok(Math.abs(peak - BEFORE_60HZ.jumpPeak) < 0.25, `${RATES[i]} Hz: ${peak}`);
+  assert.ok(Math.max(...peaks) - Math.min(...peaks) < 0.1, `${peaks}`);
+});
+
+test("a tap jump peaks at the same height, within a pixel, at every frame rate, and where it did at 60 Hz", () => {
+  const peaks = RATES.map((hz) => play(hz, 1.5, (frame) => ({ ...idle, jumpPressed: frame === 0 })).peak);
+  // The shortest tap is cut one step after take-off, which is 8 ms now and was 17 ms: 0.8 px lower.
+  for (const [i, peak] of peaks.entries()) assert.ok(Math.abs(peak - BEFORE_60HZ.tapPeak) < 1, `${RATES[i]} Hz: ${peak}`);
+  assert.ok(Math.max(...peaks) - Math.min(...peaks) < 0.1, `${peaks}`);
+});
+
+test("walking and a running jump cover the same ground at every frame rate, and what they did at 60 Hz", () => {
+  for (const hz of RATES) {
+    const walked = play(hz, 1, () => right).player.x - 100;
+    assert.ok(Math.abs(walked - BEFORE_60HZ.walkedInOneSecond) < 1, `${hz} Hz walked ${walked}`);
+
+    const running = { ...createPlayer(100, 214), vx: DEFAULT_PHYSICS.maxSpeed };
+    const landed = play(hz, 1.5, (frame) => ({ ...right, jumpPressed: frame === 0, jumpHeld: true }), running).player;
+    assert.equal(landed.grounded, true);
+    assert.ok(Math.abs(landed.x - 100 - BEFORE_60HZ.runningJump) < 1, `${hz} Hz jumped ${landed.x - 100}`);
+  }
+});
+
+test("advancePlayer gives a press to the first step only", () => {
+  const airborne = { ...createPlayer(100, 214), y: 100, grounded: false, supportId: null, coyoteRemaining: 0 };
+  const pressed = { ...idle, jumpPressed: true, jumpHeld: true };
+  const tick = advancePlayer(airborne, START_REMAINDER, pressed, 1 / 30, [], BOUNDS);
+  assert.equal(tick.steps, 4);
+  assert.ok(Math.abs(tick.player.jumpBufferRemaining - (DEFAULT_PHYSICS.jumpBufferTime - 3 * FIXED_STEP)) < 1e-12);
+});
+
+test("advancePlayer reports a frame without a step, so the caller keeps the press for the next one", () => {
+  const pressed = { ...idle, jumpPressed: true, jumpHeld: true };
+  const none = advancePlayer(createPlayer(100, 214), 0, pressed, 1 / 240, [], BOUNDS);
+  assert.equal(none.steps, 0);
+  assert.equal(none.player.grounded, true);
+  const next = advancePlayer(none.player, none.remainder, pressed, 1 / 240, [], BOUNDS);
+  assert.equal(next.steps, 1);
+  assert.equal(next.player.vy, DEFAULT_PHYSICS.jumpVelocity);
+});
+
+test("advancePlayer moves a paused tab forward by fifty milliseconds at most", () => {
+  const moving = { ...createPlayer(100, 214), vx: 90 };
+  const tick = advancePlayer(moving, START_REMAINDER, right, 30, [], BOUNDS);
+  assert.equal(tick.steps, 6);
+  assert.ok(Math.abs(tick.player.x - 104.5) < 1e-9);
 });

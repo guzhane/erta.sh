@@ -8,6 +8,7 @@ import { createScenery } from "./art/scenery.ts";
 import { signpostBounds } from "./art/signpost.ts";
 import { WANDERER_H, WANDERER_HEAD_DX } from "./art/wanderer.ts";
 import { bubbleAnchor, bubblePlacement } from "./engine/bubble.ts";
+import { START_REMAINDER } from "./engine/fixed-step.ts";
 import {
   announcement,
   closePanel,
@@ -27,7 +28,7 @@ import {
   pauseMovementForFocus,
   updateMovementKeys,
 } from "./engine/movement.ts";
-import { clearControlIntent, createPlayer, type PlayerState, stepPlayer } from "./engine/physics.ts";
+import { advancePlayer, clearControlIntent, createPlayer, type PlayerState } from "./engine/physics.ts";
 import { COMPUTER_SCREEN } from "./levels/office.ts";
 import {
   SIGN_LEFT,
@@ -133,6 +134,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   let facing: -1 | 1 = 1;
   let walked = 0;
   let previousTime = 0;
+  // Frame time not yet simulated: the physics runs in fixed steps (engine/fixed-step.ts).
+  let stepRemainder = START_REMAINDER;
   let openStop: string | null = null;
   let interaction = idleInteraction;
   let closedAt = Number.NEGATIVE_INFINITY;
@@ -226,16 +229,22 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const direction = keyboardDirection || (touch?.direction() ?? 0);
     if (touch?.consumeJump() && !changing) jumpPressed = true;
     const previousX = player.x;
-    player = stepPlayer(
+    const advanced = advancePlayer(
       player,
+      stepRemainder,
       { horizontal: direction, jumpPressed, jumpHeld: jumpHeld(keys) || (touch?.jumpHeld() ?? false), dropPressed },
       delta,
       level.platforms,
       { minX: level.playMin, maxX: level.playMax },
       level.groundY,
     );
-    jumpPressed = false;
-    dropPressed = false;
+    player = advanced.player;
+    stepRemainder = advanced.remainder;
+    // A frame shorter than a step (screens over 120 Hz) runs none; the press waits for the next one.
+    if (advanced.steps > 0) {
+      jumpPressed = false;
+      dropPressed = false;
+    }
     if (zoom) {
       const wasIn = zoom.dir === "in";
       zoom = stepZoom(zoom, delta * 1000);
