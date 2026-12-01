@@ -10,6 +10,7 @@ import {
   type PhysicsInput,
   type Platform,
   type PlayerState,
+  STEP_HEIGHT,
   stepPlayer,
 } from "./physics.ts";
 
@@ -296,4 +297,39 @@ test("advancePlayer moves a paused tab forward by fifty milliseconds at most", (
   const tick = advancePlayer(moving, START_REMAINDER, right, 30, [], BOUNDS);
   assert.equal(tick.steps, 6);
   assert.ok(Math.abs(tick.player.x - 104.5) < 1e-9);
+});
+
+test("stairs: platforms up to STEP_HEIGHT rows apart are walked up and down without leaving the ground", () => {
+  // Three nested steps like the Yöneliş roof, each wider and 3 rows lower than the last.
+  const stairs: Platform[] = [
+    { id: "top", x1: 100, x2: 110, y: 100 },
+    { id: "mid", x1: 90, x2: 120, y: 100 + STEP_HEIGHT },
+    { id: "low", x1: 80, x2: 130, y: 100 + 2 * STEP_HEIGHT },
+  ];
+  let player: PlayerState = { ...createPlayer(84, 100 + 2 * STEP_HEIGHT), supportId: "low" };
+  const seen = new Set<string | null>();
+  // Walk right, over the top and down the other side.
+  for (let i = 0; i < 400 && player.x < 124; i++) {
+    player = stepPlayer(player, right, FIXED_STEP, stairs, BOUNDS);
+    assert.ok(player.grounded, "never airborne on the way up or down");
+    seen.add(player.supportId);
+  }
+  assert.ok(player.x >= 124);
+  assert.deepEqual([...seen], ["low", "mid", "top"]);
+  assert.equal(player.supportId, "low");
+  assert.equal(player.y, 100 + 2 * STEP_HEIGHT);
+});
+
+test("stairs: a platform more than STEP_HEIGHT rows up is not stepped onto, and one further down is a fall", () => {
+  const steep: Platform[] = [
+    { id: "high", x1: 100, x2: 110, y: 100 },
+    { id: "low", x1: 80, x2: 130, y: 100 + STEP_HEIGHT + 1 },
+  ];
+  let player: PlayerState = { ...createPlayer(90, 100 + STEP_HEIGHT + 1), supportId: "low" };
+  for (let i = 0; i < 30; i++) player = stepPlayer(player, right, FIXED_STEP, steep, BOUNDS);
+  assert.equal(player.supportId, "low");
+  player = { ...createPlayer(108, 100), supportId: "high" };
+  player = stepPlayer({ ...player, vx: 90 }, right, FIXED_STEP, steep, BOUNDS);
+  for (let i = 0; i < 6 && player.grounded; i++) player = stepPlayer(player, right, FIXED_STEP, steep, BOUNDS);
+  assert.equal(player.grounded, false);
 });

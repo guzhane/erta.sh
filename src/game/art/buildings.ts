@@ -83,15 +83,26 @@ const wall =
 const YW = 64;
 const YH = 66;
 const Y_ROOF_H = 15;
-// The striped awning (its top edge) and the right-hand end of the eave, beside the chimney.
+// The striped awning (its top edge) is the step up to the roof.
 const Y_AWNING = { x1: 41, x2: 59, top: YH - 31 };
-const Y_EAVE = { x1: 54, x2: YW, top: Y_ROOF_H - 1 };
+// Half the gable's width at roof row i (the roof is drawn from this, and so are its ledges).
+const yRoofHalf = (i: number) => Math.round((YW / 2) * ((i + 1) / Y_ROOF_H));
+// The whole gable can be walked on: the eave line, then a step every third row of tiles up to the ridge. The steps
+// are 3 rows apart, low enough for the hero to walk up and down them (STEP_HEIGHT in engine/physics.ts).
+const Y_EAVE = { x1: 0, x2: YW, top: Y_ROOF_H - 1 };
+// The top step is two rows under the ridge's point, where the gable is wide enough to stand on.
+const Y_ROOF_STEPS = [11, 8, 5, 2].map((row, i) => ({
+  name: row === 2 ? "ridge" : `roof-${i + 1}`,
+  x1: YW / 2 - yRoofHalf(row),
+  x2: YW / 2 + yRoofHalf(row),
+  top: row,
+}));
 function yonelis(ctx: CanvasRenderingContext2D, left: number, top: number) {
   const p = pen(ctx, left, top);
   const roofH = Y_ROOF_H;
   // Gable roof: rows of tiles, left slope lit, right slope in shadow.
   for (let i = 0; i < roofH; i++) {
-    const half = Math.round((YW / 2) * ((i + 1) / roofH));
+    const half = yRoofHalf(i);
     const x0 = YW / 2 - half;
     p.fill(x0, i, half * 2, 1, INK);
     if (i > 0 && i < roofH - 1 && half > 3) {
@@ -249,10 +260,7 @@ const BUILDINGS: Record<BuildingId, Building> = {
 };
 
 const LEDGES: Record<BuildingId, readonly { name: string; x1: number; x2: number; top: number }[]> = {
-  yonelis: [
-    { name: "awning", ...Y_AWNING },
-    { name: "eave", ...Y_EAVE },
-  ],
+  yonelis: [{ name: "awning", ...Y_AWNING }, { name: "eave", ...Y_EAVE }, ...Y_ROOF_STEPS],
   atolye15: A_TEETH.map((tooth, i) => ({ name: `tooth-${i + 1}`, ...tooth })),
   reyz: [{ name: "roof", ...R_ROOF }],
 };

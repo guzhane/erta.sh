@@ -44,6 +44,9 @@ export const DEFAULT_PHYSICS = {
   footHalfWidth: 3,
 } as const;
 
+/** A platform this many rows higher or lower than the one underfoot is walked onto, like a stair (the Yöneliş roof). */
+export const STEP_HEIGHT = 3;
+
 export function createPlayer(x: number, groundY: number): PlayerState {
   return {
     x,
@@ -103,13 +106,35 @@ export function stepPlayer(
   // Pushing into a world bound leaves no speed: the hero stands there, and turning around starts from rest.
   const vx = (wantedX > bounds.maxX && wantedVx > 0) || (wantedX < bounds.minX && wantedVx < 0) ? 0 : wantedVx;
 
+  // Stairs: a platform up to STEP_HEIGHT rows above the feet is stepped onto, so a stepped roof walks like a slope.
+  let standY = state.y;
+  const underFoot = (platform: Platform) =>
+    x + DEFAULT_PHYSICS.footHalfWidth > platform.x1 && x - DEFAULT_PHYSICS.footHalfWidth < platform.x2;
+  if (grounded && supportId) {
+    const stepUp = _platforms
+      .filter((p) => p.id !== supportId && p.y < standY && standY - p.y <= STEP_HEIGHT && underFoot(p))
+      .sort((a, b) => a.y - b.y)[0];
+    if (stepUp) {
+      standY = stepUp.y;
+      supportId = stepUp.id;
+    }
+  }
+
   if (grounded && supportId && supportId !== "ground") {
     const support = _platforms.find((platform) => platform.id === supportId);
-    const overlaps = support && x + DEFAULT_PHYSICS.footHalfWidth > support.x1 && x - DEFAULT_PHYSICS.footHalfWidth < support.x2;
-    if (!overlaps) {
-      grounded = false;
-      supportId = null;
-      coyoteRemaining = DEFAULT_PHYSICS.coyoteTime;
+    if (!(support && underFoot(support))) {
+      // Walking off a stair lands on the next one down without falling.
+      const stepDown = _platforms
+        .filter((p) => p.y > standY && p.y - standY <= STEP_HEIGHT && underFoot(p))
+        .sort((a, b) => a.y - b.y)[0];
+      if (stepDown) {
+        standY = stepDown.y;
+        supportId = stepDown.id;
+      } else {
+        grounded = false;
+        supportId = null;
+        coyoteRemaining = DEFAULT_PHYSICS.coyoteTime;
+      }
     }
   }
 
@@ -130,7 +155,7 @@ export function stepPlayer(
 
   if (!grounded && !jumped) vy = Math.min(DEFAULT_PHYSICS.maxFallSpeed, vy + DEFAULT_PHYSICS.gravity * dt);
   const previousY = state.y + (dropRemaining === DEFAULT_PHYSICS.dropTime ? 1 : 0);
-  let y = grounded ? state.y : previousY + vy * dt;
+  let y = grounded ? standY : previousY + vy * dt;
 
   if (!grounded && vy >= 0) {
     const crossed =
