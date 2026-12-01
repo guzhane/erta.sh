@@ -338,7 +338,6 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     // The sprites carry a one pixel cream halo (one wider each side, one taller), so the hero reads over dithered scenery.
     const spriteH = sprite.height - 1;
     ctx.drawImage(sprite, heroX - 1, feetY - sprite.height);
-    art[level.id].drawFront?.(ctx, view);
 
     interaction = enterRange(
       interaction,
@@ -365,7 +364,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         nearStop.y === undefined
           ? Math.min(level.groundY - Math.max(PROMPT_TIP, markerHeight(nearStop) + 6), overHead)
           : nearStop.y - spriteH - PROMPT_GAP;
-      drawPrompt(ctx, offsetX + nearStop.centerX, artY + tip - bob);
+      drawPrompt(ctx, offsetX + (nearStop.promptX ?? nearStop.centerX), artY + tip - bob);
     }
 
     const bubbleStops = level.stops.filter((item) => item.kind === "bubble");

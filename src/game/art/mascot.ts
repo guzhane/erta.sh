@@ -41,7 +41,7 @@ export const PIG_W = WING_UP[0].length;
 export const PIG_H = WING_UP.length;
 /** From the board's centre to the pig's left edge, and the rows between the ground and its feet at the low point. */
 const PIG_DX = 12;
-const PIG_HOVER = 64;
+const PIG_HOVER = 74;
 
 export type PigPose = { wingUp: boolean; rise: number };
 

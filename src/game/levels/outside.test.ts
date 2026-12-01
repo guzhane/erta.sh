@@ -3,7 +3,6 @@ import test from "node:test";
 import { wanderer } from "../../data/forest.ts";
 import { jobs } from "../../data/jobs.ts";
 import { projects } from "../../data/projects.ts";
-import { roofNote } from "../../data/secrets.ts";
 import { talks } from "../../data/talks.ts";
 import { pileWidth } from "../art/crates.ts";
 import { signpostBounds } from "../art/signpost.ts";
@@ -33,8 +32,7 @@ import {
   WORLD_W,
 } from "./outside.ts";
 
-// Stops on the ground. The secret note sits on a roof, inside a building's footprint, so it is left out of the
-// layout checks.
+// Stops on the ground (every street stop is one: none sits on a platform).
 const GROUND_STOPS = STOPS.filter((stop) => stop.y === undefined);
 
 test("stops are sorted left to right and have unique ids", () => {
@@ -64,7 +62,6 @@ test("every stop's content exists in src/data", () => {
     job: jobs.map((j) => j.id),
     project: projects.map((p) => p.id),
     talk: talks.map((t) => t.id),
-    note: [roofNote.id],
     wanderer: [wanderer.id],
   } as Record<string, string[]>;
   for (const { content, label } of STOPS) {
@@ -100,23 +97,18 @@ test("startXFromSearch reads ?x= and clamps it", () => {
   assert.equal(startXFromSearch("?x=99999"), PLAY_MAX);
 });
 
-test("the note is a stop on the third Atölye15 roof tooth, in the middle of the sorted stops", () => {
-  const note = STOPS.find((s) => s.id === roofNote.id);
-  const tooth = PLATFORMS.find((p) => p.id === "atolye15-tooth-3");
-  assert.ok(note && tooth);
-  assert.equal(note.y, tooth.y);
-  assert.ok(note.centerX > tooth.x1 && note.centerX < tooth.x2);
-  assert.equal(note.kind, "object");
-  assert.equal(note.platformId, tooth.id);
-});
-
-test("the note opens only from its own tooth, not from the neighbouring tooth at the same height", () => {
-  for (const tooth of PLATFORMS.filter((p) => p.id.startsWith("atolye15-tooth-"))) {
+test("no street stop opens from the Atölye15 roof teeth: they are only platforms", () => {
+  const teeth = PLATFORMS.filter((p) => p.id.startsWith("atolye15-tooth-"));
+  assert.equal(teeth.length, 3);
+  for (const tooth of teeth) {
     for (let x = tooth.x1; x < tooth.x2; x++) {
       const spot = standingStart(x, GROUND_Y - tooth.y);
       assert.equal(spot.supportId, tooth.id);
-      const near = nearestInteractable(STOPS, x, STOP_RANGE, spot.y, GROUND_Y, spot.supportId);
-      assert.equal(near?.id === roofNote.id, tooth.id === "atolye15-tooth-3", `${tooth.id} at x=${x}`);
+      assert.equal(
+        nearestInteractable(STOPS, x, STOP_RANGE, spot.y, GROUND_Y, spot.supportId),
+        undefined,
+        `${tooth.id} at x=${x}`,
+      );
     }
   }
 });

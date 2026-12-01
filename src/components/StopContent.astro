@@ -1,14 +1,13 @@
 ---
-// The text of one stop: a job, a project, a talk or the roof note. Rendered from src/data/ and shared by the game's
+// The text of one stop: a job, a project or a talk. Rendered from src/data/ and shared by the game's
 // panels (Panel.astro, h3 under the group heading) and the plain /about page, so both say the same thing.
 import { jobs } from "../data/jobs.ts";
 import { projects } from "../data/projects.ts";
-import { roofNote } from "../data/secrets.ts";
 import { talks } from "../data/talks.ts";
 import ExternalLink from "./ExternalLink.astro";
 
 interface Props {
-  type: "job" | "project" | "talk" | "note";
+  type: "job" | "project" | "talk";
   id: string;
   /** The id of the heading, for aria-labelledby. */
   titleId: string;
@@ -63,14 +62,6 @@ const talk = type === "talk" ? talks.find((item) => item.id === id) : undefined;
       <ul class="panel-links">
         {talk.links.map((link) => <li><ExternalLink href={link.url}>{link.label}</ExternalLink></li>)}
       </ul>
-    </>
-  )
-}
-{
-  type === "note" && (
-    <>
-      <Heading id={titleId} tabindex={tabindex} data-panel-title>{roofNote.heading}</Heading>
-      {roofNote.lines.map((line) => <p>{line}</p>)}
     </>
   )
 }

@@ -16,8 +16,9 @@ export const OFFICE_GROUND_Y = DEFAULT_PHYSICS.groundY;
 export const OFFICE_WALL = 6;
 export const OFFICE_PLAY_MIN = 14;
 export const OFFICE_PLAY_MAX = 196;
-// Where you stand when you walk in, or when ?at=office starts you here: between the door and the desk.
-export const OFFICE_START_X = 78;
+// Where you stand when you walk in, or when ?at=office starts you here: between the door and the chair, just out of
+// range of both prompts.
+export const OFFICE_START_X = 70;
 
 export const OFFICE_PLATFORMS: readonly Platform[] = [];
 
@@ -50,12 +51,17 @@ export const COMPUTER_SCREEN = {
   size: COMPUTER.glass.w,
 } as const;
 
-// Left to right. The computer opens the desktop (components/Desktop.astro) rather than a panel.
+/** Where you stand to use the computer: beside the chair, left of the desk, so the monitor stays in sight next to you. */
+export const COMPUTER_STAND_X = COMPUTER.x - 26;
+
+// Left to right. The computer opens the desktop (components/Desktop.astro) rather than a panel; its prompt floats
+// over the monitor, not over the hero.
 export const OFFICE_STOPS: readonly Stop[] = [
   { id: "exit", centerX: EXIT_X, halfWidth: 14, kind: "door", content: { type: "office", id: "exit" }, label: stopLabels.exit },
   {
     id: "computer",
-    centerX: COMPUTER.x,
+    centerX: COMPUTER_STAND_X,
+    promptX: COMPUTER.x,
     halfWidth: 26,
     kind: "object",
     content: { type: "office", id: "computer" },
