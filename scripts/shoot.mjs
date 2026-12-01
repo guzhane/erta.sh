@@ -27,6 +27,7 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { countColors } from "./png.mjs";
 
 const ALLOWED = new Set(["27,27,27,255", "242,234,216,255"]);
 
@@ -252,35 +253,14 @@ async function shoot() {
   }
   const { data } = await send("Page.captureScreenshot", { format: "png" });
   const file = join(outDir, `${name ?? `${w}x${h}${mobile ? "-mobile" : ""}`}.png`);
-  writeFileSync(file, Buffer.from(data, "base64"));
+  const png = Buffer.from(data, "base64");
+  writeFileSync(file, png);
   console.log(file);
 
   const failures = [];
   if (pageColors) {
-    // Decode the screenshot in the page and count its colors.
-    const { result: counted } = await send("Runtime.evaluate", {
-      returnByValue: true,
-      awaitPromise: true,
-      expression: `new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        const c = document.createElement("canvas");
-        c.width = img.width;
-        c.height = img.height;
-        const g = c.getContext("2d");
-        g.drawImage(img, 0, 0);
-        const d = g.getImageData(0, 0, c.width, c.height).data;
-        const counts = {};
-        for (let i = 0; i < d.length; i += 4) {
-          const k = d[i] + "," + d[i + 1] + "," + d[i + 2] + "," + d[i + 3];
-          counts[k] = (counts[k] || 0) + 1;
-        }
-        resolve({ total: c.width * c.height, counts });
-      };
-      img.src = "data:image/png;base64,${data}";
-    })`,
-    });
-    const { total, counts } = counted.value;
+    // Counted here, not in the page: under --no-js the page cannot decode an image, and the check used to wait forever.
+    const { total, counts } = countColors(png);
     const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
     const big = entries.filter(([, n]) => n / total > 0.005);
     const stray = (exact ? entries : big).filter(([c]) => !ALLOWED.has(c));
