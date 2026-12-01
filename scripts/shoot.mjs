@@ -15,7 +15,8 @@
 //       --page-colors checks the whole viewport screenshot instead of the canvas: colors covering more than 0.5% of
 //       the pixels must be ink or cream (text antialiasing adds a few in-between colors, which are only reported).
 //
-//       --no-js loads the page with JavaScript off (Emulation.setScriptExecutionDisabled), --full captures the whole page
+//       --no-js loads the page with JavaScript off (Emulation.setScriptExecutionDisabled) and fails if a page taller
+//       than the viewport cannot be scrolled to its bottom with the mouse wheel, --full captures the whole page
 //       (not just the viewport), --reduced-motion emulates prefers-reduced-motion: reduce, --hide SELECTOR (repeatable)
 //       hides elements, for example the speech bubble or the dev toolbar, and --exact makes any viewport pixel that is not
 //       ink or cream fail (use it with --page-colors; text antialiasing would fail it, so hide the HTML text first).
@@ -183,6 +184,32 @@ const centerOf = async (option, selector) => {
   return center;
 };
 
+/**
+ * Under --no-js the page has to scroll like a document. A page stuck on its first screen by `overflow: hidden` still
+ * has its full height, so --full captures all of it and looks fine: only scrolling shows the fault. This turns a real
+ * mouse wheel far enough to reach the bottom, then goes back to the top. Returns what is wrong, if anything.
+ */
+async function scrollProblem() {
+  const measure = () => evaluate("[window.scrollY, window.innerHeight, document.documentElement.scrollHeight]");
+  const [, viewport, height] = await measure();
+  if (height <= viewport) {
+    console.log(`scroll: the page fits the viewport (${height} px), nothing to scroll`);
+    return null;
+  }
+  await send("Input.dispatchMouseEvent", { type: "mouseWheel", x: w / 2, y: h / 2, deltaX: 0, deltaY: height });
+  let reached = 0;
+  for (let i = 0; i < 20 && reached + viewport < height - 1; i++) {
+    await sleep(100);
+    [reached] = await measure();
+  }
+  await evaluate("window.scrollTo(0, 0)");
+  if (reached + viewport < height - 1) {
+    return `scroll: the page is ${height} px tall, but a mouse wheel only moved it to ${reached} px in a ${viewport} px viewport: the rest cannot be reached`;
+  }
+  console.log(`scroll: the wheel reaches the bottom of the ${height} px page`);
+  return null;
+}
+
 /** The whole run. Returns the lines of what failed, empty when all is well. */
 async function shoot() {
   await connect();
@@ -245,6 +272,11 @@ async function shoot() {
     for (let i = 0; i < d.length; i += 4) colors.add(d[i] + "," + d[i + 1] + "," + d[i + 2] + "," + d[i + 3]);
     return [...colors];
   })()`);
+  const failures = [];
+  if (noJs) {
+    const stuck = await scrollProblem();
+    if (stuck) failures.push(stuck);
+  }
   if (full) {
     // Resize the viewport to the whole document so the screenshot is the full page.
     const [fw, fh] = await evaluate("[document.documentElement.scrollWidth, document.documentElement.scrollHeight]");
@@ -257,7 +289,6 @@ async function shoot() {
   writeFileSync(file, png);
   console.log(file);
 
-  const failures = [];
   if (pageColors) {
     // Counted here, not in the page: under --no-js the page cannot decode an image, and the check used to wait forever.
     const { total, counts } = countColors(png);
