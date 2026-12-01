@@ -82,4 +82,10 @@ const talk = type === "talk" ? talks.find((item) => item.id === id) : undefined;
     background: var(--ink);
     color: var(--cream);
   }
+
+  /* Selected text inverts back, as on other cream-on-ink text: ink on ink would hide the selection. */
+  .panel-status::selection {
+    background: var(--cream);
+    color: var(--ink);
+  }
 </style>

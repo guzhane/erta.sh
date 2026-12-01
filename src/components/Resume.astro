@@ -247,6 +247,17 @@ const orderedJobs = jobsNewestFirst(jobs);
     color: var(--r-ink);
   }
 
+  /* Selected text inverts the button's colors, or the selection would vanish into its background. */
+  .resume .button::selection {
+    background: var(--r-cream);
+    color: var(--r-ink);
+  }
+
+  .resume .button:hover::selection {
+    background: var(--r-ink);
+    color: var(--r-cream);
+  }
+
   .resume .button:focus-visible {
     outline-offset: 3px;
   }

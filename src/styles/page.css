@@ -103,6 +103,12 @@ a:hover {
   top: 1rem;
 }
 
+/* Cream on ink text: the selection inverts back, or ink on ink would hide it. */
+.skip-link::selection {
+  background: var(--cream);
+  color: var(--ink);
+}
+
 /* Small navigation row, for links such as "back to the office" */
 
 .page-nav {
@@ -261,6 +267,12 @@ td {
 th {
   background: var(--ink);
   color: var(--cream);
+}
+
+th::selection,
+th ::selection {
+  background: var(--cream);
+  color: var(--ink);
 }
 
 /* Paper has no use for the site's navigation: the skip link, the links above the content and the footer. */
