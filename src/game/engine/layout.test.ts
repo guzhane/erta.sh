@@ -11,6 +11,7 @@ import {
   MIN_VIEW_H,
   MIN_VIEW_W,
   outgrows,
+  resizeWork,
   resolutionQuery,
 } from "./layout.ts";
 
@@ -156,6 +157,34 @@ test("a window that grew in either direction outgrows the canvas; one that shran
   assert.equal(outgrows(sized, 800, 640), true);
   assert.equal(outgrows(sized, 1200, 500), true);
   assert.equal(outgrows(sized, 700, 500), false);
+});
+
+test("a resize event covers a window that grew past the canvas at once, and that blank canvas is drawn again", () => {
+  const sizes = { baked: { w: 1000, h: 700, dpr: 1 }, canvas: { w: 1000, h: 700, dpr: 1 } };
+  const none = { canvas: false, bake: false, redraw: false };
+  const cover = { canvas: true, bake: false, redraw: true };
+  assert.deepEqual(resizeWork(sizes, { w: 1000, h: 760, dpr: 1 }, "event"), cover);
+  assert.deepEqual(resizeWork(sizes, { w: 1300, h: 700, dpr: 1 }, "event"), cover);
+  // Shrinking leaves the canvas overhanging for now: no work, and a paused loop still draws nothing.
+  assert.deepEqual(resizeWork(sizes, { w: 900, h: 600, dpr: 1 }, "event"), none);
+  assert.deepEqual(resizeWork(sizes, { w: 1000, h: 700, dpr: 1 }, "event"), none);
+  // Measured against the canvas, not the bakes: growing within an already grown canvas needs nothing more.
+  const grown = { baked: sizes.baked, canvas: { w: 1300, h: 900, dpr: 1 } };
+  assert.deepEqual(resizeWork(grown, { w: 1200, h: 800, dpr: 1 }, "event"), none);
+  assert.deepEqual(resizeWork(grown, { w: 1300, h: 950, dpr: 1 }, "event"), cover);
+});
+
+test("a settled resize rebuilds whenever the window or the canvas differs from what the scenes were baked for", () => {
+  const baked = { w: 1000, h: 700, dpr: 1 };
+  const none = { canvas: false, bake: false, redraw: false };
+  const rebuild = { canvas: true, bake: true, redraw: true };
+  assert.deepEqual(resizeWork({ baked, canvas: baked }, baked, "settled"), none);
+  assert.deepEqual(resizeWork({ baked, canvas: baked }, { w: 1300, h: 900, dpr: 1 }, "settled"), rebuild);
+  assert.deepEqual(resizeWork({ baked, canvas: baked }, { w: 900, h: 700, dpr: 1 }, "settled"), rebuild);
+  assert.deepEqual(resizeWork({ baked, canvas: baked }, { w: 1000, h: 700, dpr: 2 }, "settled"), rebuild);
+  // Grown to 1300x900 and back to 1000x700 inside the debounce: the window matches the bakes, but the canvas does not.
+  const grown = { w: 1300, h: 900, dpr: 1 };
+  assert.deepEqual(resizeWork({ baked, canvas: grown }, baked, "settled"), rebuild);
 });
 
 test("the resolution query matches exactly the pixel ratio it was made for", () => {

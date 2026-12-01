@@ -76,6 +76,41 @@ export function outgrows(sized: { w: number; h: number }, w: number, h: number):
   return w > sized.w || h > sized.h;
 }
 
+/** A window's size in CSS pixels and its device pixel ratio. */
+export type Viewport = { w: number; h: number; dpr: number };
+
+export type ResizeSizes = {
+  /** The window the layout, the scenes' layers and `--ground-band` were last built for. */
+  baked: Viewport;
+  /** The window the canvas is sized for now: `baked`, or larger after a resize event covered a window that grew. */
+  canvas: Viewport;
+};
+
+export type ResizeWork = {
+  /** Size the canvas (and the layout it draws with) for the window now. */
+  canvas: boolean;
+  /** Rebuild everything for the window now: the layout, the canvas, the scenes' layers and the ground band. */
+  bake: boolean;
+  /** Draw a frame even while paused: sizing a canvas clears it. */
+  redraw: boolean;
+};
+
+/**
+ * What a resize needs. On each resize `"event"` only a window that grew past the canvas is worth work, and only the
+ * canvas: it must cover the window at once, while the layers wait. Once the resizes have `"settled"`, everything is
+ * rebuilt if the window or the canvas differs from what was baked: a window that grew and came back inside the wait
+ * matches the bakes, but its canvas is still the grown one.
+ */
+export function resizeWork(sizes: ResizeSizes, now: Viewport, when: "event" | "settled"): ResizeWork {
+  if (when === "event") {
+    const grew = outgrows(sizes.canvas, now.w, now.h);
+    return { canvas: grew, bake: false, redraw: grew };
+  }
+  const same = (a: Viewport, b: Viewport) => a.w === b.w && a.h === b.h && a.dpr === b.dpr;
+  const changed = !same(now, sizes.baked) || !same(sizes.canvas, sizes.baked);
+  return { canvas: changed, bake: changed, redraw: changed };
+}
+
 /**
  * A media query that stops matching when the device pixel ratio changes (the window moved to another monitor, or the
  * page was zoomed): neither fires `resize` when the window's CSS size stays the same.
