@@ -10,6 +10,7 @@ import { jobs } from "../data/jobs.ts";
 import { profile } from "../data/profile.ts";
 import { OFFICE_STOPS } from "../game/levels/office.ts";
 import { STOPS } from "../game/levels/outside.ts";
+import { jsonLd } from "../lib/jsonLd.ts";
 import { newestFirst } from "../lib/resume.ts";
 
 // Doors change scene, bubbles open by themselves and the computer opens the desktop: only the other stops have panels.
@@ -43,7 +44,7 @@ const person = {
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="generator" content={Astro.generator} />
 		<SeoHead title={title} description={profile.summary} />
-		<script type="application/ld+json" set:html={JSON.stringify(person)} />
+		<script type="application/ld+json" set:html={jsonLd(person)} />
 		<script is:inline>document.documentElement.classList.add("js");</script>
 	</head>
 	<body>
