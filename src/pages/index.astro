@@ -8,6 +8,7 @@ import { wanderer } from "../data/forest.ts";
 import { intro, pageIntro } from "../data/intro.ts";
 import { jobs } from "../data/jobs.ts";
 import { profile } from "../data/profile.ts";
+import { cat } from "../data/secrets.ts";
 import { OFFICE_STOPS } from "../game/levels/office.ts";
 import { STOPS } from "../game/levels/outside.ts";
 import { jsonLd } from "../lib/jsonLd.ts";
@@ -98,6 +99,10 @@ const person = {
 				<article class="bubble" data-stop={wanderer.id}>
 					<h2>{wanderer.heading}</h2>
 					{wanderer.lines.map((line) => <p>{line}</p>)}
+				</article>
+				<article class="bubble" data-stop={cat.id}>
+					<h2>{cat.heading}</h2>
+					{cat.lines.map((line) => <p>{line}</p>)}
 				</article>
 			</section>
 

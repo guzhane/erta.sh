@@ -9,8 +9,9 @@ import { drawPile } from "./crates.ts";
 
 const palette = { K: INK, e: CREAM };
 
-// A black cat in profile, facing left, 15x8, standing on the roof line.
-const CAT_ASLEEP = [
+// Miso, a grey cat in profile, facing left, 15x8, lying on the roof line. The grids below are her solid shape with
+// cream eyes; stippled() turns the inside into a checker, which reads as grey between the ink outline.
+const CAT_ASLEEP_SOLID = [
   "..K...K........",
   "..KKKKK........",
   ".KKKKKKKKKK....",
@@ -20,7 +21,7 @@ const CAT_ASLEEP = [
   "KKKKKKKKKKKKKKK",
   ".KKKKKKKKKKKKK.",
 ];
-const CAT_AWAKE_A = [
+const CAT_AWAKE_A_SOLID = [
   "..K...K........",
   "..KKKKK........",
   ".KeKKKeKKKK....",
@@ -31,7 +32,7 @@ const CAT_AWAKE_A = [
   ".KKKKKKKKKKKKK.",
 ];
 // Same cat with the tail up.
-const CAT_AWAKE_B = [
+const CAT_AWAKE_B_SOLID = [
   "..K...K.......K",
   "..KKKKK......KK",
   ".KeKKKeKKKK..K.",
@@ -41,6 +42,28 @@ const CAT_AWAKE_B = [
   "KKKKKKKKKKKKKKK",
   ".KKKKKKKKKKKKK.",
 ];
+/**
+ * Greys a solid ink sprite: every other inside pixel becomes cream. The outline stays ink, and so does the ring
+ * around each cream pixel the drawing already had (the eyes), so they still read.
+ */
+export function stippled(rows: readonly string[]): string[] {
+  const at = (x: number, y: number) => rows[y]?.[x] ?? ".";
+  const near = (x: number, y: number, key: string) => {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (at(x + dx, y + dy) === key) return true;
+    return false;
+  };
+  // Two columns either side of an eye stay ink too, so the face between the eyes is not a third dot.
+  const besideEye = (x: number, y: number) => [-2, 2].some((dx) => at(x + dx, y) === "e");
+  return rows.map((row, y) =>
+    [...row]
+      .map((key, x) => (key === "K" && (x + y) % 2 === 0 && !near(x, y, ".") && !near(x, y, "e") && !besideEye(x, y) ? "e" : key))
+      .join(""),
+  );
+}
+const CAT_ASLEEP = stippled(CAT_ASLEEP_SOLID);
+const CAT_AWAKE_A = stippled(CAT_AWAKE_A_SOLID);
+const CAT_AWAKE_B = stippled(CAT_AWAKE_B_SOLID);
+
 // A tiny "z" over the sleeper, every other beat.
 const Z = ["KKK", "..K", ".K.", "KKK"];
 
@@ -88,6 +111,15 @@ export function catAwake(player: { x: number; supportId: string | null }, spot: 
 }
 
 const CAT_SPOT = catSpot(PLATFORMS);
+
+// The hero stands beside her on the roof and is about this tall: her bubble sits above both of them.
+const BUBBLE_CLEARANCE = 34;
+
+/** Where the cat's bubble points while she is awake: over her head, clear of the hero. Undefined while she sleeps. */
+export function catSpeaking(player: { x: number; supportId: string | null }): { x: number; y: number } | undefined {
+  const spot = CAT_SPOT;
+  return spot && catAwake(player, spot) ? { x: Math.round(spot.x - CAT_W / 2) + 4, y: spot.y - BUBBLE_CLEARANCE } : undefined;
+}
 
 const cache = new Map<string, HTMLCanvasElement>();
 function sprite(key: string, rows: string[]): HTMLCanvasElement {

@@ -1,9 +1,11 @@
 // Starts the game: canvas, input, the loop, the speech bubbles over the character, the stop panels (E to open) and
 // the scenes (the street and the office, joined by doors).
 
+import { cat } from "../data/secrets.ts";
 import { jumpFall, jumpRise, palette, side, walk } from "./art/character.ts";
 import { markerHeight } from "./art/markers.ts";
 import { drawPrompt } from "./art/prompt.ts";
+import { catSpeaking } from "./art/secrets.ts";
 import { signpostBounds } from "./art/signpost.ts";
 import { WANDERER_H, WANDERER_HEAD_DX } from "./art/wanderer.ts";
 import { bubbleAnchor, bubblePlacement } from "./engine/bubble.ts";
@@ -344,7 +346,10 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       { x: heroX + HERO_HALF_W, y: feetY - spriteH },
       { x: offsetX + WANDERER_X + WANDERER_HEAD_DX, y: artY + level.groundY - WANDERER_H },
     );
-    updateBubbles(bubbleStop?.id ?? null, speaker.x, speaker.y);
+    // The cat on the Reyz roof speaks once you have landed beside her; no ground bubble is in range up there.
+    const catHead = level.id === "outside" && interaction.open === null && !changing ? catSpeaking(player) : undefined;
+    if (catHead) updateBubbles(cat.id, offsetX + catHead.x, artY + catHead.y);
+    else updateBubbles(bubbleStop?.id ?? null, speaker.x, speaker.y);
     drawIris(ctx, layout.W, layout.H, heroX + HERO_HALF_W, feetY - spriteH / 2, irisOpenness(sceneState));
     if (zoom) drawZoom(zoom, offsetX, artY);
     requestAnimationFrame(frame);

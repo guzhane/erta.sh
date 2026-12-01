@@ -9,3 +9,10 @@ export const roofNote = {
     "The cat on the Reyz roof is not for sale. Say hi gently.",
   ],
 };
+
+// The cat on the Reyz roof says this in a speech bubble when you land beside her (a game joke, like the old warrior).
+export const cat = {
+  id: "cat",
+  heading: "Miso",
+  lines: ["Mrrp. I'm Miso.", "This roof is mine, but you may stay a while."],
+};
