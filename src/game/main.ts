@@ -4,7 +4,6 @@
 import { jumpFall, jumpRise, palette, side, walk } from "./art/character.ts";
 import { markerHeight } from "./art/markers.ts";
 import { drawPrompt } from "./art/prompt.ts";
-import { createScenery } from "./art/scenery.ts";
 import { signpostBounds } from "./art/signpost.ts";
 import { WANDERER_H, WANDERER_HEAD_DX } from "./art/wanderer.ts";
 import { bubbleAnchor, bubblePlacement } from "./engine/bubble.ts";
@@ -111,8 +110,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const walking = [walkingRight, walkingRight.map(mirrored)];
   const rising = bothWays(jumpRise);
   const falling = bothWays(jumpFall);
-  const scenery = createScenery();
-  const art: Record<SceneId, SceneArt> = { outside: createOutsideArt(scenery), office: createOfficeArt() };
+  const art: Record<SceneId, SceneArt> = { outside: createOutsideArt(), office: createOfficeArt() };
   const keys = new Set<string>();
 
   let layout: Layout = { scale: 1, W: 0, H: 0, artY: 0 };
