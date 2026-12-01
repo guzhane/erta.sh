@@ -2,7 +2,7 @@
 // the scenes (the street and the office, joined by doors).
 
 import { treatCounterText, treatFoundAnnouncement } from "../data/labels.ts";
-import { cat, miso } from "../data/secrets.ts";
+import { cat, miso, misoCharCount, misoTreatsLeft } from "../data/secrets.ts";
 import { jumpFall, jumpRise, palette, side, walk } from "./art/character.ts";
 import { markerHeight } from "./art/markers.ts";
 import { drawPrompt } from "./art/prompt.ts";
@@ -61,6 +61,7 @@ import {
   stepTransition,
 } from "./levels/scenes.ts";
 import { startZoom, stepZoom, type Zoom, zoomFactor, zoomFactors, zoomOrigin } from "./levels/zoom.ts";
+import { askMiso, isMockEnabled, mockTreatsFromSearch, normalizeQuestion } from "./miso-client.ts";
 import { context2d, createCanvas } from "./render/canvas.ts";
 import { drawIris } from "./render/iris.ts";
 import { CREAM, INK } from "./render/palette.ts";
@@ -79,7 +80,9 @@ import {
   type StorageLike,
   saveTreats,
   shouldShowTreatCounter,
+  spend,
   TREAT_COUNT,
+  type TreatState,
 } from "./treats.ts";
 
 const HERO_HALF_W = 9;
@@ -92,7 +95,7 @@ const PROMPT_GAP = 3;
 const REOPEN_GUARD_MS = 250;
 // Wait this long after the last resize event before rebuilding the layers (mobile URL bars resize on every scroll).
 const RESIZE_DEBOUNCE_MS = 100;
-const FOCUSABLE = "a[href], button:not([disabled])";
+const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled])";
 
 function mirrored(src: HTMLCanvasElement): HTMLCanvasElement {
   const { canvas, ctx } = createCanvas(src.width, src.height);
@@ -144,9 +147,26 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const gameStatus = document.getElementById("game-status");
   let announcedStopText = "";
   let announcedStop: Stop | CatStop | undefined;
+  const mockMode = isMockEnabled(window.location.search, import.meta.env.DEV);
+  const seededTreats = mockTreatsFromSearch(window.location.search, import.meta.env.DEV);
   const storage = browserStorage();
-  let treatState = loadTreats(storage, localDay());
+
+  function initialTreatState(): TreatState {
+    const today = localDay();
+    if (seededTreats === null) return loadTreats(storage, today);
+    return {
+      day: today,
+      found: Array.from({ length: seededTreats }, (_, i) => `mock-${i + 1}`),
+      spent: 0,
+    };
+  }
+
+  let treatState = initialTreatState();
   let foundSet = new Set(treatState.found);
+
+  function saveTreatState() {
+    if (seededTreats === null) saveTreats(storage, treatState);
+  }
 
   function updateTreatCounter() {
     if (!treatCounter) return;
@@ -159,8 +179,11 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     if (reset === treatState) return;
     treatState = reset;
     foundSet = new Set();
-    saveTreats(storage, treatState);
+    saveTreatState();
     updateTreatCounter();
+    if (interaction.open === cat.id && !misoBusy && misoTreats) {
+      misoTreats.textContent = misoTreatsLeft(available(treatState));
+    }
     stale = true;
   }
   updateTreatCounter();
@@ -265,8 +288,11 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   let placed = "";
   const catBubble = bubbles.find((bubble) => bubble.dataset.stop === cat.id);
   const misoBubbleBody = catBubble?.querySelector<HTMLElement>("[data-miso-bubble-body]");
-  let misoBubbleMode: "greeting" | "no-treat" = "greeting";
-  let renderedMisoMode: "greeting" | "no-treat" = "greeting";
+  type MisoBubbleMode = "greeting" | "no-treat" | "answer";
+  let misoBubbleMode: MisoBubbleMode = "greeting";
+  let misoAnswerText = "";
+  let renderedMisoMode: MisoBubbleMode = "greeting";
+  let renderedMisoText = "";
   const misoSpot = catSpot(LEVELS.outside.platforms);
 
   function setMisoBubble(lines: readonly string[]) {
@@ -284,9 +310,12 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   }
 
   function syncMisoBubble() {
-    if (renderedMisoMode === misoBubbleMode) return;
+    const nextText = misoBubbleMode === "answer" ? misoAnswerText : "";
+    if (renderedMisoMode === misoBubbleMode && renderedMisoText === nextText) return;
     renderedMisoMode = misoBubbleMode;
-    setMisoBubble(misoBubbleMode === "no-treat" ? [miso.noTreat] : cat.lines);
+    renderedMisoText = nextText;
+    const lines = misoBubbleMode === "no-treat" ? [miso.noTreat] : misoBubbleMode === "answer" ? [misoAnswerText] : cat.lines;
+    setMisoBubble(lines);
   }
 
   // All in screen art pixels. `avoid` holds the characters' boxes, which a bubble beside the head keeps clear of, and
@@ -403,7 +432,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         if (!next.picked) continue;
         treatState = next.state;
         foundSet.add(spot.id);
-        saveTreats(storage, treatState);
+        saveTreatState();
         updateTreatCounter();
         if (gameStatus) gameStatus.textContent = treatFoundAnnouncement(treatState.found.length, TREAT_COUNT);
       }
@@ -505,10 +534,14 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       { x: offsetX + WANDERER_X + WANDERER_HEAD_DX, y: artY + level.groundY - WANDERER_H },
     );
     // The cat on the Reyz roof speaks once you have landed beside her; no ground bubble is in range up there.
-    const catHead = level.id === "outside" && interaction.open === null && !changing ? catSpeaking(player) : undefined;
-    // Reset only when leaving the street or standing/landing outside Miso's wake distance (not mid-jump on the roof);
-    // keep the DOM untouched while closing so the slide-out transition never snaps text.
-    if (level.id !== "outside" || (player.grounded && !catHead)) misoBubbleMode = "greeting";
+    const catAwakeSpot = level.id === "outside" ? catSpeaking(player) : undefined;
+    const catHead = interaction.open === null && !changing ? catAwakeSpot : undefined;
+    // Reset only when leaving the street or standing/landing outside Miso's wake distance (not mid-jump on the roof,
+    // and not while Ask Miso is open so cancelling with Esc preserves an existing bubble).
+    if (level.id !== "outside" || (player.grounded && !catAwakeSpot)) {
+      misoBubbleMode = "greeting";
+      misoAnswerText = "";
+    }
     // A bubble beside a head keeps clear of the hero and of whoever speaks.
     const heroBox = { left: heroX, top: feetY - spriteH, right: heroX + 2 * HERO_HALF_W, bottom: feetY };
     const catAt = catHead && catBox();
@@ -647,6 +680,92 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     return panels.find((panel) => panel.dataset.panel === id);
   }
 
+  const misoPanel = panelFor(cat.id);
+  const misoForm = misoPanel?.querySelector<HTMLFormElement>("[data-miso-form]") ?? null;
+  const misoInput = misoPanel?.querySelector<HTMLInputElement>("#ask-miso-input") ?? null;
+  const misoCount = misoPanel?.querySelector<HTMLElement>("[data-miso-count]") ?? null;
+  const misoTreats = misoPanel?.querySelector<HTMLElement>("[data-miso-treats]") ?? null;
+  const misoSubmit = misoPanel?.querySelector<HTMLButtonElement>("[data-miso-submit]") ?? null;
+  let misoBusy = false;
+  let misoAbort: AbortController | null = null;
+
+  function setMisoWaiting(waiting: boolean) {
+    misoBusy = waiting;
+    misoPanel?.toggleAttribute("data-waiting", waiting);
+    if (misoInput) misoInput.readOnly = waiting;
+    if (misoSubmit) misoSubmit.disabled = waiting;
+    if (misoTreats) {
+      const shown = waiting ? Math.max(0, available(treatState) - 1) : available(treatState);
+      misoTreats.textContent = misoTreatsLeft(shown);
+    }
+  }
+
+  function updateMisoCount() {
+    if (!misoCount || !misoInput) return;
+    misoCount.textContent = misoCharCount(misoInput.value.length, miso.maxLength);
+  }
+
+  function finishMisoBubble(mode: "no-treat" | "answer", text: string) {
+    misoBubbleMode = mode;
+    misoAnswerText = mode === "answer" ? text : "";
+    syncMisoBubble();
+    close();
+    // Preserve Miso's answer in #game-status across the next frame by syncing the current stop announcement first.
+    announcedStop = catInteractable(cat, misoSpot, Boolean(misoSpot && catAwake(player, misoSpot)));
+    announcedStopText = announcement(announcedStop);
+    if (gameStatus) gameStatus.textContent = text;
+  }
+
+  misoInput?.addEventListener("input", updateMisoCount);
+  misoInput?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing && !misoBusy) {
+      event.preventDefault();
+      misoForm?.requestSubmit();
+    }
+  });
+  misoForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (misoBusy || !misoInput) return;
+    syncTreatDay();
+    if (available(treatState) === 0) {
+      finishMisoBubble("no-treat", miso.noTreat);
+      return;
+    }
+    const question = normalizeQuestion(misoInput.value);
+    if (!question) {
+      misoInput.focus();
+      return;
+    }
+    const controller = new AbortController();
+    misoAbort = controller;
+    setMisoWaiting(true);
+    try {
+      const result = await askMiso(question, { mock: mockMode, signal: controller.signal });
+      if (misoAbort !== controller || controller.signal.aborted) return;
+      misoAbort = null;
+      misoBusy = false;
+      if (result.ok) {
+        const next = spend(treatState);
+        if (next.spent) {
+          treatState = next.state;
+          saveTreatState();
+        }
+        updateTreatCounter();
+        finishMisoBubble("answer", result.answer);
+      } else {
+        updateTreatCounter();
+        finishMisoBubble("answer", result.message);
+      }
+    } catch (error) {
+      if (misoAbort !== controller || controller.signal.aborted || (error instanceof Error && error.name === "AbortError")) {
+        return;
+      }
+      misoAbort = null;
+      misoBusy = false;
+      finishMisoBubble("answer", miso.canned.napping);
+    }
+  });
+
   function open() {
     // The keypress that just closed a panel (Esc, or Enter on the close button) must not reopen it.
     if (performance.now() - closedAt < REOPEN_GUARD_MS) return;
@@ -665,6 +784,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       syncTreatDay();
       if (available(treatState) === 0) {
         misoBubbleMode = "no-treat";
+        misoAnswerText = "";
         syncMisoBubble();
         if (gameStatus) gameStatus.textContent = miso.noTreat;
         return;
@@ -677,11 +797,28 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     clearKeys();
     touch?.clear();
     panel.classList.add("is-open");
-    panel.querySelector<HTMLElement>("[data-panel-title]")?.focus();
+    if (next.open === cat.id) {
+      setMisoWaiting(false);
+      if (misoInput) {
+        misoInput.value = "";
+        updateMisoCount();
+        misoInput.focus();
+      } else {
+        panel.querySelector<HTMLElement>("[data-panel-title]")?.focus();
+      }
+    } else {
+      panel.querySelector<HTMLElement>("[data-panel-title]")?.focus();
+    }
   }
 
   function close() {
-    const panel = panelFor(interaction.open);
+    const closingId = interaction.open;
+    const panel = panelFor(closingId);
+    if (closingId === cat.id) {
+      misoAbort?.abort();
+      misoAbort = null;
+      misoBusy = false;
+    }
     interaction = closePanel(interaction);
     closedAt = performance.now();
     panel?.classList.remove("is-open");
@@ -736,6 +873,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         goTo("outside");
         break;
       case "interact":
+        event.preventDefault();
         open();
         break;
       case "release-all":

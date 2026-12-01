@@ -126,3 +126,11 @@ test("pressing e, E, or Enter beside awake Miso on the street yields interact un
     assert.equal(routeKey(down(key), state({ scene: "outside", zooming: true })).kind, "none");
   }
 });
+
+test("while Ask Miso dialog is open, typing game keys or pressing Escape inside the input stays in panel handling", () => {
+  const open = state({ panelOpen: true });
+  for (const key of ["a", "d", "w", " ", "e", "Escape"]) {
+    assert.deepEqual(routeKey(down(key, { interactiveTarget: true }), open), { kind: "panel" }, key);
+    assert.equal(routeKey(up(key, { interactiveTarget: true }), open).kind, "none", `up ${key}`);
+  }
+});
