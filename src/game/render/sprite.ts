@@ -3,12 +3,20 @@
 
 import { createCanvas } from "./canvas.ts";
 
+/** The color a sprite key stands for. Throws on a key the palette lacks, so a typo in a grid cannot paint quietly. */
+export function paletteColor(palette: Record<string, string>, key: string): string {
+  if (!Object.hasOwn(palette, key)) {
+    throw new Error(`Sprite key "${key}" is not in the palette (${Object.keys(palette).join("")})`);
+  }
+  return palette[key];
+}
+
 export function spriteToCanvas(rows: string[], palette: Record<string, string>): HTMLCanvasElement {
   const { canvas, ctx } = createCanvas(Math.max(...rows.map((r) => r.length)), rows.length);
   rows.forEach((row, y) => {
     [...row].forEach((ch, x) => {
       if (ch === ".") return;
-      ctx.fillStyle = palette[ch];
+      ctx.fillStyle = paletteColor(palette, ch);
       ctx.fillRect(x, y, 1, 1);
     });
   });
@@ -37,7 +45,7 @@ export function spriteToCanvasWithHalo(rows: string[], palette: Record<string, s
   rows.forEach((row, y) => {
     [...row].forEach((ch, x) => {
       if (ch === ".") return;
-      ctx.fillStyle = palette[ch];
+      ctx.fillStyle = paletteColor(palette, ch);
       ctx.fillRect(x + 1, y + 1, 1, 1);
     });
   });

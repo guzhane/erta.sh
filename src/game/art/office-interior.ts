@@ -51,7 +51,7 @@ function shell(ctx: Ctx, floorDepth: number) {
   fillTone(ctx, OFFICE_WALL, G + 2, inner, floorDepth - 2, (_x, y) => (y < G + 14 ? 6 : 4));
   rect(ctx, INK, OFFICE_WALL, G, inner, 2);
   for (let y = G + 8; y < G + floorDepth; y += 9)
-    for (let x = OFFICE_WALL + ((y / 9) % 2 ? 8 : 24); x < OFFICE_W - OFFICE_WALL; x += 32) rect(ctx, INK, x, y, 12, 1);
+    for (let x = OFFICE_WALL + (Math.floor(y / 9) % 2 ? 8 : 24); x < OFFICE_W - OFFICE_WALL; x += 32) rect(ctx, INK, x, y, 12, 1);
 }
 
 function exitDoor(ctx: Ctx, cx: number, label: string) {

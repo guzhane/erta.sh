@@ -12,15 +12,21 @@ function stone(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
   ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
 }
 
-// x is world x = 0 on screen. A wall WALL_END wide and six courses high, with a capstone.
+// The stones are 13 wide and overlap by their outlines, so the courses that start on a whole stone run past WALL_END
+// to x = WALL_W (the office building stands in front of that end).
+const STONE_STEP = 12;
+const WALL_W = Math.ceil(WALL_END / STONE_STEP) * STONE_STEP + 1;
+
+// x is world x = 0 on screen. A wall six courses high whose stones run a little past WALL_END, under a capstone as wide
+// as its longest course.
 export function drawLeftWall(ctx: CanvasRenderingContext2D, x: number, groundY: number) {
   for (let r = 0; r < 6; r++) {
     const y = groundY - (r + 1) * 7;
     const shift = r % 2 ? 0 : 6;
-    for (let sx = x - 12 + shift; sx < x + WALL_END; sx += 12) stone(ctx, sx, y, 13, 8);
+    for (let sx = x - STONE_STEP + shift; sx < x + WALL_END; sx += STONE_STEP) stone(ctx, sx, y, STONE_STEP + 1, 8);
   }
   ctx.fillStyle = INK;
-  ctx.fillRect(x, groundY - 45, WALL_END + 1, 3);
+  ctx.fillRect(x, groundY - 45, WALL_W, 3);
 }
 
 // A bramble clump: an ink outline round a dithered inside, darker on the right (light comes from the left).

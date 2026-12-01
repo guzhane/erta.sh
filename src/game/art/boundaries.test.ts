@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { END_START, GROUND_Y, PLAY_MAX, WORLD_W } from "../levels/outside.ts";
-import { drawForestEnd } from "./boundaries.ts";
+import { drawForestEnd, drawLeftWall } from "./boundaries.ts";
 
 // Records the pixels painted by fillRect.
 function painted(draw: (ctx: CanvasRenderingContext2D) => void): Set<string> {
@@ -25,4 +25,21 @@ test("the forest end starts beyond where the hero can stand and fills the world 
   assert.ok(Math.max(...xs) >= WORLD_W, "no gap before the world's edge");
   const ys = pixels.map(([, y]) => y);
   assert.ok(Math.max(...ys) < GROUND_Y, "stands on the ground line");
+});
+
+test("the left wall's capstone covers its top course", () => {
+  const pixels = [...painted((ctx) => drawLeftWall(ctx, 0, GROUND_Y))].map((p) => p.split(",").map(Number));
+  const right = (rows: (y: number) => boolean) => Math.max(...pixels.filter(([, y]) => rows(y)).map(([x]) => x));
+  const cap = right((y) => y < GROUND_Y - 42);
+  assert.equal(
+    cap,
+    right((y) => y >= GROUND_Y - 42 && y < GROUND_Y - 35),
+    "as wide as the top course",
+  );
+  assert.equal(
+    cap,
+    right(() => true),
+    "nothing sticks out past it",
+  );
+  assert.ok(Math.max(...pixels.map(([, y]) => y)) <= GROUND_Y);
 });

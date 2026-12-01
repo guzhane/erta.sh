@@ -104,7 +104,8 @@ function yonelis(ctx: CanvasRenderingContext2D, left: number, top: number) {
   p.fill(44, 1, 9, 2, INK);
   // Walls (old stone): light wash with a few joints.
   p.box(2, roofH + 1, YW - 4, YH - roofH - 1, wall(YW - 4, 2));
-  for (let y = roofH + 5; y < YH - 2; y += 6) for (let x = 4; x < YW - 6; x += 5) p.dot(x + ((y / 6) % 2 === 0 ? 0 : 2), y);
+  for (let y = roofH + 5; y < YH - 2; y += 6)
+    for (let x = 4; x < YW - 6; x += 5) p.dot(x + (Math.floor(y / 6) % 2 === 0 ? 0 : 2), y);
   // Door: centered, with a step. The sign hangs above it.
   const dx = YW / 2 - 6;
   p.box(dx, YH - 30, 13, 30, 0);

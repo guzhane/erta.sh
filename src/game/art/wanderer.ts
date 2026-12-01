@@ -6,8 +6,9 @@
 import { WANDERER_X } from "../levels/outside.ts";
 import { createCanvas } from "../render/canvas.ts";
 import { CREAM, INK } from "../render/palette.ts";
+import { paletteColor } from "../render/sprite.ts";
 
-const palette: Record<string, string> = {
+export const palette: Record<string, string> = {
   K: INK, // outline
   c: INK, // cape, trousers, boots, mail, sword grip
   h: CREAM, // buckle
@@ -112,7 +113,7 @@ function haloed(rows: string[]): HTMLCanvasElement {
   rows.forEach((row, y) => {
     [...row].forEach((ch, x) => {
       if (ch === ".") return;
-      ctx.fillStyle = palette[ch];
+      ctx.fillStyle = paletteColor(palette, ch);
       ctx.fillRect(x + HALO, y + HALO, 1, 1);
     });
   });

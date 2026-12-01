@@ -46,6 +46,9 @@ const Z = ["KKK", "..K", ".K.", "KKK"];
 
 const NOTE = ["KKKKKK", "KeeeeK", "KeKKeK", "KeeeeK", "KeKKeK", "KKKKKK"];
 
+/** Every sprite grid in this file with its palette (checked by sprites.test.ts). */
+export const secretSprites = { grids: [CAT_ASLEEP, CAT_AWAKE_A, CAT_AWAKE_B, Z, NOTE], palette };
+
 /**
  * The note on the roof tooth, drawn after the hero so it peeks out in front of their feet instead of hiding behind
  * them when they stand on the tooth.
