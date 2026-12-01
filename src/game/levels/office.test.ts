@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { markerHeight } from "../art/markers.ts";
+import { promptSprite } from "../art/prompt.ts";
 import {
   COMPUTER,
   COMPUTER_SCREEN,
   DESK_TOP,
+  EXIT,
   EXIT_X,
   OFFICE_PLAY_MAX,
   OFFICE_PLAY_MIN,
   OFFICE_ROOM_H,
   OFFICE_START_X,
   OFFICE_STOPS,
+  OFFICE_WALL,
 } from "./office.ts";
 import { STOP_RANGE } from "./outside.ts";
 
@@ -45,4 +48,15 @@ test("the prompt clears the monitor and stays under the ceiling", () => {
 test("you walk in between the door and the desk, in range of neither's prompt by accident", () => {
   assert.ok(OFFICE_START_X > EXIT_X && OFFICE_START_X < COMPUTER.x);
   assert.ok(COMPUTER.x - EXIT_X > STOP_RANGE, "the two prompts never compete");
+});
+
+test("the exit prompt clears the EXIT sign over the door, not just the door", () => {
+  // The sign hangs above the door frame; its top is the exit's full height.
+  assert.equal(EXIT.top, EXIT.door.h + EXIT.sign.gap + EXIT.sign.h);
+  assert.ok(EXIT.top > EXIT.door.h + EXIT.sign.h);
+  assert.equal(markerHeight(stop("exit")), EXIT.top);
+  // main.ts puts the pointer's tip 6 rows over the marker; the cap bobs up a row and has a one-row cream halo. All of
+  // that stays under the ceiling, with a row of wall showing.
+  const capTop = EXIT.top + 6 + promptSprite.grids[0].length - 1 + 1 + 1;
+  assert.ok(capTop < OFFICE_ROOM_H - OFFICE_WALL, `the prompt reaches row ${capTop}, into the ceiling`);
 });
