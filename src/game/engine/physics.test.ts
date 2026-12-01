@@ -54,6 +54,31 @@ test("x is clamped to exactly the given bounds on both sides", () => {
   assert.equal(stepPlayer({ ...fast, x: 41, vx: -90 }, { ...idle, horizontal: -1 }, 0.05, [], bounds).x, 40);
 });
 
+test("holding into a world bound leaves no speed, so the hero stands and turns around at once", () => {
+  const left: PhysicsInput = { ...idle, horizontal: -1 };
+  for (const dt of [1 / 30, 1 / 60, 1 / 120, 1 / 240]) {
+    let player = createPlayer(650, 214);
+    for (let t = 0; t < 1; t += dt) player = stepPlayer(player, right, dt, [], BOUNDS);
+    assert.equal(player.x, 661);
+    assert.equal(player.vx, 0, `vx at the right bound, dt ${dt}`);
+    const turned = stepPlayer(player, left, dt, [], BOUNDS);
+    assert.ok(turned.vx < 0 && turned.x < 661, `turns at once, dt ${dt}`);
+
+    player = createPlayer(14, 214);
+    for (let t = 0; t < 1; t += dt) player = stepPlayer(player, left, dt, [], BOUNDS);
+    assert.equal(player.x, 3);
+    assert.equal(player.vx, 0, `vx at the left bound, dt ${dt}`);
+    assert.ok(stepPlayer(player, right, dt, [], BOUNDS).x > 3);
+  }
+});
+
+test("speed along a bound is only lost when moving into it, also in the air", () => {
+  const leaving = stepPlayer({ ...createPlayer(661, 214), vx: -40 }, idle, 1 / 60, [], BOUNDS);
+  assert.ok(leaving.vx < 0 && leaving.x < 661);
+  const airborne = { ...createPlayer(661, 214), y: 180, vx: 72, grounded: false, supportId: null, coyoteRemaining: 0 };
+  assert.equal(stepPlayer(airborne, right, 1 / 60, [], BOUNDS).vx, 0);
+});
+
 test("grounded and coyote jumps start with the configured velocity", () => {
   const grounded = stepPlayer(createPlayer(100, 214), { ...idle, jumpPressed: true, jumpHeld: true }, 0.016, [], BOUNDS);
   assert.equal(grounded.vy, -165);

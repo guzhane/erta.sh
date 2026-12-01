@@ -90,12 +90,15 @@ export function stepPlayer(
   }
 
   const acceleration = grounded ? DEFAULT_PHYSICS.groundAcceleration : DEFAULT_PHYSICS.airAcceleration;
-  const vx = input.horizontal
+  const wantedVx = input.horizontal
     ? moveToward(state.vx, input.horizontal * DEFAULT_PHYSICS.maxSpeed, acceleration * dt)
     : grounded
       ? moveToward(state.vx, 0, DEFAULT_PHYSICS.groundDeceleration * dt)
       : state.vx;
-  const x = Math.min(bounds.maxX, Math.max(bounds.minX, state.x + vx * dt));
+  const wantedX = state.x + wantedVx * dt;
+  const x = Math.min(bounds.maxX, Math.max(bounds.minX, wantedX));
+  // Pushing into a world bound leaves no speed: the hero stands there, and turning around starts from rest.
+  const vx = (wantedX > bounds.maxX && wantedVx > 0) || (wantedX < bounds.minX && wantedVx < 0) ? 0 : wantedVx;
 
   if (grounded && supportId && supportId !== "ground") {
     const support = _platforms.find((platform) => platform.id === supportId);
