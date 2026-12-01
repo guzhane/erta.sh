@@ -114,6 +114,23 @@ a:hover {
   font-size: 1.25rem;
 }
 
+main > .page-nav {
+  margin-bottom: 1.5rem;
+}
+
+/* The page you are on: an ink chip, not a link to follow. */
+.page-nav a[aria-current="page"] {
+  padding: 0 0.4em;
+  background: var(--ink);
+  color: var(--cream);
+  text-decoration: none;
+}
+
+.page-nav a[aria-current="page"]::selection {
+  background: var(--cream);
+  color: var(--ink);
+}
+
 /* Footer: a pixel checker rule, then the same links as the top of the pages */
 
 .site-footer {
@@ -235,6 +252,16 @@ td {
 th {
   background: var(--ink);
   color: var(--cream);
+}
+
+/* Paper has no use for the site's navigation: the skip link, the links above the content and the footer. */
+
+@media print {
+  .skip-link,
+  .page-nav,
+  .site-footer {
+    display: none;
+  }
 }
 
 /* Dates and other secondary text: same ink, smaller and in the pixel face. */

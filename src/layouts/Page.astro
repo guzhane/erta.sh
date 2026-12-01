@@ -14,9 +14,22 @@ interface Props {
   image?: string;
   /** Keeps the page out of search engines (the 404). */
   noindex?: boolean;
+  /** The row of site links above the content. The 404 has its own two links instead. */
+  topNav?: boolean;
 }
 
-const { title, description, ogType = "website", image, noindex } = Astro.props;
+const { title, description, ogType = "website", image, noindex, topNav = true } = Astro.props;
+
+// One set of links for every page, above the content and in the footer. The page you are on is marked, not left out.
+const links = [
+  { href: "/?at=office", label: "← Back to the office" },
+  { href: "/blog/", label: "Blog" },
+  { href: "/resume/", label: "Resume" },
+  { href: "/about/", label: "About" },
+  { href: "/rss.xml", label: "RSS" },
+];
+const here = Astro.url.pathname.replace(/\/?$/, "/");
+const current = (href: string) => (href === here ? "page" : undefined);
 ---
 
 <html lang="en">
@@ -31,16 +44,19 @@ const { title, description, ogType = "website", image, noindex } = Astro.props;
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <main id="main">
+      {
+        topNav && (
+          <nav class="page-nav" aria-label="Site">
+            {links.map((link) => <a href={link.href} aria-current={current(link.href)}>{link.label}</a>)}
+          </nav>
+        )
+      }
       <slot />
     </main>
     <footer class="site-footer">
       <div class="footer-rule" aria-hidden="true"></div>
       <nav class="page-nav" aria-label="Footer">
-        <a href="/?at=office">← Back to the office</a>
-        <a href="/blog/">Blog</a>
-        <a href="/resume/">Resume</a>
-        <a href="/about/">About</a>
-        <a href="/rss.xml">RSS</a>
+        {links.map((link) => <a href={link.href} aria-current={current(link.href)}>{link.label}</a>)}
       </nav>
     </footer>
   </body>

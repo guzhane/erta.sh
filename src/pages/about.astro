@@ -13,12 +13,6 @@ import { newestFirst } from "../lib/resume.ts";
 ---
 
 <Page title={`About · ${profile.name}`} description={profile.descriptions.about}>
-  <nav class="page-nav" aria-label="Site">
-    <a href="/?at=office">← Back to the office</a>
-    <a href="/blog/">Blog</a>
-    <a href="/resume/">Resume</a>
-  </nav>
-
   <h1>{profile.name}</h1>
   <p class="title">{profile.title} · {profile.location}</p>
   <p>{profile.summary}</p>
@@ -61,10 +55,6 @@ import { newestFirst } from "../lib/resume.ts";
 </Page>
 
 <style>
-  nav {
-    margin-bottom: 1.5rem;
-  }
-
   .title {
     margin-top: -0.25em;
     font-family: var(--pixel);
@@ -97,12 +87,5 @@ import { newestFirst } from "../lib/resume.ts";
   .item :global(.panel-links) {
     list-style: none;
     padding-left: 0;
-  }
-
-  @media print {
-    nav,
-    :global(.skip-link) {
-      display: none;
-    }
   }
 </style>
