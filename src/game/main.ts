@@ -358,8 +358,11 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const factors = zoomFactors(max);
     const k = zoomFactor(active, factors);
     if (k === 1) return;
-    snapshot.width = W;
-    snapshot.height = H;
+    // Setting a canvas's size reallocates it, so only when the screen changed; the frame is opaque and covers the last.
+    if (snapshot.width !== W || snapshot.height !== H) {
+      snapshot.width = W;
+      snapshot.height = H;
+    }
     snapshotCtx.drawImage(canvas, 0, 0);
     const px = offsetX + COMPUTER_SCREEN.x;
     const py = artY + level.groundY - COMPUTER_SCREEN.above;
