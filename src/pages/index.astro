@@ -303,6 +303,30 @@ const person = {
 		text-align: center;
 	}
 
+	/* The key hint stays in the band below the ground line (the game sets --ground-band): 24px up where the band is
+	   tall, centred in it where it is not. --hint-h is the hint's own height. */
+	.controls {
+		--hint-h: 36px;
+		bottom: clamp(4px, calc((var(--ground-band, 120px) - var(--hint-h)) / 2), 24px);
+	}
+
+	/* A short window (a laptop's browser cut down, a phone held sideways with a keyboard) has a thin band: a slimmer
+	   hint fits inside it. */
+	@media (max-height: 480px) {
+		.controls {
+			--hint-h: 24px;
+			gap: 10px;
+			padding: 2px 10px;
+			font-size: 18px;
+			line-height: 20px;
+		}
+
+		.controls kbd {
+			min-width: 18px;
+			line-height: 20px;
+		}
+	}
+
 	/* On-screen buttons for touch devices, in the band below the ground line (the game sets --ground-band).
 	   They have the same notched frame as the bubbles and invert while held. */
 	.touch {
