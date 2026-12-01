@@ -129,14 +129,17 @@ const secret = type === "note";
 
 	/* With JS the panels sit hidden until the game opens one. They are fixed and centered, and scroll when
 	   taller than the screen. The step transition matches the bubbles. */
+	/* Centered by layout (inset and auto margins), not by translate(-50%, -50%): the panel's height is rarely a
+	   whole number of pixels, and half of it as a transform puts the whole card between device pixels, where the
+	   browser blends its edges and the scroll cue's top row into grey hairlines. Layout snaps to whole pixels. */
 	.js .panel {
 		position: fixed;
 		z-index: 5;
-		top: 50%;
-		left: 50%;
-		margin: 0;
+		inset: 0;
+		height: fit-content;
+		margin: auto;
 		visibility: hidden;
-		transform: translate(-50%, calc(-50% + 6px));
+		transform: translateY(6px);
 		transition:
 			transform 0.18s steps(3),
 			visibility 0s 0.18s;
@@ -144,7 +147,7 @@ const secret = type === "note";
 
 	.js .panel.is-open {
 		visibility: visible;
-		transform: translate(-50%, -50%);
+		transform: none;
 		transition: transform 0.18s steps(3);
 	}
 
@@ -205,12 +208,8 @@ const secret = type === "note";
 	   reaches into the bottom third of the screen. */
 	@media (min-width: 700px) and (min-height: 560px) {
 		.js .panel {
-			top: 24px;
-			transform: translate(-50%, 6px);
-		}
-
-		.js .panel.is-open {
-			transform: translate(-50%, 0);
+			bottom: auto;
+			margin-top: 24px;
 		}
 
 		.js .panel-body {

@@ -213,7 +213,8 @@ const EXIT_ARROW = [
     display: flex;
   }
 
-  /* The arrow under "Shut down": 4 screen pixels per drawn pixel, bobbing in two whole steps. An open window covers it. */
+  /* The arrow under "Shut down": 4 screen pixels per drawn pixel, bobbing in two whole steps. While a window is open
+     the menu bar is inert (see setModal in the script) and "Shut down" cannot be used, so the arrow goes away. */
   .desktop .exit-arrow {
     position: absolute;
     top: calc(100% + 14px);
@@ -229,6 +230,10 @@ const EXIT_ARROW = [
 
   .desktop .exit-arrow .cream {
     fill: var(--cream);
+  }
+
+  .desktop .menubar[inert] .exit-arrow {
+    display: none;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -270,6 +275,17 @@ const EXIT_ARROW = [
 
   .desktop .icons[inert] {
     pointer-events: none;
+  }
+
+  /* Where an open window would overlap the icons and cut them (and their labels) in half, the grid is hidden while
+     the window is open. It is inert then anyway, so keyboard and screen-reader users lose nothing. The grid ends at
+     232px (two 104px icons, an 8px gap, 16px padding) and the 680px window is centered, so they meet below
+     2 * (232 + 16) + 680 = 1176px. Short screens line the four icons up in one 456px row (see below), which no
+     window clears there. */
+  @media (max-width: 1175px), (max-height: 420px) {
+    .desktop .icons[inert] {
+      visibility: hidden;
+    }
   }
 
   .desktop .icon {
