@@ -1,4 +1,5 @@
 ---
+import { profile } from "../data/profile.ts";
 import { front, palette } from "../game/art/character.ts";
 import Page from "../layouts/Page.astro";
 
@@ -22,7 +23,7 @@ head.forEach((row, y) => {
 const width = Math.max(...head.map((row) => row.length));
 ---
 
-<Page title="Not found · Oguzhan Ertas" description="This page does not exist." noindex topNav={false}>
+<Page title={`Not found · ${profile.name}`} description="This page does not exist." noindex topNav={false}>
   <svg
     class="lost"
     viewBox={`0 0 ${width} ${head.length}`}

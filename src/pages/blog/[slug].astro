@@ -1,5 +1,6 @@
 ---
 import { getCollection, render } from "astro:content";
+import { profile } from "../../data/profile.ts";
 import Page from "../../layouts/Page.astro";
 import { formatDate, isoDate } from "../../lib/posts.ts";
 
@@ -13,7 +14,7 @@ const { title, summary, publishedAt } = post.data;
 const { Content } = await render(post);
 ---
 
-<Page title={`${title} · Oguzhan Ertas`} description={summary} ogType="article">
+<Page title={`${title} · ${profile.name}`} description={summary} ogType="article">
   <meta slot="head" property="article:published_time" content={publishedAt.toISOString()} />
 
   <article>
