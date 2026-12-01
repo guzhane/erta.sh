@@ -5,7 +5,7 @@ import { GROUND_Y, WORLD_H, WORLD_W } from "../levels/outside.ts";
 import { createCanvas, seededRandom } from "../render/canvas.ts";
 import { fillTone, inked } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
-import { drawForestFloor } from "./forest.ts";
+import { drawForestFloor, forestFloorStart } from "./forest.ts";
 
 // Layers start this far left of world x = 0, so a centered world on a wide screen is still covered.
 export const LAYER_MARGIN = 300;
@@ -295,7 +295,9 @@ export function createGround(depth: number, margin = LAYER_MARGIN): HTMLCanvasEl
   ctx.translate(-left, 0);
   ctx.fillStyle = CREAM;
   ctx.fillRect(left, 0, width, depth + top);
-  fillTone(ctx, left, top + 2, width, depth - 2, (_x, y) => (y < top + 5 ? 6 : y < top + 30 ? 4 : 3));
+  // The street's soil, up to where the forest floor (below) paints its own.
+  const soilEnd = forestFloorStart(LAYER_MARGIN);
+  fillTone(ctx, left, top + 2, soilEnd - left, depth - 2, (_x, y) => (y < top + 5 ? 6 : y < top + 30 ? 4 : 3));
   ctx.fillStyle = INK;
   ctx.fillRect(left, top, width, 2);
   // Clear the lip so the background shows between the grass blades.

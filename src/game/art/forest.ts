@@ -88,13 +88,16 @@ function root(ctx: CanvasRenderingContext2D, x: number, y: number, mirror: boole
   }
 }
 
+/** The canvas x where the forest floor starts. It repaints the whole ground from there to the right. */
+export const forestFloorStart = (x0: number) => x0 + FOREST_START - 20;
+
 /**
  * The forest floor, on the ground canvas: `x0` is the canvas x of world x = 0, `top` the row of the ground line.
  * Under the trees the soil is darker (tone 6 to 4) with a lighter worn path along the top, needles on the lip and
  * roots that cross the line.
  */
 export function drawForestFloor(ctx: CanvasRenderingContext2D, x0: number, top: number, width: number, depth: number) {
-  const from = x0 + FOREST_START - 20;
+  const from = forestFloorStart(x0);
   fillTone(ctx, from, top + 2, width - from, depth - 2, (x, y) => {
     const t = forestness(x - x0);
     const street = y < top + 5 ? 6 : y < top + 30 ? 4 : 3;
