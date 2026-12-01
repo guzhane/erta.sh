@@ -3,7 +3,7 @@
 ## Two layers
 
 1. **The world** is a `<canvas>` drawn at low resolution and scaled up by a whole number, so pixels stay square
-   and crisp. `src/game/main.ts` sizes it so at least about 160×200 art pixels are visible on any screen, and
+   and crisp. `src/game/engine/layout.ts` sizes it so at least about 160×200 art pixels are visible on any screen, and
    lifts the ground on tall phone screens.
 2. **The content** is HTML rendered by Astro from `src/data/`. The game only shows, hides and positions it,
    for example the speech bubble over the character's head. Screen readers, search engines and visitors
@@ -25,9 +25,11 @@ Each frame, `main.ts`:
    world-sized layers and blitted), the cat, then the character, the note and the E prompt,
 6. opens or positions the speech bubble for the nearest stop, and updates the screen-reader announcement.
 
-Each scene picks its own integer scale (`layoutFor` in `main.ts`): the street shows at least 160 art pixels, and the
-office is scaled down on narrow screens until the whole room fits. On portrait screens the ground line sits at 66% of
-the height (76% otherwise), so the world isn't squashed under an empty sky. The character sprites carry a one pixel
+Each scene picks its own integer scale (`layoutFor` in `engine/layout.ts`, pure and tested): the street shows at least
+160 art pixels, and the office is scaled down on narrow screens until the whole room fits. On a screen taller than the
+world the ground line sits at 76% of the height, blending to 66% on portrait screens (height 1.4 to 1.6 times the width),
+so the world isn't squashed under an empty sky; a shorter screen keeps the world's bottom at its own bottom, and between
+the two the ground moves a row at a time, so resizing never makes the world jump. The character sprites carry a one pixel
 cream halo so they read over dithered scenery. The HTML text uses Jersey 15 (`@fontsource/jersey-15`): unlike
 Pixelify Sans, its 5/S and C/O are distinct.
 
@@ -41,8 +43,9 @@ x 300, then work, projects and the talks stage, then a red-pine forest (from `FO
 `halfWidth` (footprint), a kind (`bubble`, `building`, `object`, `door`), the content it opens and a label.
 Adding a stop means adding an entry there, plus a drawing: `art/markers.ts` picks the art for a stop (the buildings,
 objects, stage and office front, with a plain post-and-board marker for anything without art yet) and gives the prompt's height.
-The words shown (signpost boards, stop labels, the screen-reader announcement) live in `src/data/labels.ts`. Parallax layers in `art/scenery.ts` are sized from `WORLD_W` and place scenery by
-world x (`layerX`). `?x=<number>` starts the walk at that world x (for screenshots).
+The words shown (signpost boards, stop labels, the screen-reader announcement) live in `src/data/labels.ts`. Parallax layers in `art/scenery.ts` are sized from `WORLD_W` and the screen width (`layerWidth`, `layerLead`; rebuilt when a
+window is wider than 720 art px) and place scenery by world x (`layerX`). A screen wider than the world shows it centered, with the
+wall, the forest and the thicket carried on to the screen's edges (`art/beyond.ts`). `?x=<number>` starts the walk at that world x (for screenshots).
 
 Platforms are generated, not measured: `levels/platforms.ts` builds them from ledge functions that sit next to the
 drawing code (`buildingLedges`, `objectLedge`, `stageLedges`, `pileLedges` in `art/`), so moving the art moves
