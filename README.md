@@ -46,7 +46,7 @@ src/
   styles/       page.css, two-color styles for those pages
   components/   Resume.astro (the /resume page and the desktop's Resume window), Desktop.astro and Window.astro (the retro desktop on the office computer)
   lib/          small pure helpers (post dates and sorting, resume ordering)
-  data/         the content: jobs, projects, talks, profile
+  data/         the content: jobs, projects, talks, profile, resume extras, and the words shown in the game
   game/
     main.ts     start-up: canvas, input, the loop, speech bubbles
     engine/     physics, input (keys.ts routes key presses), camera
@@ -55,11 +55,11 @@ src/
     levels/     level definitions: where things are, and the scene state machine
     scenes/     how each scene (the street, the office) is drawn each frame
   desktop/      pure logic and icons for the retro desktop on the office computer
-docs/           architecture and art-style notes
-scripts/        tooling (screenshots)
+docs/           architecture, art-style and deploy notes
+scripts/        tooling (screenshots, the apple-touch-icon)
 ```
 
-More detail is in [docs/architecture.md](docs/architecture.md) and [docs/art-style.md](docs/art-style.md).
+More detail is in [docs/architecture.md](docs/architecture.md), [docs/art-style.md](docs/art-style.md) and [docs/deploy.md](docs/deploy.md).
 
 ## License
 
