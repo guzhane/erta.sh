@@ -1,5 +1,6 @@
 ---
 import "@fontsource/jersey-15/400.css";
+import "../styles/tokens.css";
 import Desktop from "../components/Desktop.astro";
 import Elsewhere from "../components/Elsewhere.astro";
 import Panel from "../components/Panel.astro";
@@ -130,12 +131,9 @@ const person = {
 </html>
 
 <style is:global>
+	/* The colors come from styles/tokens.css. --px is one pixel of the notched frames. */
 	:root {
-		--ink: #1b1b1b;
-		--cream: #f2ead8;
 		--px: 4px;
-		/* Jersey 15 ships one weight, 400, and it is asked for by that number (see styles/page.css). */
-		font-synthesis-weight: none;
 	}
 
 	/* Without JS the page scrolls and reads top to bottom: the name, the intro, Work, Projects, Talks and the links.

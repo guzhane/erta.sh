@@ -1,15 +1,12 @@
 /*
  * Styles for normal (non-game) pages, used by src/layouts/Page.astro.
  * Two colors only: ink and cream. No grays, opacity, blur or shadows. Secondary text is the same ink,
- * set apart by size and weight instead.
+ * set apart by size and weight instead. The colors themselves come from tokens.css.
  */
 
+@import "./tokens.css";
+
 :root {
-  --ink: #1b1b1b;
-  --cream: #f2ead8;
-  /* Jersey 15 ships one weight, 400, and it is asked for by that number: headings say 400 rather than lean on the
-     browser's bold. Nothing here may fake a bold from it. */
-  font-synthesis-weight: none;
   --pixel: "Jersey 15", ui-monospace, monospace;
   --serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -149,7 +146,7 @@ main > .page-nav {
   height: 4px;
   margin-bottom: 1.25rem;
   background-color: var(--cream);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='2' height='2' fill='%231b1b1b'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%231b1b1b'/%3E%3C/svg%3E");
+  background-image: var(--checker);
   background-size: 4px 4px;
   image-rendering: pixelated;
 }
