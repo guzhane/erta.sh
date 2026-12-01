@@ -49,7 +49,7 @@ const person = {
 	<body>
 		<a class="skip-link" href="/about/">Skip the game, read it as a page</a>
 		<h1 class="page-title">{profile.name}</h1>
-		<p class="sr-only">
+		<p id="game-help" class="sr-only">
 			This is a small platformer. Use A and D or the left and right arrow keys to move. Use W, Space, or the up arrow to
 			jump. Near a sign, press E or Enter to open it, and Escape to close it. The game says aloud what you are next to.
 			To skip the game and read everything as a plain page, use the first link on this page, or go to the About page.
@@ -130,7 +130,8 @@ const person = {
 	}
 
 	/* Without JS the page scrolls and reads top to bottom: the name, the intro, Work, Projects, Talks and the links.
-	   The canvas, touch buttons, desktop, the speech bubbles (the wanderer is a game joke) and the secret roof note are not part of it. */
+	   The canvas, touch buttons, desktop, the speech bubbles (the wanderer is a game joke) and the secret roof note are not part of it,
+	   and neither is what only a screen reader gets from the game: how to play, the focus target and the live status. */
 	html:not(.js) body {
 		position: static;
 		overflow: auto;
@@ -141,7 +142,15 @@ const person = {
 		height: auto;
 	}
 
+	/* The game page never scrolls (see `html, body` below), so the document itself has to be let go too, not only the body. */
+	html:not(.js) {
+		overflow: visible;
+	}
+
 	html:not(.js) #scene,
+	html:not(.js) #game-help,
+	html:not(.js) #game-focus,
+	html:not(.js) #game-status,
 	html:not(.js) .controls,
 	html:not(.js) .touch,
 	html:not(.js) .skip-link,

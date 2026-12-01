@@ -15,16 +15,20 @@
 //       --page-colors checks the whole viewport screenshot instead of the canvas: colors covering more than 0.5% of
 //       the pixels must be ink or cream (text antialiasing adds a few in-between colors, which are only reported).
 //
-//       --no-js loads the page with JavaScript off (Emulation.setScriptExecutionDisabled), --full captures the whole page
+//       --no-js loads the page with JavaScript off (Emulation.setScriptExecutionDisabled) and fails if a page taller
+//       than the viewport cannot be scrolled to its bottom with the mouse wheel, --full captures the whole page
 //       (not just the viewport), --reduced-motion emulates prefers-reduced-motion: reduce, --hide SELECTOR (repeatable)
 //       hides elements, for example the speech bubble or the dev toolbar, and --exact makes any viewport pixel that is not
 //       ink or cream fail (use it with --page-colors; text antialiasing would fail it, so hide the HTML text first).
 //   node scripts/shoot.mjs public 1200x630 --url http://localhost:4321/ --name og --hide .bubble --hide .controls --hide astro-dev-toolbar --page-colors --exact
 //
-// Exits non-zero if the canvas contains any color other than ink and cream.
+// Exit codes: 0 fine; 1 a check failed (a color besides ink and cream, or a --tap / --click selector that matches
+// nothing); 2 bad arguments; 3 the tool itself failed (no browser, the page did not load, a DevTools call got no reply
+// or an error, or the run passed its time limit). The browser is killed on every one of these paths.
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { countColors } from "./png.mjs";
 
 const ALLOWED = new Set(["27,27,27,255", "242,234,216,255"]);
 
@@ -63,6 +67,15 @@ if (!outDir || !match) {
 }
 const [, w, h, dpr = "1"] = match;
 
+/** A check failed: exit 1. Anything else thrown is the tool failing: exit 3. */
+class CheckFailure extends Error {}
+
+// No DevTools call here takes long, so one without a reply in this time is lost.
+const REPLY_TIMEOUT = 20_000;
+// The whole run: the waits asked for on the command line, plus room for start-up, loading and the capture.
+const RUN_TIMEOUT =
+  60_000 + holds.reduce((sum, [, ms]) => sum + Number(ms) + 600, 0) + presses.length * 900 + 2 * delay + clicks.length * 600;
+
 mkdirSync(outDir, { recursive: true });
 const port = 9300 + Math.floor(Math.random() * 500);
 const chrome = spawn(
@@ -72,179 +85,245 @@ const chrome = spawn(
 );
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-let target;
-for (let i = 0; i < 50 && !target; i++) {
-  await sleep(100);
-  target = await fetch(`http://127.0.0.1:${port}/json/list`)
-    .then((r) => r.json())
-    .then((list) => list.find((t) => t.type === "page"))
-    .catch(() => null);
-}
-const ws = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise((r) => ws.addEventListener("open", r));
+// The one place the browser is killed: every way out of this script (the end, a failed check, a thrown error, the
+// time limit, Ctrl+C) goes through the "exit" event. SIGKILL also ends a browser that has stopped responding.
+let browserExited = false;
+let browserError;
+chrome.on("exit", () => {
+  browserExited = true;
+});
+chrome.on("error", (error) => {
+  browserExited = true;
+  browserError = error;
+});
+process.on("exit", () => {
+  if (!browserExited) chrome.kill("SIGKILL");
+});
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(130));
+setTimeout(() => {
+  console.error(`shoot: still running after ${RUN_TIMEOUT / 1000} s, giving up`);
+  process.exit(3);
+}, RUN_TIMEOUT).unref();
+
+let ws;
 let id = 0;
 const pending = new Map();
-ws.addEventListener("message", (e) => {
-  const msg = JSON.parse(e.data);
-  if (msg.id && pending.has(msg.id)) pending.get(msg.id)(msg.result);
-});
+const settle = (n) => {
+  const call = pending.get(n);
+  pending.delete(n);
+  clearTimeout(call?.timer);
+  return call;
+};
+const failPending = (reason) => {
+  for (const n of [...pending.keys()]) settle(n).reject(new Error(reason));
+};
+
+/** Sends a DevTools command. Rejects on a protocol error, a closed connection, or no reply within REPLY_TIMEOUT. */
 const send = (method, params = {}) =>
-  new Promise((resolve) => {
-    pending.set(++id, resolve);
-    ws.send(JSON.stringify({ id, method, params }));
+  new Promise((resolve, reject) => {
+    const n = ++id;
+    const timer = setTimeout(() => {
+      settle(n);
+      reject(new Error(`${method} got no reply in ${REPLY_TIMEOUT / 1000} s`));
+    }, REPLY_TIMEOUT);
+    pending.set(n, { resolve, reject, method, timer });
+    try {
+      ws.send(JSON.stringify({ id: n, method, params }));
+    } catch (error) {
+      settle(n);
+      reject(new Error(`${method} could not be sent: ${error.message}`));
+    }
   });
 
-await send("Emulation.setDeviceMetricsOverride", { width: +w, height: +h, deviceScaleFactor: +dpr, mobile });
-if (mobile) {
-  // Make `(pointer: coarse)` match, like a phone.
-  await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+/** Runs an expression in the page and returns its value. Works under --no-js too. */
+const evaluate = async (expression) => {
+  const { result, exceptionDetails } = await send("Runtime.evaluate", { returnByValue: true, expression });
+  if (exceptionDetails) {
+    throw new Error(`page expression failed: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`);
+  }
+  return result.value;
+};
+
+async function connect() {
+  let target;
+  for (let i = 0; i < 50 && !target && !browserExited; i++) {
+    await sleep(100);
+    target = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(2000) })
+      .then((r) => r.json())
+      .then((list) => list.find((t) => t.type === "page"))
+      .catch(() => null);
+  }
+  if (browserError) throw new Error(`could not start the browser (set CHROMIUM to its path): ${browserError.message}`);
+  if (!target) throw new Error(`the browser ${browserExited ? "exited" : "did not open a page"} within 5 s of starting`);
+  ws = new WebSocket(target.webSocketDebuggerUrl);
+  let timer;
+  await new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error("could not connect to the browser's DevTools socket")), 5000);
+    ws.addEventListener("open", resolve);
+    ws.addEventListener("error", () => reject(new Error("the DevTools socket failed")));
+  }).finally(() => clearTimeout(timer));
+  ws.addEventListener("close", () => failPending("the browser closed the DevTools connection"));
+  ws.addEventListener("message", (e) => {
+    const msg = JSON.parse(e.data);
+    const call = msg.id && settle(msg.id);
+    if (!call) return;
+    if (msg.error) call.reject(new Error(`${call.method} failed: ${msg.error.message}`));
+    else call.resolve(msg.result);
+  });
 }
-if (noJs) await send("Emulation.setScriptExecutionDisabled", { value: true });
-if (reducedMotion) {
-  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+
+/** Clicks or taps go to the middle of the first element matching the selector. */
+const centerOf = async (option, selector) => {
+  const center = await evaluate(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  })()`);
+  if (!center) throw new CheckFailure(`${option}: nothing matches ${selector}`);
+  return center;
+};
+
+/**
+ * Under --no-js the page has to scroll like a document. A page stuck on its first screen by `overflow: hidden` still
+ * has its full height, so --full captures all of it and looks fine: only scrolling shows the fault. This turns a real
+ * mouse wheel far enough to reach the bottom, then goes back to the top. Returns what is wrong, if anything.
+ */
+async function scrollProblem() {
+  const measure = () => evaluate("[window.scrollY, window.innerHeight, document.documentElement.scrollHeight]");
+  const [, viewport, height] = await measure();
+  if (height <= viewport) {
+    console.log(`scroll: the page fits the viewport (${height} px), nothing to scroll`);
+    return null;
+  }
+  await send("Input.dispatchMouseEvent", { type: "mouseWheel", x: w / 2, y: h / 2, deltaX: 0, deltaY: height });
+  let reached = 0;
+  for (let i = 0; i < 20 && reached + viewport < height - 1; i++) {
+    await sleep(100);
+    [reached] = await measure();
+  }
+  await evaluate("window.scrollTo(0, 0)");
+  if (reached + viewport < height - 1) {
+    return `scroll: the page is ${height} px tall, but a mouse wheel only moved it to ${reached} px in a ${viewport} px viewport: the rest cannot be reached`;
+  }
+  console.log(`scroll: the wheel reaches the bottom of the ${height} px page`);
+  return null;
 }
-await send("Page.enable");
-await send("Page.navigate", { url });
-await sleep(2000);
-if (hides.length) {
-  await send("Runtime.evaluate", {
-    expression: `(() => {
+
+/** The whole run. Returns the lines of what failed, empty when all is well. */
+async function shoot() {
+  await connect();
+  await send("Emulation.setDeviceMetricsOverride", { width: +w, height: +h, deviceScaleFactor: +dpr, mobile });
+  if (mobile) {
+    // Make `(pointer: coarse)` match, like a phone.
+    await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  }
+  if (noJs) await send("Emulation.setScriptExecutionDisabled", { value: true });
+  if (reducedMotion) {
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  }
+  await send("Page.enable");
+  const { errorText } = await send("Page.navigate", { url });
+  if (errorText) throw new Error(`could not load ${url}: ${errorText}`);
+  await sleep(2000);
+  if (hides.length) {
+    await evaluate(`(() => {
       const style = document.createElement("style");
       style.textContent = ${JSON.stringify(hides.map((h) => `${h} { display: none !important; }`).join("\n"))};
       document.head.append(style);
-    })()`,
-  });
-}
-
-for (const [key, ms] of holds) {
-  await send("Input.dispatchKeyEvent", { type: "keyDown", key });
-  await sleep(Number(ms));
-  await send("Input.dispatchKeyEvent", { type: "keyUp", key });
-  await sleep(600);
-}
-
-// Several --press keys go in order; all but the last wait 900 ms so a transition can finish.
-for (const [i, press] of presses.entries()) {
-  await send("Input.dispatchKeyEvent", { type: "keyDown", key: press, text: press.length === 1 ? press : undefined });
-  await send("Input.dispatchKeyEvent", { type: "keyUp", key: press });
-  await sleep(i === presses.length - 1 ? delay : 900);
-}
-
-if (tap) {
-  const { result: box } = await send("Runtime.evaluate", {
-    returnByValue: true,
-    expression: `(() => {
-      const el = document.querySelector(${JSON.stringify(tap)});
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return [r.left + r.width / 2, r.top + r.height / 2];
-    })()`,
-  });
-  if (!box.value) {
-    console.error(`--tap: nothing matches ${tap}`);
-    process.exit(1);
+    })()`);
   }
-  const [x, y] = box.value;
-  await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] });
-  await sleep(80);
-  await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await sleep(delay);
-}
 
-for (const selector of clicks) {
-  const { result: box } = await send("Runtime.evaluate", {
-    returnByValue: true,
-    expression: `(() => {
-      const el = document.querySelector(${JSON.stringify(selector)});
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return [r.left + r.width / 2, r.top + r.height / 2];
-    })()`,
-  });
-  if (!box.value) {
-    console.error(`--click: nothing matches ${selector}`);
-    process.exit(1);
+  for (const [key, ms] of holds) {
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key });
+    await sleep(Number(ms));
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key });
+    await sleep(600);
   }
-  const [x, y] = box.value;
-  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
-  await send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
-  await send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
-  await sleep(600);
-}
 
-const { result } = await send("Runtime.evaluate", {
-  returnByValue: true,
-  expression: `(() => {
+  // Several --press keys go in order; all but the last wait 900 ms so a transition can finish.
+  for (const [i, press] of presses.entries()) {
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: press, text: press.length === 1 ? press : undefined });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: press });
+    await sleep(i === presses.length - 1 ? delay : 900);
+  }
+
+  if (tap) {
+    const [x, y] = await centerOf("--tap", tap);
+    await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] });
+    await sleep(80);
+    await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await sleep(delay);
+  }
+
+  for (const selector of clicks) {
+    const [x, y] = await centerOf("--click", selector);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+    await sleep(600);
+  }
+
+  const canvasColors = await evaluate(`(() => {
     const c = document.querySelector("canvas");
     if (!c) return null;
     const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
     const colors = new Set();
     for (let i = 0; i < d.length; i += 4) colors.add(d[i] + "," + d[i + 1] + "," + d[i + 2] + "," + d[i + 3]);
     return [...colors];
-  })()`,
-});
-let capture = { format: "png" };
-if (full) {
-  // Resize the viewport to the whole document so the screenshot is the full page.
-  const { result: size2 } = await send("Runtime.evaluate", {
-    returnByValue: true,
-    expression: "[document.documentElement.scrollWidth, document.documentElement.scrollHeight]",
-  });
-  const [fw, fh] = size2.value;
-  await send("Emulation.setDeviceMetricsOverride", { width: fw, height: fh, deviceScaleFactor: +dpr, mobile });
-  await sleep(300);
-  capture = { format: "png" };
-}
-const { data } = await send("Page.captureScreenshot", capture);
-const file = join(outDir, `${name ?? `${w}x${h}${mobile ? "-mobile" : ""}`}.png`);
-writeFileSync(file, Buffer.from(data, "base64"));
+  })()`);
+  const failures = [];
+  if (noJs) {
+    const stuck = await scrollProblem();
+    if (stuck) failures.push(stuck);
+  }
+  if (full) {
+    // Resize the viewport to the whole document so the screenshot is the full page.
+    const [fw, fh] = await evaluate("[document.documentElement.scrollWidth, document.documentElement.scrollHeight]");
+    await send("Emulation.setDeviceMetricsOverride", { width: fw, height: fh, deviceScaleFactor: +dpr, mobile });
+    await sleep(300);
+  }
+  const { data } = await send("Page.captureScreenshot", { format: "png" });
+  const file = join(outDir, `${name ?? `${w}x${h}${mobile ? "-mobile" : ""}`}.png`);
+  const png = Buffer.from(data, "base64");
+  writeFileSync(file, png);
+  console.log(file);
 
-let pageFail = false;
-if (pageColors) {
-  // Decode the screenshot in the page and count its colors.
-  const { result: counted } = await send("Runtime.evaluate", {
-    returnByValue: true,
-    awaitPromise: true,
-    expression: `new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        const c = document.createElement("canvas");
-        c.width = img.width;
-        c.height = img.height;
-        const g = c.getContext("2d");
-        g.drawImage(img, 0, 0);
-        const d = g.getImageData(0, 0, c.width, c.height).data;
-        const counts = {};
-        for (let i = 0; i < d.length; i += 4) {
-          const k = d[i] + "," + d[i + 1] + "," + d[i + 2] + "," + d[i + 3];
-          counts[k] = (counts[k] || 0) + 1;
-        }
-        resolve({ total: c.width * c.height, counts });
-      };
-      img.src = "data:image/png;base64,${data}";
-    })`,
-  });
-  const { total, counts } = counted.value;
-  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-  const big = entries.filter(([, n]) => n / total > 0.005);
-  const stray = (exact ? entries : big).filter(([c]) => !ALLOWED.has(c));
-  const minor = entries.length - big.length;
-  console.log(
-    `page colors over 0.5%: ${big.map(([c, n]) => `${c} (${((n / total) * 100).toFixed(1)}%)`).join(" | ")}; ${minor} minor (antialiasing)`,
-  );
-  if (stray.length) {
-    console.error(`page has ${stray.length} stray color fill(s): ${stray.map(([c]) => c).join(" | ")}`);
-    pageFail = true;
-  } else console.log("page colors: ink and cream only (above 0.5%)");
+  if (pageColors) {
+    // Counted here, not in the page: under --no-js the page cannot decode an image, and the check used to wait forever.
+    const { total, counts } = countColors(png);
+    const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    const big = entries.filter(([, n]) => n / total > 0.005);
+    const stray = (exact ? entries : big).filter(([c]) => !ALLOWED.has(c));
+    const minor = entries.length - big.length;
+    console.log(
+      `page colors over 0.5%: ${big.map(([c, n]) => `${c} (${((n / total) * 100).toFixed(1)}%)`).join(" | ")}; ${minor} minor (antialiasing)`,
+    );
+    if (stray.length) {
+      failures.push(`page has ${stray.length} stray color fill(s): ${stray.map(([c]) => c).join(" | ")}`);
+    } else console.log("page colors: ink and cream only (above 0.5%)");
+  }
+  // Without JS nothing draws on the canvas, so there is nothing to check.
+  const extra = noJs ? [] : (canvasColors ?? []).filter((c) => !ALLOWED.has(c));
+  if (extra.length) {
+    failures.push(`canvas has ${extra.length} color(s) besides ink and cream: ${extra.slice(0, 5).join(" | ")}`);
+  } else if (noJs) console.log("canvas not checked (--no-js)");
+  else console.log(canvasColors ? "colors: ink and cream only" : "no canvas on this page");
+  return failures;
 }
-ws.close();
-chrome.kill();
 
-console.log(file);
-if (pageFail) process.exit(1);
-const extra = noJs ? [] : (result.value ?? []).filter((c) => !ALLOWED.has(c));
-if (extra.length) {
-  console.error(`canvas has ${extra.length} color(s) besides ink and cream: ${extra.slice(0, 5).join(" | ")}`);
-  process.exit(1);
+let code = 0;
+try {
+  const failures = await shoot();
+  for (const failure of failures) console.error(failure);
+  if (failures.length) code = 1;
+} catch (error) {
+  console.error(error instanceof CheckFailure ? error.message : `shoot: ${error.message}`);
+  code = error instanceof CheckFailure ? 1 : 3;
 }
-console.log(result.value ? "colors: ink and cream only" : "no canvas on this page");
+// Ask the browser to quit and give it a moment; the "exit" handler above kills it if it has not gone.
+if (!browserExited) {
+  chrome.kill();
+  await Promise.race([new Promise((resolve) => chrome.once("exit", resolve)), sleep(2000)]);
+}
+process.exit(code);
