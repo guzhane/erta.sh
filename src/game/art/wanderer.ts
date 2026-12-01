@@ -1,11 +1,12 @@
-// The old warrior: a medieval soldier in a round helm with a T-shaped visor, sitting on the left end of the fallen log
-// at the end of the forest, one hand on the sword planted in front of him and his shield leaning on the log behind
-// him. Generic medieval parts: an original character. He faces left, toward the street you came from. His speech bubble
-// is in src/data/forest.ts; here is only his picture and a tiny idle animation (a slow nod of the helm).
+// The old warrior: a medieval soldier in a round helm with a T-shaped visor, standing at the end of the forest beside
+// the fallen log, both hands on the grip of the sword planted in front of him and his kite shield standing on its
+// point against his back leg. Generic medieval parts: an original character. He faces left, toward the street you
+// came from. His speech bubble is in src/data/forest.ts; here is only his picture and a tiny idle animation (a slow nod
+// of the helm).
 //
-// He has to read at 1x, so he is built like the hero: a cream head on a solid ink body, a few large shapes and no
-// dither. The gaps matter as much as the shapes: the air under his arm, between the sword and his shin, and between
-// his back and the shield.
+// He has to read at 1x, so he is built like the hero and at the hero's height: a cream head on a solid ink body, a few
+// large shapes and no dither. The gaps matter as much as the shapes: the air between the sword and his body, between
+// his legs, and the line between his arm and his chest.
 
 import { WANDERER_X } from "../levels/outside.ts";
 import { CREAM, INK } from "../render/palette.ts";
@@ -18,59 +19,58 @@ export const palette: Record<string, string> = {
   e: INK, // the helm's shadow side (light comes from the left)
 };
 
-export const WANDERER_W = 36;
-// A 36x36 grid: the log's top edge is row 21, so he sits on rows 17 to 20 and his shin hangs down over the log's end.
-// Left to right: the sword (columns 0 to 5), his knee and shin (7 to 12), his body (14 to 25) and the shield (27 to 35).
+// A 27x34 grid, one row taller than the hero (the helm's crown), standing on the ground line. Left to right: the sword
+// planted in front of him (columns 0 to 5) with both hands on its grip, a gap of air, his body (5 to 17), and the kite
+// shield standing on its point against his back leg (18 to 26). The cream belt splits him into body and legs, the gap
+// between his legs and the cream line between arm and chest keep him from reading as one block, and the cream band on
+// his front knee is the pinecone's bandage.
 const REST: string[] = [
-  ".................KKKKK..............",
-  "...............KKfffffKK............",
-  "..............KfffffffffK...........",
-  "..............KffffffffeK...........",
-  "..............KffffffffeK...........",
-  "..............KKKKKKKffeK...........",
-  "..............KKKKKKKffeK...........",
-  "..............KffKKffffeK...........",
-  "..KK..........KffKKffffeK...........",
-  "..KK..........KffKKffffeK...........",
-  ".ccccc.........KfKKfffeK............",
-  ".cccccccc.......KKKKKKK.............",
-  "..KK..cccccc...ccccccccc............",
-  "..KK.....cccccccccccccccc...........",
-  "KKKKKK......ccccccccccccc...........",
-  "..KK...........cccccccccc...........",
-  "..KK...........cccccccccc...........",
-  "..KK....cccccccccccccccccc..........",
-  "..KK...ccccccccccccccccccc..........",
-  "..KK...ccccccccccccccccccc.KKKKKKKKK",
-  "..KK...ccccccccccccccccccc.KfffffffK",
-  "..KK...cccccc..............KfKKKKKfK",
-  "..KK....ccccc..............KfKKKKKfK",
-  "..KK....cfffc..............KfKKKKKfK",
-  "..KK....ccccc..............KfKfffKfK",
-  "..KK....cfffc..............KfKfffKfK",
-  "..KK....ccccc..............KfKfffKfK",
-  "..KK....ccccc..............KfKKKKKfK",
-  "..KK....ccccc..............KfKKKKKfK",
-  "..KK....ccccc..............KfKKKKKfK",
-  "..KK....ccccc..............KfKKKKKfK",
-  "..KK....ccccc...............KfKKKfK.",
-  "..KK....ccccc...............KffKffK.",
-  "..KK...cccccc................KfffK..",
-  "..KK.cccccccc.................KfK...",
-  "..KK.cccccccc..................K....",
+  "..........KKKKK............",
+  "........KKfffffKK..........",
+  ".......KfffffffffK.........",
+  ".......KffffffffeK.........",
+  ".......KKKKKKKffeK.........",
+  ".......KKKKKKKffeK.........",
+  ".......KffKKffffeK.........",
+  ".......KffKKffffeK.........",
+  ".......KffKKffffeK.........",
+  "........KfKKfffeK..........",
+  ".........KKKKKKK...........",
+  ".........ccccccc...........",
+  "......cccccccccccc.........",
+  ".....ccc.ccccccccc.........",
+  "..KK.ccc.ccccccccc.........",
+  "..KK.ccc.ccccccccc.........",
+  ".ccccccc.ccccccccc.........",
+  ".ccccccc.cccccccccKKKKKKKKK",
+  "KKKKKK...cccccccccKfffffffK",
+  "..KK.....cccccccccKfKKKKKfK",
+  "..KK.....cccccccccKfKKKKKfK",
+  "..KK....cffffffffcKfKKKKKfK",
+  "..KK...cccccccccccKfKfffKfK",
+  "..KK...cccccccccccKfKfffKfK",
+  "..KK...cccccccccccKfKfffKfK",
+  "..KK...cccccccccccKfKKKKKfK",
+  "..KK...cccc..cccc.KfKKKKKfK",
+  "..KK...cccc..cccc.KfKKKKKfK",
+  "..KK...cffc..cccc.KfKKKKKfK",
+  "..KK...cccc..cccc..KfKKKfK.",
+  "..KK...cccc..cccc..KffKffK.",
+  "..KK...cccc..cccc...KfffK..",
+  "..KK.cccccc.ccccc....KfK...",
+  "..KK.cccccc.ccccc.....K....",
 ];
+export const WANDERER_W = REST[0].length;
 export const WANDERER_H = REST.length;
-/** The column of the sprite that sits on the stop's x (the middle of his helm). */
-const ANCHOR_COL = 19;
+/** The column of the sprite that stands on the stop's x (the middle of his helm). */
+export const WANDERER_ANCHOR = 12;
 /** Where the top of his helm is, from the stop's x: the speech bubble points there. */
 export const WANDERER_HEAD_DX = 0;
 const HALO = 2;
-/** The log's top edge: below this row the halo is thinner, so the log's outline still shows round his legs. */
-const SEAT_ROW = 21;
 
 // Rows 0..HEAD_ROWS - 1 are the helm; columns from HEAD_LEFT on move when he nods (the sword and his arm do not).
-const HEAD_ROWS = 12;
-const HEAD_LEFT = 14;
+const HEAD_ROWS = 11;
+const HEAD_LEFT = 7;
 
 export type WandererFrame = "open" | "nod";
 
@@ -99,23 +99,17 @@ export function wandererRows(frame: WandererFrame): string[] {
   return rows;
 }
 
-// A two pixel cream halo round the sides and the top (not under him), so he stands out from the dark forest behind
-// him. From the log's top edge down it is one pixel wide and only sideways, so the log's outline still shows.
-function haloCells(reach: number, up: number) {
-  const cells: [number, number][] = [];
-  for (let dy = -up; dy <= 0; dy++)
-    for (let dx = -reach; dx <= reach; dx++) if (Math.abs(dx) + Math.abs(dy) <= HALO + 1) cells.push([dx, dy]);
-  return cells;
-}
-const ABOVE_SEAT = haloCells(HALO, HALO);
-const BELOW_SEAT = haloCells(1, 0);
-const halo: Halo = { color: CREAM, side: HALO, top: HALO, cells: (y) => (y >= SEAT_ROW ? BELOW_SEAT : ABOVE_SEAT) };
+// A two pixel cream halo round the sides and the top (not under him), so he stands out from the dark forest behind him.
+const HALO_CELLS: [number, number][] = [];
+for (let dy = -HALO; dy <= 0; dy++)
+  for (let dx = -HALO; dx <= HALO; dx++) if (Math.abs(dx) + Math.abs(dy) <= HALO + 1) HALO_CELLS.push([dx, dy]);
+const halo: Halo = { color: CREAM, side: HALO, top: HALO, cells: () => HALO_CELLS };
 
 const FRAMES: Record<WandererFrame, string[]> = { open: wandererRows("open"), nod: wandererRows("nod") };
 
 /**
- * Draws the old warrior sitting on the log, his boots on the ground. `offsetX` is the screen x of world x = 0,
- * `groundY` the screen y of the ground line. Draw him after the standing layer, so he is in front of the log.
+ * Draws the old warrior standing beside the log, his boots on the ground. `offsetX` is the screen x of world x = 0,
+ * `groundY` the screen y of the ground line. Draw him after the standing layer.
  */
 export function drawWanderer(
   ctx: CanvasRenderingContext2D,
@@ -125,5 +119,5 @@ export function drawWanderer(
   reducedMotion: boolean,
 ) {
   const img = sprite(FRAMES[wandererFrame(time, reducedMotion)], palette, halo);
-  ctx.drawImage(img, Math.round(offsetX + WANDERER_X - ANCHOR_COL) - HALO, Math.round(groundY) - img.height);
+  ctx.drawImage(img, Math.round(offsetX + WANDERER_X - WANDERER_ANCHOR) - HALO, Math.round(groundY) - img.height);
 }

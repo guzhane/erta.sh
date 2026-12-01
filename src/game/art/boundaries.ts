@@ -45,48 +45,53 @@ function fern(ctx: CanvasRenderingContext2D, x: number, groundY: number, height:
   }
 }
 
-// The log: a clean tube with an ink outline, two strokes of bark grain, a light shade (tone 2) along its bottom third,
-// a branch stub on top, and its cut face on the right, the end nearer the thicket. x is its left end. The old warrior
-// (art/wanderer.ts) sits on the left end with his shin over it and his shield against the middle, so the grain and the
-// stub are placed in the parts that show: under his seat, and between the shield and the cut face.
+// The fallen log, lying away from you into the thicket: its sawn end faces left, toward the path, as a round cream
+// face with growth rings and the pith, and its body runs right with bark along it (long broken strokes and a few
+// cracks), a dithered shade along its underside (light comes from the left), a broken branch stub on top and a ragged,
+// rounded far end. x is the left edge of the cut face.
 function log(ctx: CanvasRenderingContext2D, x: number, groundY: number, length: number, diameter: number) {
   const top = groundY - diameter;
-  const shadeFrom = top + Math.round((diameter * 2) / 3);
-  for (let px = x; px < x + length; px++) {
-    for (let y = top; y < groundY; y++) {
-      const edge = y === top || y === groundY - 1 || (px === x && y > top + 1 && y < groundY - 2);
-      ctx.fillStyle = edge || (y >= shadeFrom && inked(px, y, 2)) ? INK : CREAM;
-      ctx.fillRect(px, y, 1, 1);
-    }
-  }
-  // Bark grain: a few long horizontal strokes.
-  ctx.fillStyle = INK;
-  for (const [dx, dy, len] of [
-    [3, 5, 9],
-    [26, 4, 6],
-  ])
-    ctx.fillRect(x + dx, top + dy, len, 1);
-  // A broken branch stub on top.
-  ctx.fillRect(x + 28, top - 3, 2, 3);
-  ctx.fillRect(x + 29, top - 4, 2, 1);
-  // The cut face on the right end: a cream ellipse, a little taller than the body, with two growth rings and the pith.
-  const rx = 4;
-  const ry = Math.floor(diameter / 2);
-  const cx = x + length - rx - 1;
+  const ry = (diameter - 1) / 2;
+  const rx = Math.round(ry * 0.85);
+  const cx = x + rx;
   const cy = top + ry;
-  for (let dy = -ry; dy <= ry; dy++) {
-    const half = Math.round(rx * Math.sqrt(1 - (dy / (ry + 0.5)) ** 2));
-    for (let dx = -half; dx <= half; dx++) {
-      const d = Math.hypot(dx / rx, dy / ry);
-      const ink =
-        Math.abs(dx) === half ||
-        Math.round(d * 3) === 2 ||
-        (dx === 0 && dy === 0) ||
-        (Math.abs(dy) === ry && Math.abs(dx) < half);
-      ctx.fillStyle = ink ? INK : CREAM;
-      ctx.fillRect(cx + dx, cy + dy, 1, 1);
-    }
-  }
+  const right = x + length - 1;
+  // The body: the top and bottom edges taper into the far end, which is rounded and a little ragged.
+  const farEnd = (y: number) => right - Math.round(3 * ((y - cy) / ry) ** 2) - ((y - top) % 5 === 2 ? 1 : 0);
+  const inBody = (px: number, y: number) => y >= top && y < groundY && px >= cx && px <= farEnd(y);
+  const shadeFrom = top + Math.round(diameter * 0.6);
+  outlined(ctx, cx, top, right, groundY - 1, inBody, (px, y) => y >= shadeFrom && inked(px, y, y >= groundY - 3 ? 6 : 3));
+  // Bark: long lengthwise strokes that break and start again, following the round of the trunk. [dx from cx, dy, length]
+  ctx.fillStyle = INK;
+  const bark: [number, number, number][] = [
+    [9, 2, 7],
+    [19, 2, 12],
+    [12, 4, 5],
+    [24, 4, 4],
+    [8, 6, 9],
+    [20, 6, 6],
+    [29, 6, 6],
+    [13, 8, 10],
+    [26, 9, 5],
+  ];
+  for (const [dx, dy, len] of bark) ctx.fillRect(cx + dx, top + dy, Math.min(len, farEnd(top + dy) - (cx + dx) - 1), 1);
+  // A broken branch stub on top, leaning toward the far end, with its snapped tip in cream.
+  const sx = cx + 2;
+  ctx.fillRect(sx, top - 2, 3, 2);
+  ctx.fillRect(sx + 1, top - 4, 3, 2);
+  ctx.fillRect(sx + 2, top - 6, 3, 2);
+  ctx.fillStyle = CREAM;
+  ctx.fillRect(sx + 1, top - 1, 1, 1);
+  ctx.fillRect(sx + 2, top - 3, 1, 1);
+  ctx.fillRect(sx + 3, top - 5, 1, 1);
+  // The sawn end: a round cream face with a growth ring round the pith.
+  const inRing = (k: number) => (px: number, y: number) =>
+    ((px - cx) / (k * rx + 0.5)) ** 2 + ((y - cy) / (k * ry + 0.5)) ** 2 <= 1;
+  const inFace = inRing(1);
+  const inInner = inRing(0.5);
+  const ringEdge = (px: number, y: number) =>
+    inInner(px, y) && (!inInner(px - 1, y) || !inInner(px + 1, y) || !inInner(px, y - 1) || !inInner(px, y + 1));
+  outlined(ctx, x - 1, top, cx + rx + 1, groundY - 1, inFace, (px, y) => ringEdge(px, y) || (px === cx && y === cy));
 }
 
 // The end of the walk, x is world x = 0 on screen: a thicket of brambles, the log lying in front of it and ferns at its foot.
@@ -105,12 +110,12 @@ export function drawForestEnd(ctx: CanvasRenderingContext2D, x: number, groundY:
     [120, -9, 14, 8],
   ];
   for (const [dx, dy, rx, ry] of clumps) clump(ctx, e + dx, groundY + dy, rx, ry);
-  log(ctx, e + 15, groundY, 43, 15);
+  log(ctx, e + 34, groundY, 44, 15);
   for (const [dx, h, dir] of [
-    [62, 12, 1],
-    [70, 9, -1],
-    [84, 15, 1],
-    [92, 10, -1],
+    [80, 12, 1],
+    [87, 9, -1],
+    [96, 15, 1],
+    [104, 10, -1],
   ] as const)
     fern(ctx, e + dx, groundY, h, dir);
 }

@@ -190,7 +190,7 @@ test("every stop without a height is reachable without jumping; only the note ne
   const ground = STOPS.filter((stop) => stop.y === undefined);
   assert.ok(ground.length >= 8);
   for (const stop of ground) {
-    // The old warrior sits on the end log, past where the hero can stand: reached by walking to PLAY_MAX.
+    // The old warrior stands by the end log, past where the hero can stand: reached by walking to PLAY_MAX.
     const reach = stop.anchor === "npc" ? PLAY_MAX + STOP_RANGE : PLAY_MAX;
     assert.ok(stop.centerX >= PLAY_MIN && stop.centerX <= reach, `${stop.id} is walkable`);
     if (stop.anchor === "npc") assert.ok(stop.centerX - PLAY_MAX < STOP_RANGE, `${stop.id} is in range from the end`);
