@@ -5,7 +5,28 @@ import { fileURLToPath } from "node:url";
 import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
 import { defineConfig } from "astro/config";
+import { syncMisoPosts } from "./scripts/sync-miso-posts.mjs";
 import { checkCsp } from "./src/lib/csp.ts";
+
+/**
+ * Keeps src/data/miso-posts.ts in sync with src/content/blog/*.mdx before bundling so Miso's facts never drift.
+ * @returns {import("astro").AstroIntegration}
+ */
+function misoPostsSync() {
+  return {
+    name: "miso-posts-sync",
+    hooks: {
+      "astro:build:start": ({ logger }) => {
+        const { written, posts } = syncMisoPosts();
+        logger.info(
+          written
+            ? `synced ${posts.length} blog post(s) to src/data/miso-posts.ts`
+            : `src/data/miso-posts.ts is up to date (${posts.length} post(s))`,
+        );
+      },
+    },
+  };
+}
 
 /**
  * Fails the build if a built page has an inline script that the CSP in _headers does not list by hash (see src/lib/csp.ts).
@@ -35,7 +56,7 @@ function cspCheck() {
 // https://astro.build/config
 export default defineConfig({
   site: "https://erta.sh",
-  integrations: [mdx(), sitemap(), cspCheck()],
+  integrations: [misoPostsSync(), mdx(), sitemap(), cspCheck()],
   markdown: {
     // Shiki would paint code in many colors. Code blocks are styled in ink and cream by src/styles/page.css.
     syntaxHighlight: false,
