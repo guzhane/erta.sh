@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { profile } from "../data/profile.ts";
 import { miso, misoCharCount, misoTreatsLeft } from "../data/secrets.ts";
 import {
   askMiso,
@@ -8,6 +9,7 @@ import {
   MISO_TIMEOUT_MS,
   type MisoAllowlist,
   mapMisoResponse,
+  mockActionFromSearch,
   mockTreatsFromSearch,
   normalizeQuestion,
   validateAction,
@@ -98,6 +100,37 @@ test("mapMisoResponse maps 200 answers, actions, rate/cap limits, kill switch, a
     },
   );
 
+  // Default allowlist (MISO_ALLOWLIST) enforces allowed stops/pages when no custom allowlist is passed.
+  assert.deepEqual(mapMisoResponse(200, { answer: "Try Pinlet.", action: { type: "go_to_stop", target: "pinlet" } }), {
+    ok: true,
+    answer: "Try Pinlet.",
+    action: { type: "go_to_stop", target: "pinlet" },
+  });
+  assert.deepEqual(mapMisoResponse(200, { answer: "Use the computer.", action: { type: "go_to_stop", target: "computer" } }), {
+    ok: true,
+    answer: "Use the computer.",
+    action: { type: "go_to_stop", target: "computer" },
+  });
+  assert.deepEqual(mapMisoResponse(200, { answer: "Here is his CV.", action: { type: "open_page", target: profile.cv.href } }), {
+    ok: true,
+    answer: "Here is his CV.",
+    action: { type: "open_page", target: profile.cv.href },
+  });
+  for (const blocked of [
+    { type: "open_page", target: "https://evil.example/" },
+    { type: "open_page", target: "javascript:alert(1)" },
+    { type: "open_page", target: "/secret" },
+    { type: "go_to_stop", target: "intro" },
+    { type: "go_to_stop", target: "wanderer" },
+    { type: "go_to_stop", target: "exit" },
+    { type: "go_to_stop", target: "unknown-stop" },
+  ]) {
+    assert.deepEqual(mapMisoResponse(200, { answer: "Safe text.", action: blocked }), {
+      ok: true,
+      answer: "Safe text.",
+    });
+  }
+
   // Malformed or empty 200 payloads map to upstream error.
   for (const badBody of [null, undefined, "plain text", [], {}, { answer: "" }, { answer: "   " }, { answer: 42 }]) {
     assert.deepEqual(mapMisoResponse(200, badBody), {
@@ -184,6 +217,51 @@ test("isMockEnabled and mockTreatsFromSearch require dev mode and clamp valid ?t
   assert.equal(Object.is(neg, 0), true);
 });
 
+test("mockActionFromSearch requires dev mode and ?miso=mock, splits on first colon, and enforces MISO_ALLOWLIST", () => {
+  // Never active in production or without ?miso=mock.
+  assert.equal(mockActionFromSearch("?miso=mock&action=go_to_stop:pinlet", false), undefined);
+  assert.equal(mockActionFromSearch("?miso=mock&action=open_page:/resume/", false), undefined);
+  assert.equal(mockActionFromSearch("?action=go_to_stop:pinlet", true), undefined);
+  assert.equal(mockActionFromSearch("?miso=real&action=go_to_stop:pinlet", true), undefined);
+  assert.equal(mockActionFromSearch("?miso=mock", true), undefined);
+
+  // Valid allowlisted stop and page actions.
+  assert.deepEqual(mockActionFromSearch("?miso=mock&action=go_to_stop:pinlet", true), {
+    type: "go_to_stop",
+    target: "pinlet",
+  });
+  assert.deepEqual(mockActionFromSearch("?miso=mock&treats=2&action=go_to_stop:computer", true), {
+    type: "go_to_stop",
+    target: "computer",
+  });
+  assert.deepEqual(mockActionFromSearch("?miso=mock&action=open_page:/resume/", true), {
+    type: "open_page",
+    target: "/resume/",
+  });
+  assert.deepEqual(mockActionFromSearch(`?miso=mock&action=open_page:${profile.cv.href}`, true), {
+    type: "open_page",
+    target: profile.cv.href,
+  });
+
+  // Splits cleanly on first colon and strips external URLs, javascript:, invalid/non-showcase stops, or malformed syntax.
+  for (const search of [
+    "?miso=mock&action=",
+    "?miso=mock&action=nocolon",
+    "?miso=mock&action=:pinlet",
+    "?miso=mock&action=go_to_stop:",
+    "?miso=mock&action=go_to_stop:intro",
+    "?miso=mock&action=go_to_stop:wanderer",
+    "?miso=mock&action=go_to_stop:exit",
+    "?miso=mock&action=go_to_stop:unknown",
+    "?miso=mock&action=open_page:https://evil.example/",
+    "?miso=mock&action=open_page:javascript:alert(1)",
+    "?miso=mock&action=open_page:/blog/not-a-post/",
+    "?miso=mock&action=run_js:alert(1)",
+  ]) {
+    assert.equal(mockActionFromSearch(search, true), undefined, `expected undefined for ${search}`);
+  }
+});
+
 test("askMiso validates input locally before calling fetch", async () => {
   let called = false;
   const fetchFn: typeof fetch = async () => {
@@ -213,6 +291,28 @@ test("askMiso mock mode returns mockAnswer after delay and rejects with AbortErr
 
   const ok = await askMiso("What does Oguzhan build?", { mock: true, mockDelayMs: 5, fetchFn });
   assert.deepEqual(ok, { ok: true, answer: miso.mockAnswer });
+  assert.equal(fetched, false);
+
+  const okWithAction = await askMiso("Where is Pinlet?", {
+    mock: true,
+    mockDelayMs: 5,
+    mockAction: { type: "go_to_stop", target: "pinlet" },
+    fetchFn,
+  });
+  assert.deepEqual(okWithAction, {
+    ok: true,
+    answer: miso.mockAnswer,
+    action: { type: "go_to_stop", target: "pinlet" },
+  });
+
+  // Even in mock mode, off-allowlist mockAction is stripped by default MISO_ALLOWLIST.
+  const okWithBlockedAction = await askMiso("Open evil?", {
+    mock: true,
+    mockDelayMs: 5,
+    mockAction: { type: "open_page", target: "javascript:alert(1)" },
+    fetchFn,
+  });
+  assert.deepEqual(okWithBlockedAction, { ok: true, answer: miso.mockAnswer });
   assert.equal(fetched, false);
 
   const preAborted = new AbortController();

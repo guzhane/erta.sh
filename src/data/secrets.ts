@@ -14,6 +14,7 @@ export const miso = {
   inputLabel: "Ask Miso about Oguzhan or this site",
   askButton: "Ask (1 treat)",
   waiting: "Miso is chewing…",
+  showMe: "Show me",
   maxLength: 200,
   canned: {
     napping: "Mrrp. I was just napping. Ask me again in a moment.",

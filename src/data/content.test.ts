@@ -8,6 +8,7 @@ import { treatCounterLabel, treatCounterText, treatFoundAnnouncement } from "./l
 import { profile } from "./profile.ts";
 import { projects } from "./projects.ts";
 import { education } from "./resume.ts";
+import { miso } from "./secrets.ts";
 import { talks } from "./talks.ts";
 
 test("work stops follow the walk: Yonelis, Atolye15, Reyz", () => {
@@ -90,4 +91,8 @@ test("desktop Contact and Privacy notes have headings and non-empty lines", () =
   assert.equal(privacyNote.heading, "Privacy");
   assert.equal(privacyNote.lines.length, 3);
   for (const line of privacyNote.lines) assert.ok(line.trim().length > 0);
+});
+
+test("Miso copy includes Show me button label", () => {
+  assert.equal(miso.showMe, "Show me");
 });

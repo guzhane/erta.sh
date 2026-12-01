@@ -7,12 +7,14 @@ import { fileURLToPath } from "node:url";
 import {
   collectMisoPosts,
   parseMdxPost,
+  renderMisoPostSlugsModule,
   renderMisoPostsModule,
   stripMdxToPlainText,
   syncMisoPosts,
 } from "../../scripts/sync-miso-posts.mjs";
 import { contactNote, privacyNote } from "../data/desk.ts";
 import { jobs } from "../data/jobs.ts";
+import { misoPostSlugs } from "../data/miso-post-slugs.ts";
 import { type MisoPost, misoPosts } from "../data/miso-posts.ts";
 import { profile } from "../data/profile.ts";
 import { projects } from "../data/projects.ts";
@@ -21,6 +23,7 @@ import { talks } from "../data/talks.ts";
 import { OFFICE_PLAY_MAX, OFFICE_PLAY_MIN, OFFICE_STOPS } from "../game/levels/office.ts";
 import { PLAY_MAX, PLAY_MIN, STOPS } from "../game/levels/outside.ts";
 import { validateAction } from "../game/miso-client.ts";
+import * as misoAllowlist from "./miso-allowlist.ts";
 import {
   buildMisoKnowledge,
   buildMisoSystemInstruction,
@@ -33,13 +36,24 @@ import {
 
 const BLOG_DIR = fileURLToPath(new URL("../content/blog", import.meta.url));
 const MISO_POSTS_FILE = fileURLToPath(new URL("../data/miso-posts.ts", import.meta.url));
+const MISO_POST_SLUGS_FILE = fileURLToPath(new URL("../data/miso-post-slugs.ts", import.meta.url));
+const MISO_ALLOWLIST_FILE = fileURLToPath(new URL("./miso-allowlist.ts", import.meta.url));
 const MISO_KNOWLEDGE_FILE = fileURLToPath(new URL("./miso-knowledge.ts", import.meta.url));
 
-test("miso-knowledge.ts stays pure TypeScript with zero Node fs, Astro, or DOM references", () => {
-  const source = readFileSync(MISO_KNOWLEDGE_FILE, "utf8");
-  assert.doesNotMatch(source, /["']node:/);
-  assert.doesNotMatch(source, /["']astro:/);
-  assert.doesNotMatch(source, /\b(Date\.now|new Date|Math\.random|crypto\.randomUUID|window|document)\b/);
+test("miso-knowledge.ts and miso-allowlist.ts stay pure TypeScript, and miso-allowlist.ts avoids full post bodies", () => {
+  for (const file of [MISO_KNOWLEDGE_FILE, MISO_ALLOWLIST_FILE]) {
+    const source = readFileSync(file, "utf8");
+    assert.doesNotMatch(source, /["']node:/);
+    assert.doesNotMatch(source, /["']astro:/);
+    assert.doesNotMatch(source, /\b(Date\.now|new Date|Math\.random|crypto\.randomUUID|window|document)\b/);
+  }
+  const allowlistSource = readFileSync(MISO_ALLOWLIST_FILE, "utf8");
+  assert.doesNotMatch(allowlistSource, /miso-posts\.ts/);
+  assert.doesNotMatch(allowlistSource, /@google\/genai/);
+  assert.ok(allowlistSource.includes("../data/miso-post-slugs.ts"));
+  assert.equal(misoAllowlist.MISO_ALLOWLIST, MISO_ALLOWLIST);
+  assert.equal(misoAllowlist.STOP_TARGETS, STOP_TARGETS);
+  assert.equal(misoAllowlist.PAGE_TARGETS, PAGE_TARGETS);
 });
 
 test("buildMisoKnowledge and buildMisoSystemInstruction are byte-stable across invocations", () => {
@@ -144,15 +158,22 @@ test("buildMisoSystemInstruction covers persona, safety rules, profile, jobs, pr
   for (const page of PAGE_TARGETS) assert.ok(instruction.includes(page));
 });
 
-test("src/data/miso-posts.ts matches src/content/blog/*.mdx byte for byte", () => {
+test("src/data/miso-posts.ts and src/data/miso-post-slugs.ts match src/content/blog/*.mdx byte for byte", () => {
   const mdxFiles = readdirSync(BLOG_DIR).filter((name) => name.endsWith(".mdx"));
   assert.ok(mdxFiles.length >= 2);
 
   const collected = collectMisoPosts(BLOG_DIR);
   assert.deepEqual(misoPosts, collected);
+  assert.deepEqual(
+    misoPostSlugs,
+    collected.map((post) => post.slug),
+  );
 
   const onDisk = readFileSync(MISO_POSTS_FILE, "utf8");
   assert.equal(onDisk, renderMisoPostsModule(collected));
+
+  const slugsOnDisk = readFileSync(MISO_POST_SLUGS_FILE, "utf8");
+  assert.equal(slugsOnDisk, renderMisoPostSlugsModule(collected));
 
   // Verify every non-draft MDX file on disk has a matching entry with intact readable prose.
   for (const file of mdxFiles) {
@@ -239,15 +260,27 @@ const tag = "<KeepMe />";
 
     const first = syncMisoPosts({ blogDir, outFile });
     assert.equal(first.written, true);
+    assert.equal(first.postsWritten, true);
+    assert.equal(first.slugsWritten, true);
+    assert.equal(first.slugsPath, join(dir, "out", "miso-post-slugs.ts"));
     assert.deepEqual(
       first.posts.map((p) => p.slug),
       ["alpha-post", "beta-post", "older-post"],
     );
     assert.equal(first.posts[1]?.summary, "Beta description");
+    assert.equal(readFileSync(first.slugsPath, "utf8"), renderMisoPostSlugsModule(first.posts));
 
     const second = syncMisoPosts({ blogDir, outFile });
     assert.equal(second.written, false);
+    assert.equal(second.postsWritten, false);
+    assert.equal(second.slugsWritten, false);
     assert.deepEqual(second.posts, first.posts);
+
+    rmSync(first.slugsPath);
+    const third = syncMisoPosts({ blogDir, outFile });
+    assert.equal(third.written, true);
+    assert.equal(third.postsWritten, false);
+    assert.equal(third.slugsWritten, true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

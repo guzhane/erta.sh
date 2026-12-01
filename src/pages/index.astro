@@ -10,7 +10,7 @@ import { wanderer } from "../data/forest.ts";
 import { intro, pageIntro } from "../data/intro.ts";
 import { currentJob } from "../data/jobs.ts";
 import { profile } from "../data/profile.ts";
-import { cat } from "../data/secrets.ts";
+import { cat, miso } from "../data/secrets.ts";
 import { OFFICE_STOPS } from "../game/levels/office.ts";
 import { STOPS } from "../game/levels/outside.ts";
 import { jsonLd } from "../lib/jsonLd.ts";
@@ -107,6 +107,7 @@ const person = {
 					<div data-miso-bubble-body>
 						{cat.lines.map((line) => <p>{line}</p>)}
 					</div>
+					<button type="button" class="bubble-action" data-miso-action hidden>{miso.showMe}</button>
 				</article>
 			</section>
 
@@ -531,6 +532,52 @@ const person = {
 
 	.bubble p:last-child {
 		margin-bottom: 0;
+	}
+
+	.bubble-action {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		max-width: 100%;
+		margin-top: 8px;
+		padding: 4px 12px;
+		border: 2px solid var(--ink);
+		border-radius: 0;
+		appearance: none;
+		-webkit-appearance: none;
+		background: var(--ink);
+		color: var(--cream);
+		font: inherit;
+		line-height: 1.1;
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	.bubble-action[hidden] {
+		display: none;
+	}
+
+	.bubble-action::selection {
+		background: var(--cream);
+		color: var(--ink);
+	}
+
+	.bubble-action:focus-visible {
+		outline: 2px solid var(--ink);
+		outline-offset: 2px;
+	}
+
+	@media (hover: hover) {
+		.bubble-action:hover {
+			background: var(--cream);
+			color: var(--ink);
+		}
+	}
+
+	.bubble-action:active {
+		background: var(--cream);
+		color: var(--ink);
 	}
 
 	@media (prefers-reduced-motion: reduce) {

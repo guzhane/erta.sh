@@ -2,13 +2,14 @@
 // Pure + async (no DOM references) so it runs directly under node --test.
 
 import { MISO_MAX_QUESTION_LENGTH, miso } from "../data/secrets.ts";
+import { MISO_ALLOWLIST, type MisoAllowlist } from "../lib/miso-allowlist.ts";
 import { TREAT_COUNT } from "./treats.ts";
 
 export const MISO_TIMEOUT_MS = 15_000;
 export const MAX_QUESTION_LENGTH = MISO_MAX_QUESTION_LENGTH;
 
 export type MisoAction = { type: "go_to_stop" | "open_page"; target: string };
-export type MisoAllowlist = { stops: ReadonlySet<string>; pages: ReadonlySet<string> };
+export type { MisoAllowlist };
 export type MisoFailureReason = "rate" | "cap" | "off" | "upstream" | "bad_input" | "network" | "timeout";
 
 export type MisoResult =
@@ -18,6 +19,7 @@ export type MisoResult =
 export type AskMisoOptions = {
   mock?: boolean;
   mockDelayMs?: number;
+  mockAction?: MisoAction;
   signal?: AbortSignal;
   fetchFn?: typeof fetch;
   timeoutMs?: number;
@@ -57,7 +59,7 @@ export function validateAction(raw: unknown, allowlist?: MisoAllowlist): MisoAct
 }
 
 /** Maps an HTTP status and parsed JSON body from `/api/miso` to a safe result or canned error line. */
-export function mapMisoResponse(status: number, body: unknown, allowlist?: MisoAllowlist): MisoResult {
+export function mapMisoResponse(status: number, body: unknown, allowlist: MisoAllowlist = MISO_ALLOWLIST): MisoResult {
   const record = isRecord(body) ? body : null;
 
   if (status === 200) {
@@ -98,6 +100,18 @@ export function mockTreatsFromSearch(search: string, isDev: boolean): number | n
   return clamped === 0 ? 0 : clamped;
 }
 
+/** Dev-only `?action=<type>:<target>` seed when `?miso=mock` is active, validated against `MISO_ALLOWLIST`. */
+export function mockActionFromSearch(search: string, isDev: boolean): MisoAction | undefined {
+  if (!isMockEnabled(search, isDev)) return undefined;
+  const raw = new URLSearchParams(search).get("action");
+  if (!raw) return undefined;
+  const sep = raw.indexOf(":");
+  if (sep <= 0) return undefined;
+  const type = raw.slice(0, sep);
+  const target = raw.slice(sep + 1);
+  return validateAction({ type, target }, MISO_ALLOWLIST);
+}
+
 function waitWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
   if (signal?.aborted) return Promise.reject(createAbortError());
   return new Promise((resolve, reject) => {
@@ -127,9 +141,11 @@ export async function askMiso(question: string, options: AskMisoOptions = {}): P
   const normalized = normalizeQuestion(question);
   if (!normalized) return fail("bad_input");
 
+  const allowlist = options.allowlist ?? MISO_ALLOWLIST;
   if (options.mock) {
     await waitWithSignal(options.mockDelayMs ?? 300, signal);
-    return mapMisoResponse(200, { answer: miso.mockAnswer }, options.allowlist);
+    const body = options.mockAction ? { answer: miso.mockAnswer, action: options.mockAction } : { answer: miso.mockAnswer };
+    return mapMisoResponse(200, body, allowlist);
   }
 
   const fetchFn = options.fetchFn ?? fetch;
@@ -165,7 +181,7 @@ export async function askMiso(question: string, options: AskMisoOptions = {}): P
       if (requestController.signal.aborted) throw createAbortError();
       body = null;
     }
-    return mapMisoResponse(response.status, body, options.allowlist);
+    return mapMisoResponse(response.status, body, allowlist);
   })();
   // Prevent unhandled rejection warnings if timeout/abort wins the race before `fetchWork` settles.
   fetchWork.catch(() => {});

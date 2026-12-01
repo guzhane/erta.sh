@@ -1,6 +1,7 @@
 // Scenes: the street outside and the office inside are two level definitions behind one small state machine.
 // Pure data and logic (no DOM), so it can be tested; drawing lives in src/game/scenes/.
 
+import { MISO_ALLOWLIST } from "../../lib/miso-allowlist.ts";
 import type { Platform } from "../engine/physics.ts";
 import type { TreatSpot } from "../treats.ts";
 import {
@@ -93,6 +94,16 @@ export const LEVELS: Readonly<Record<SceneId, Level>> = {
 
 export function arrivalX(from: SceneId, to: SceneId): number {
   return LEVELS[to].arrivals[from] ?? LEVELS[to].startX;
+}
+
+/** Resolves an allowlisted showcase stop ID (`STOP_TARGETS`) to its scene and standing x coordinate, or `null`. */
+export function resolveStopTarget(stopId: string): { scene: SceneId; x: number } | null {
+  if (!MISO_ALLOWLIST.stops.has(stopId)) return null;
+  for (const scene of ["outside", "office"] as const) {
+    const stop = LEVELS[scene].stops.find((entry) => entry.id === stopId);
+    if (stop) return { scene, x: stop.centerX };
+  }
+  return null;
 }
 
 /** Platform treats cannot be grabbed while standing on the ground (e.g. walking past the talks stage podium). */
