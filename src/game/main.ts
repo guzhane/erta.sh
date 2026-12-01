@@ -23,7 +23,15 @@ import {
   promptVisible,
 } from "./engine/interaction.ts";
 import { type KeyAction, routeKey } from "./engine/keys.ts";
-import { type Layout, layoutFor, outgrows, resolutionQuery } from "./engine/layout.ts";
+import {
+  type Layout,
+  layoutFor,
+  type ResizeSizes,
+  resizeWork,
+  resolutionQuery,
+  TOUCH_BAND_MIN,
+  type Viewport,
+} from "./engine/layout.ts";
 import { activeStop, cameraForPlayer, jumpHeld, movementDirection, updateMovementKeys } from "./engine/movement.ts";
 import { frameWork } from "./engine/pause.ts";
 import { advancePlayer, clearControlIntent, createPlayer, type PlayerState } from "./engine/physics.ts";
@@ -148,31 +156,45 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   let zoom: Zoom | null = null;
   let desktopOpen = false;
   const touch = touchRoot ? setupTouchControls(touchRoot, open) : undefined;
+  const coarsePointer = window.matchMedia("(pointer: coarse)");
 
-  let sized = { w: 0, h: 0, dpr: 0 };
+  // The window everything was built for, and the one the canvas covers (larger while a grown window waits to settle).
+  let sizes: ResizeSizes = { baked: { w: 0, h: 0, dpr: 0 }, canvas: { w: 0, h: 0, dpr: 0 } };
   // While the game is paused (engine/pause.ts) a frame is drawn only when this is set, or when the camera moved.
   let stale = true;
   let drawnOffsetX = Number.NaN;
 
-  function resize(force = false) {
-    const dpr = window.devicePixelRatio || 1;
-    if (!force && sized.w === window.innerWidth && sized.h === window.innerHeight && sized.dpr === dpr) return;
-    sized = { w: window.innerWidth, h: window.innerHeight, dpr };
-    layout = layoutFor(level, window.innerWidth * dpr, window.innerHeight * dpr);
-    const { scale, W, H, artY } = layout;
+  function viewport(): Viewport {
+    return { w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio || 1 };
+  }
 
+  // Lays the level out for the window now and sizes the canvas to it, which clears it: the next frame draws, paused or not.
+  function sizeCanvas(now: Viewport) {
+    // The touch buttons (shown for a coarse pointer, see pages/index.astro) need room under the ground line.
+    const minBand = touchRoot && coarsePointer.matches ? TOUCH_BAND_MIN * now.dpr : 0;
+    layout = layoutFor(level, now.w * now.dpr, now.h * now.dpr, minBand);
+    const { scale, W, H } = layout;
     canvas.width = W;
     canvas.height = H;
-    canvas.style.width = `${(W * scale) / dpr}px`;
-    canvas.style.height = `${(H * scale) / dpr}px`;
+    canvas.style.width = `${(W * scale) / now.dpr}px`;
+    canvas.style.height = `${(H * scale) / now.dpr}px`;
     ctx.imageSmoothingEnabled = false;
+    sizes = { ...sizes, canvas: now };
+    cameraX = cameraForPlayer(player.x, facing, W, level.worldW, true, cameraX, 0);
+    stale = true;
+  }
+
+  function resize(force = false) {
+    const now = viewport();
+    if (!force && !resizeWork(sizes, now, "settled").bake) return;
+    sizeCanvas(now);
+    sizes = { baked: now, canvas: now };
+    const { scale, W, H, artY } = layout;
     const groundBand = H - (artY + level.groundY);
     // Only the scene on screen: the layout is this level's, and the other scene is resized when its door is used.
     art[level.id].resize(W, H, groundBand);
     // The touch buttons live in this band below the ground line (CSS pixels).
-    document.documentElement.style.setProperty("--ground-band", `${Math.round((groundBand * scale) / dpr)}px`);
-    cameraX = cameraForPlayer(player.x, facing, W, level.worldW, true, cameraX, 0);
-    stale = true;
+    document.documentElement.style.setProperty("--ground-band", `${Math.round((groundBand * scale) / now.dpr)}px`);
   }
 
   // Screen x of world x = 0.
@@ -596,22 +618,18 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     resizeTimer = setTimeout(resize, RESIZE_DEBOUNCE_MS);
   }
   // A window that grew would show a bare strip beside the old canvas until then. So the canvas takes the new size at
-  // once and the scenes draw with the layers they have; `sized` is left alone, so the resize above still rebuilds them.
+  // once and the scenes draw with the layers they have (behind a panel too); the resize above still rebuilds them, also
+  // when the window is back at the baked size by then, because the canvas is not.
   function coverGrowth() {
-    if (!outgrows(sized, window.innerWidth, window.innerHeight)) return;
-    const dpr = window.devicePixelRatio || 1;
-    layout = layoutFor(level, window.innerWidth * dpr, window.innerHeight * dpr);
-    canvas.width = layout.W;
-    canvas.height = layout.H;
-    canvas.style.width = `${(layout.W * layout.scale) / dpr}px`;
-    canvas.style.height = `${(layout.H * layout.scale) / dpr}px`;
-    ctx.imageSmoothingEnabled = false;
-    cameraX = cameraForPlayer(player.x, facing, layout.W, level.worldW, true, cameraX, 0);
+    const now = viewport();
+    if (resizeWork(sizes, now, "event").canvas) sizeCanvas(now);
   }
   window.addEventListener("resize", () => {
     coverGrowth();
     resizeSoon();
   });
+  // The touch buttons come and go with a coarse pointer (a tablet's keyboard or mouse attached), and with them their band.
+  coarsePointer.addEventListener("change", () => resize(true));
   // The pixel ratio can change with no resize event (another monitor, page zoom). The query is for one ratio, so it is
   // made again after each change.
   function watchPixelRatio() {

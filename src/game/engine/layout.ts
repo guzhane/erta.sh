@@ -44,11 +44,18 @@ export type Layout = {
   artY: number;
 };
 
+// The touch buttons' band below the ground line must be at least this tall (CSS pixels) to hold them clear of the
+// street: the smallest button (44) plus 12 above and below, the minimum height of `.touch` in pages/index.astro.
+export const TOUCH_BAND_MIN = 68;
+
 /**
  * `deviceW` and `deviceH` are the window's size in device pixels. The street is scaled so at least MIN_VIEW_W art
  * pixels show; the office is scaled down further on narrow screens so the whole room (door to plant) fits.
+ * `minBand` (device pixels) is the least ground band under a street's ground line: with touch buttons on a short
+ * landscape screen the ground is lifted (cutting the top of the sky) so they sit in it. A room ignores it, since the
+ * buttons sit beside its centred box.
  */
-export function layoutFor(scene: LayoutScene, deviceW: number, deviceH: number): Layout {
+export function layoutFor(scene: LayoutScene, deviceW: number, deviceH: number, minBand = 0): Layout {
   let scale = Math.max(1, Math.floor(Math.min(deviceW / MIN_VIEW_W, deviceH / MIN_VIEW_H)));
   if (scene.id === "office") scale = Math.max(1, Math.min(scale, Math.floor(deviceW / scene.worldW)));
   const W = Math.ceil(deviceW / scale);
@@ -57,7 +64,8 @@ export function layoutFor(scene: LayoutScene, deviceW: number, deviceH: number):
   // The ground line sits at `ratio` of the height, but that may cut off only as many rows of the world's top as the
   // screen is taller or shorter than the world. So a screen shorter than the world keeps the world's bottom at its own
   // bottom, and as the height grows past the world's the ground rises to the ratio line a row at a time: it never jumps.
-  const artY = Math.max(Math.round(H * ratio) - scene.groundY, Math.min(H - scene.worldH, scene.worldH - H));
+  const fitted = Math.max(Math.round(H * ratio) - scene.groundY, Math.min(H - scene.worldH, scene.worldH - H));
+  const artY = Math.min(fitted, H - Math.ceil(minBand / scale) - scene.groundY);
   if (scene.roomH !== undefined) {
     // A room sits in the middle of the screen instead: as much backdrop above its ceiling as below its bottom wall.
     const ground = Math.min(Math.round((H + scene.roomH - (scene.roomFloor ?? 0)) / 2), H - MIN_ROOM_FLOOR);
@@ -74,6 +82,41 @@ export function groundLine(scene: LayoutScene, layout: Layout): number {
 /** Whether a window now `w` by `h` CSS pixels shows more than the canvas, sized for `sized`, covers. */
 export function outgrows(sized: { w: number; h: number }, w: number, h: number): boolean {
   return w > sized.w || h > sized.h;
+}
+
+/** A window's size in CSS pixels and its device pixel ratio. */
+export type Viewport = { w: number; h: number; dpr: number };
+
+export type ResizeSizes = {
+  /** The window the layout, the scenes' layers and `--ground-band` were last built for. */
+  baked: Viewport;
+  /** The window the canvas is sized for now: `baked`, or larger after a resize event covered a window that grew. */
+  canvas: Viewport;
+};
+
+export type ResizeWork = {
+  /** Size the canvas (and the layout it draws with) for the window now. */
+  canvas: boolean;
+  /** Rebuild everything for the window now: the layout, the canvas, the scenes' layers and the ground band. */
+  bake: boolean;
+  /** Draw a frame even while paused: sizing a canvas clears it. */
+  redraw: boolean;
+};
+
+/**
+ * What a resize needs. On each resize `"event"` only a window that grew past the canvas is worth work, and only the
+ * canvas: it must cover the window at once, while the layers wait. Once the resizes have `"settled"`, everything is
+ * rebuilt if the window or the canvas differs from what was baked: a window that grew and came back inside the wait
+ * matches the bakes, but its canvas is still the grown one.
+ */
+export function resizeWork(sizes: ResizeSizes, now: Viewport, when: "event" | "settled"): ResizeWork {
+  if (when === "event") {
+    const grew = outgrows(sizes.canvas, now.w, now.h);
+    return { canvas: grew, bake: false, redraw: grew };
+  }
+  const same = (a: Viewport, b: Viewport) => a.w === b.w && a.h === b.h && a.dpr === b.dpr;
+  const changed = !same(now, sizes.baked) || !same(sizes.canvas, sizes.baked);
+  return { canvas: changed, bake: changed, redraw: changed };
 }
 
 /**

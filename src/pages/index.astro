@@ -326,6 +326,14 @@ const person = {
 		-webkit-touch-callout: none;
 	}
 
+	/* On a phone held sideways the game lifts the street's ground line so the band holds 44px buttons (engine/layout.ts,
+	   TOUCH_BAND_MIN). The office's band is taller, so there the cap keeps the buttons beside the centred room. */
+	@media (orientation: landscape) and (max-height: 480px) {
+		.touch {
+			--size: clamp(44px, min(calc(var(--ground-band, 120px) - 32px), calc((100vw - 88px) / 4)), 56px);
+		}
+	}
+
 	.touch.is-paused {
 		visibility: hidden;
 	}
