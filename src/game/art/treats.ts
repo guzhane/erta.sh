@@ -1,16 +1,16 @@
 // Collectible cat treats: a small fish-shaped biscuit that bobs by 1 px above platforms and the floor.
 
-import { CREAM, INK } from "../render/palette.ts";
+import { CREAM, INK, MISO_ORANGE, TREAT_GOLD } from "../render/palette.ts";
 import { sprite, thinHalo } from "../render/sprite.ts";
 import type { TreatSpot } from "../treats.ts";
 
-const palette = { K: INK, c: CREAM };
+const palette = { K: INK, b: TREAT_GOLD, o: MISO_ORANGE };
 
-// 7x4 fish-shaped biscuit facing left: rounded head, ink eye, cream filling, and forked tail.
+// 7x4 fish-shaped biscuit facing left: rounded head, ink eye, golden-orange baked fill, and forked tail.
 const TREAT_SPRITE = [
   ".KKK..K", // top outline and upper tail fork
-  "KcKcKK.", // head, eye, and tail base
-  "KcccKK.", // cream belly and tail base
+  "KbKbKK.", // lit golden head, ink eye, golden back, tail base
+  "KbooKK.", // lit front belly, baked orange underside, tail base
   ".KKK..K", // bottom outline and lower tail fork
 ];
 

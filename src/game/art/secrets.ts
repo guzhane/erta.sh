@@ -3,74 +3,57 @@
 
 import type { Platform } from "../engine/physics.ts";
 import { PILES, PLATFORMS } from "../levels/outside.ts";
-import { inked } from "../render/dither.ts";
-import { CREAM, INK } from "../render/palette.ts";
+import { INK, MISO_GREY, MISO_ORANGE, MISO_SHADE, TREAT_GOLD } from "../render/palette.ts";
 import { sprite } from "../render/sprite.ts";
 import { drawPile } from "./crates.ts";
 
-const palette = { K: INK, e: CREAM };
+const palette = { K: INK, g: MISO_GREY, s: MISO_SHADE, o: MISO_ORANGE, b: TREAT_GOLD };
 
-// Fills coat placeholders in a sprite mask with ordered Bayer dither (`g` lit grey, `s` shaded back/rump),
-// keeping outlines (`K`), eyes (`e`), and transparency (`.`) untouched.
-const COAT_TONE = 8;
-const SHADE_TONE = 10;
-function ditherCat(mask: readonly string[]): string[] {
-  return mask.map((row, y) =>
-    [...row]
-      .map((ch, x) => {
-        if (ch === "g") return inked(x, y, COAT_TONE) ? "K" : "e";
-        if (ch === "s") return inked(x, y, SHADE_TONE) ? "K" : "e";
-        return ch;
-      })
-      .join(""),
-  );
-}
-
-// Miso, a grey Scottish fold facing left, 20x12, lying on the roof line: round crown with folded-flat ears,
-// dithered grey coat inside a 1px ink outline, and big cream eyes when awake (closed dark lines when asleep).
-const CAT_ASLEEP = ditherCat([
+// Miso, a grey Scottish fold facing left, 20x12, lying on the roof line: round crown with folded-down shaded ears,
+// grey and shaded coat inside a 1px ink outline, and bright orange eyes when awake (closed dark lines when asleep).
+const CAT_ASLEEP = [
   "...KKKKK............",
   ".KKgggggKK..........",
-  "KgKgggggKgK.........",
+  "KsKgggggKsK.........",
   "KKgggggggKK.........",
   "KgggggggggK.........",
   "KggggggggggKKKKK....",
-  "KeKKegeKKeKgggssKK..",
-  ".KgeeKeegKgggssssK..",
+  "KgKKgggKKgKgggssKK..",
+  ".KgggKgggKgggssssK..",
   ".KggggggKssssssssK..",
   "..KKKKKKsssssssssKK.",
   ".KggggggssssssssssKK",
   ".KKKKKKKKKKKKKKKKKKK",
-]);
-const CAT_AWAKE_A = ditherCat([
+];
+const CAT_AWAKE_A = [
   "...KKKKK............",
   ".KKgggggKK..........",
-  "KgKgggggKgK.........",
+  "KsKgggggKsK.........",
   "KKgggggggKK.........",
   "KKKggggKKgK.........",
-  "KeeKggKeeKgKKKKK....",
-  "KeeKggKeeKggggssKK..",
+  "KboKggKboKgKKKKK....",
+  "KooKggKooKggggssKK..",
   ".KKggKgKKggggssssK..",
   ".KggggggKssssssssK..",
   "..KKKKKKsssssssssKK.",
   ".KggggggssssssssssKK",
   ".KKKKKKKKKKKKKKKKKKK",
-]);
+];
 // Same cat with the tail flicked up.
-const CAT_AWAKE_B = ditherCat([
+const CAT_AWAKE_B = [
   "...KKKKK............",
   ".KKgggggKK.....KK...",
-  "KgKgggggKgK.....KK..",
+  "KsKgggggKsK.....KK..",
   "KKgggggggKK......KK.",
   "KKKggggKKgK.......K.",
-  "KeeKggKeeKgKKKKK..K.",
-  "KeeKggKeeKggggssKK.K",
+  "KboKggKboKgKKKKK..K.",
+  "KooKggKooKggggssKK.K",
   ".KKggKgKKggggssssKKK",
   ".KggggggKssssssssK..",
   "..KKKKKKsssssssssK..",
   ".KggggggsssssssssK..",
   ".KKKKKKKKKKKKKKKKK..",
-]);
+];
 // A tiny "z" over the sleeper, every other beat.
 const Z = ["KKK", "..K", ".K.", "KKK"];
 

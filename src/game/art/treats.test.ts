@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CREAM, INK } from "../render/palette.ts";
+import { INK, MISO_ORANGE, TREAT_GOLD } from "../render/palette.ts";
 import { drawTreats, TREAT_H, TREAT_W, treatBob, treatSprites } from "./treats.ts";
 
 test("treatBob is always 0 with reduced motion and alternates 0/1 in whole pixels otherwise", () => {
@@ -15,7 +15,7 @@ test("treatBob is always 0 with reduced motion and alternates 0/1 in whole pixel
   assert.equal(treatBob(1.5, false), 1);
 });
 
-test("treat sprite is a 7x4 fish biscuit with a closed ink outline around cream pixels", () => {
+test("treat sprite is a 7x4 fish biscuit with a closed ink outline around golden-orange pixels", () => {
   assert.equal(treatSprites.grids.length, 1);
   const [grid] = treatSprites.grids;
   assert.equal(grid.length, 4);
@@ -23,14 +23,14 @@ test("treat sprite is a 7x4 fish biscuit with a closed ink outline around cream 
   assert.equal(TREAT_W, 7);
   for (const row of grid) assert.equal(row.length, 7);
 
-  assert.deepEqual(treatSprites.palette, { K: INK, c: CREAM });
+  assert.deepEqual(treatSprites.palette, { K: INK, b: TREAT_GOLD, o: MISO_ORANGE });
   const joined = grid.join("");
-  assert.ok(joined.includes("K") && joined.includes("c"));
+  assert.ok(joined.includes("K") && joined.includes("b") && joined.includes("o"));
 
-  // Every interior cream pixel must be enclosed by non-transparent pixels on all 4 cardinal sides.
+  // Every interior golden/orange pixel must be enclosed by non-transparent pixels on all 4 cardinal sides.
   for (let y = 0; y < grid.length; y++) {
     for (let x = 0; x < grid[y].length; x++) {
-      if (grid[y][x] !== "c") continue;
+      if (grid[y][x] !== "b" && grid[y][x] !== "o") continue;
       for (const [dx, dy] of [
         [1, 0],
         [-1, 0],
