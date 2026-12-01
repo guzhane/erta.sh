@@ -15,6 +15,20 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
   { name: "cv", label: "Download CV", href: profile.cv.href, download: profile.cv.filename },
   { name: "contact", label: "Contact", window: "contact-window" },
 ];
+// A cream arrow with an ink outline that bobs under "Shut down", so the way out of the desktop is easy to find.
+const EXIT_ARROW = [
+  ".....K.....",
+  "....KeK....",
+  "...KeeeK...",
+  "..KeeeeeK..",
+  ".KeeeeeeeK.",
+  "KKKKeeeKKKK",
+  "...KeeeK...",
+  "...KeeeK...",
+  "...KeeeK...",
+  "...KeeeK...",
+  "...KKKKK...",
+];
 ---
 
 <div class="desktop" id="desktop">
@@ -22,7 +36,16 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
     <span class="menu-label">erta.sh</span>
     <span class="menu-spacer"></span>
     <span class="clock"><span class="sr-only">Local time </span><time id="desktop-clock">--:--</time></span>
-    <button class="shutdown" type="button" id="desktop-shutdown">Shut down</button>
+    <span class="shutdown-wrap">
+      <button class="shutdown" type="button" id="desktop-shutdown">Shut down</button>
+      <svg class="exit-arrow" viewBox={`0 0 ${EXIT_ARROW[0].length} ${EXIT_ARROW.length}`} shape-rendering="crispEdges" aria-hidden="true">
+        {
+          EXIT_ARROW.flatMap((row, y) =>
+            [...row].map((key, x) => key !== "." && <rect class={key === "K" ? "ink" : "cream"} x={x} y={y} width="1" height="1" />),
+          )
+        }
+      </svg>
+    </span>
   </header>
 
   <nav class="icons" id="desktop-icons" aria-label="Desktop">
@@ -184,6 +207,41 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
     color: var(--ink);
     font: inherit;
     cursor: pointer;
+  }
+
+  .desktop .shutdown-wrap {
+    position: relative;
+    display: flex;
+  }
+
+  /* The arrow under "Shut down": 4 screen pixels per drawn pixel, bobbing in two whole steps. An open window covers it. */
+  .desktop .exit-arrow {
+    position: absolute;
+    top: calc(100% + 14px);
+    left: calc(50% - 22px);
+    width: 44px;
+    height: 44px;
+    pointer-events: none;
+  }
+
+  .desktop .exit-arrow .ink {
+    fill: var(--ink);
+  }
+
+  .desktop .exit-arrow .cream {
+    fill: var(--cream);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .desktop .exit-arrow {
+      animation: exit-arrow-bob 0.8s steps(1) infinite;
+    }
+  }
+
+  @keyframes exit-arrow-bob {
+    50% {
+      transform: translateY(-8px);
+    }
   }
 
   @media (hover: hover) {
@@ -380,7 +438,8 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
     .desktop .icons {
       grid-template-columns: repeat(2, 1fr);
       width: 100%;
-      padding: 16px 12px;
+      /* Room at the top for the arrow under "Shut down", which would otherwise sit on the second icon. */
+      padding: 72px 12px 16px;
       gap: 12px 8px;
     }
   }
