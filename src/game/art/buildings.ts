@@ -4,7 +4,7 @@
 
 import { inked } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
-import { spriteToCanvas } from "../render/sprite.ts";
+import { sprite } from "../render/sprite.ts";
 import { logos } from "./logos.ts";
 
 export type BuildingId = "yonelis" | "atolye15" | "reyz";
@@ -44,18 +44,7 @@ export function pen(ctx: CanvasRenderingContext2D, left: number, top: number): P
   };
 }
 
-// Logo signs: ink on a cream board with an ink frame.
-const signCache = new Map<BuildingId, HTMLCanvasElement>();
-function logoCanvas(id: BuildingId): HTMLCanvasElement {
-  let canvas = signCache.get(id);
-  if (!canvas) {
-    canvas = spriteToCanvas(logos[id].rows, logos[id].palette);
-    signCache.set(id, canvas);
-  }
-  return canvas;
-}
-
-// The logo is measured from its rows so sizes can be used without a canvas (tests, layout).
+// Logo signs: ink on a cream board with an ink frame. The logo is measured from its rows so sizes can be used without a canvas (tests, layout).
 function signSize(id: BuildingId) {
   const rows = logos[id].rows;
   return { w: Math.max(...rows.map((r) => r.length)) + 6, h: rows.length + 6 };
@@ -66,7 +55,7 @@ function sign(ctx: CanvasRenderingContext2D, p: Pen, left: number, top: number, 
   const { w, h } = signSize(id);
   p.fill(x, y, w, h, INK);
   p.fill(x + 1, y + 1, w - 2, h - 2, CREAM);
-  ctx.drawImage(logoCanvas(id), left + x + 3, top + y + 3);
+  ctx.drawImage(sprite(logos[id].rows, logos[id].palette), left + x + 3, top + y + 3);
 }
 
 const centered = (outer: number, id: BuildingId) => Math.round((outer - signSize(id).w) / 2);

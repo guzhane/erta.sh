@@ -8,9 +8,8 @@
 // his back and the shield.
 
 import { WANDERER_X } from "../levels/outside.ts";
-import { createCanvas } from "../render/canvas.ts";
 import { CREAM, INK } from "../render/palette.ts";
-import { paletteColor } from "../render/sprite.ts";
+import { type Halo, sprite } from "../render/sprite.ts";
 
 export const palette: Record<string, string> = {
   K: INK, // outlines, the visor, the sword, the shield's rim and field
@@ -100,39 +99,19 @@ export function wandererRows(frame: WandererFrame): string[] {
   return rows;
 }
 
-// The sprite with a two pixel cream halo round the sides and the top (not under it), so he stands out from the dark
-// forest behind him. The canvas is 2 * HALO wider and HALO taller.
-function haloed(rows: string[]): HTMLCanvasElement {
-  const { canvas, ctx } = createCanvas(WANDERER_W + HALO * 2, rows.length + HALO);
-  ctx.fillStyle = CREAM;
-  rows.forEach((row, y) => {
-    [...row].forEach((ch, x) => {
-      if (ch === ".") return;
-      const reach = y >= SEAT_ROW ? 1 : HALO;
-      for (let dy = y >= SEAT_ROW ? 0 : -HALO; dy <= 0; dy++)
-        for (let dx = -reach; dx <= reach; dx++)
-          if (Math.abs(dx) + Math.abs(dy) <= HALO + 1) ctx.fillRect(x + HALO + dx, y + HALO + dy, 1, 1);
-    });
-  });
-  rows.forEach((row, y) => {
-    [...row].forEach((ch, x) => {
-      if (ch === ".") return;
-      ctx.fillStyle = paletteColor(palette, ch);
-      ctx.fillRect(x + HALO, y + HALO, 1, 1);
-    });
-  });
-  return canvas;
+// A two pixel cream halo round the sides and the top (not under him), so he stands out from the dark forest behind
+// him. From the log's top edge down it is one pixel wide and only sideways, so the log's outline still shows.
+function haloCells(reach: number, up: number) {
+  const cells: [number, number][] = [];
+  for (let dy = -up; dy <= 0; dy++)
+    for (let dx = -reach; dx <= reach; dx++) if (Math.abs(dx) + Math.abs(dy) <= HALO + 1) cells.push([dx, dy]);
+  return cells;
 }
+const ABOVE_SEAT = haloCells(HALO, HALO);
+const BELOW_SEAT = haloCells(1, 0);
+const halo: Halo = { color: CREAM, side: HALO, top: HALO, cells: (y) => (y >= SEAT_ROW ? BELOW_SEAT : ABOVE_SEAT) };
 
-const cache = new Map<WandererFrame, HTMLCanvasElement>();
-function sprite(frame: WandererFrame): HTMLCanvasElement {
-  let canvas = cache.get(frame);
-  if (!canvas) {
-    canvas = haloed(wandererRows(frame));
-    cache.set(frame, canvas);
-  }
-  return canvas;
-}
+const FRAMES: Record<WandererFrame, string[]> = { open: wandererRows("open"), nod: wandererRows("nod") };
 
 /**
  * Draws the old warrior sitting on the log, his boots on the ground. `offsetX` is the screen x of world x = 0,
@@ -145,6 +124,6 @@ export function drawWanderer(
   time: number,
   reducedMotion: boolean,
 ) {
-  const img = sprite(wandererFrame(time, reducedMotion));
+  const img = sprite(FRAMES[wandererFrame(time, reducedMotion)], palette, halo);
   ctx.drawImage(img, Math.round(offsetX + WANDERER_X - ANCHOR_COL) - HALO, Math.round(groundY) - img.height);
 }

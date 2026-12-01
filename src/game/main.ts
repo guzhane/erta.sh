@@ -55,10 +55,10 @@ import {
   stepTransition,
 } from "./levels/scenes.ts";
 import { startZoom, stepZoom, type Zoom, zoomFactor, zoomFactors, zoomOrigin } from "./levels/zoom.ts";
-import { context2d } from "./render/canvas.ts";
+import { context2d, createCanvas } from "./render/canvas.ts";
 import { drawIris } from "./render/iris.ts";
 import { CREAM, INK } from "./render/palette.ts";
-import { spriteToCanvasWithHalo } from "./render/sprite.ts";
+import { spriteToCanvas, thinHalo } from "./render/sprite.ts";
 import { createOfficeArt } from "./scenes/office.ts";
 import { createOutsideArt } from "./scenes/outside.ts";
 import type { SceneArt } from "./scenes/types.ts";
@@ -77,18 +77,18 @@ const RESIZE_DEBOUNCE_MS = 100;
 const FOCUSABLE = "a[href], button:not([disabled])";
 
 function mirrored(src: HTMLCanvasElement): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = src.width;
-  canvas.height = src.height;
-  const ctx = context2d(canvas);
+  const { canvas, ctx } = createCanvas(src.width, src.height);
   ctx.translate(src.width, 0);
   ctx.scale(-1, 1);
   ctx.drawImage(src, 0, 0);
   return canvas;
 }
 
+// The hero's sprites carry a one pixel cream halo, so he reads over dithered scenery.
+const heroSprite = (rows: string[]) => spriteToCanvas(rows, palette, thinHalo(CREAM));
+
 function bothWays(rows: string[]) {
-  const right = spriteToCanvasWithHalo(rows, palette, CREAM);
+  const right = heroSprite(rows);
   return [right, mirrored(right)];
 }
 
@@ -109,7 +109,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const standing = bothWays(side);
-  const walkingRight = walk.map((rows) => spriteToCanvasWithHalo(rows, palette, CREAM));
+  const walkingRight = walk.map(heroSprite);
   const walking = [walkingRight, walkingRight.map(mirrored)];
   const rising = bothWays(jumpRise);
   const falling = bothWays(jumpFall);
