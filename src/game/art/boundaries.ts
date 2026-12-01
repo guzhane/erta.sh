@@ -58,8 +58,10 @@ function fern(ctx: CanvasRenderingContext2D, x: number, groundY: number, height:
   }
 }
 
-// The log: a clean tube with an ink outline, a few long strokes of bark grain, a light shade (tone 2) along its bottom third,
-// two branch stubs on top, and its cut face on the right, the end nearer the thicket. x is its left end.
+// The log: a clean tube with an ink outline, two strokes of bark grain, a light shade (tone 2) along its bottom third,
+// a branch stub on top, and its cut face on the right, the end nearer the thicket. x is its left end. The old warrior
+// (art/wanderer.ts) sits on the left end with his shin over it and his shield against the middle, so the grain and the
+// stub are placed in the parts that show: under his seat, and between the shield and the cut face.
 function log(ctx: CanvasRenderingContext2D, x: number, groundY: number, length: number, diameter: number) {
   const top = groundY - diameter;
   const shadeFrom = top + Math.round((diameter * 2) / 3);
@@ -73,15 +75,13 @@ function log(ctx: CanvasRenderingContext2D, x: number, groundY: number, length: 
   // Bark grain: a few long horizontal strokes.
   ctx.fillStyle = INK;
   for (const [dx, dy, len] of [
-    [6, 4, 14],
-    [22, 7, 12],
-    [30, 3, 10],
+    [3, 5, 9],
+    [26, 4, 6],
   ])
     ctx.fillRect(x + dx, top + dy, len, 1);
-  // Two broken branch stubs on top.
-  ctx.fillRect(x + 36, top - 3, 2, 3);
-  ctx.fillRect(x + 37, top - 4, 2, 1);
-  ctx.fillRect(x + 46, top - 2, 2, 2);
+  // A broken branch stub on top.
+  ctx.fillRect(x + 28, top - 3, 2, 3);
+  ctx.fillRect(x + 29, top - 4, 2, 1);
   // The cut face on the right end: a cream ellipse, a little taller than the body, with two growth rings and the pith.
   const rx = 4;
   const ry = Math.floor(diameter / 2);
@@ -118,7 +118,7 @@ export function drawForestEnd(ctx: CanvasRenderingContext2D, x: number, groundY:
     [120, -9, 14, 8],
   ];
   for (const [dx, dy, rx, ry] of clumps) clump(ctx, e + dx, groundY + dy, rx, ry);
-  log(ctx, e + 2, groundY, 56, 15);
+  log(ctx, e + 15, groundY, 43, 15);
   for (const [dx, h, dir] of [
     [62, 12, 1],
     [70, 9, -1],
