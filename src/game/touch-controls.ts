@@ -10,6 +10,8 @@ import {
   intentJumpHeld,
   intentPause,
   intentUp,
+  isTapEcho,
+  releasedInside,
   type TouchButton,
   type TouchIntent,
   touchHeld,
@@ -72,7 +74,17 @@ export function setupTouchControls(root: HTMLElement, onAction: () => void): Tou
   }
 
   action?.addEventListener("mousedown", (event) => event.preventDefault());
-  action?.addEventListener("click", onAction);
+  // A tap acts on pointerup: with another finger holding a direction, the browser sends no click for it.
+  let tappedAt = Number.NEGATIVE_INFINITY;
+  action?.addEventListener("pointerup", (event) => {
+    if (!releasedInside(event.clientX, event.clientY, action.getBoundingClientRect())) return;
+    tappedAt = event.timeStamp;
+    onAction();
+  });
+  // A click alone is the keyboard or assistive tech; one right after a tap is that tap again.
+  action?.addEventListener("click", (event) => {
+    if (!isTapEcho(event.timeStamp, tappedAt)) onAction();
+  });
 
   window.addEventListener("blur", clear);
   document.addEventListener("visibilitychange", () => {

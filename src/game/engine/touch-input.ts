@@ -81,3 +81,21 @@ export function intentConsumeJump(intent: TouchIntent): { jump: boolean; intent:
   const jump = intent.jumpPressed && !intent.paused;
   return { jump, intent: intent.jumpPressed ? { ...intent, jumpPressed: false } : intent };
 }
+
+// The action button. A second finger tapping it while another holds a direction gets pointer events but no `click`
+// (browsers only make a click out of a one-finger tap), so the button acts on pointerup and treats the click as an echo.
+
+export type TouchRect = { left: number; top: number; right: number; bottom: number };
+
+/** Whether a pointer lifted over the button: sliding off it before lifting cancels the tap. */
+export function releasedInside(x: number, y: number, rect: TouchRect): boolean {
+  return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+}
+
+/** How long after a handled tap a click still counts as the same tap. */
+export const TAP_ECHO_MS = 500;
+
+/** A click right after a tap that was already handled on pointerup. A click alone (keyboard, assistive tech) is not one. */
+export function isTapEcho(clickTime: number, handledTapTime: number): boolean {
+  return clickTime - handledTapTime < TAP_ECHO_MS;
+}

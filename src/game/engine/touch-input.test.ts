@@ -10,6 +10,9 @@ import {
   intentJumpHeld,
   intentPause,
   intentUp,
+  isTapEcho,
+  releasedInside,
+  TAP_ECHO_MS,
   touchClear,
   touchDirection,
   touchDown,
@@ -99,4 +102,19 @@ test("clearing an intent releases the buttons and the tap but keeps the pause", 
   assert.equal(cleared.paused, true);
   assert.equal(cleared.jumpPressed, false);
   assert.equal(intentJumpHeld(intentPause(cleared, false)), false);
+});
+
+test("the action fires when a pointer lifts inside the button, not after sliding off it", () => {
+  const rect = { left: 100, top: 500, right: 172, bottom: 572 };
+  assert.equal(releasedInside(136, 536, rect), true);
+  assert.equal(releasedInside(100, 572, rect), true);
+  assert.equal(releasedInside(99, 536, rect), false);
+  assert.equal(releasedInside(136, 573, rect), false);
+});
+
+test("the click that follows a handled tap is its echo; a later or lone click is not", () => {
+  assert.equal(isTapEcho(1010, 1000), true);
+  assert.equal(isTapEcho(1000 + TAP_ECHO_MS, 1000), false);
+  // No tap was handled before: assistive tech and the keyboard activate with a click alone.
+  assert.equal(isTapEcho(1010, Number.NEGATIVE_INFINITY), false);
 });
