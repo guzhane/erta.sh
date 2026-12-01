@@ -124,11 +124,13 @@ keys are ignored and the touch buttons are hidden. "Shut down" or Esc with no wi
 
 `components/Desktop.astro` (in `index.astro`, shown by the `.is-open` class, readable as plain blocks without JS) holds the menu bar,
 the four icons (32x32 pixel grids in `desktop/icons.ts`, rendered as `<rect>`s), a cream arrow that bobs under "Shut down" (hidden
-while a window is open, still with reduced motion), and the Resume and Contact windows, built on
-`components/Window.astro`. The Resume window embeds `Resume.astro`; the Contact window copy lives in `data/desk.ts`. The state and
-the DOM wiring live in the `<script>` of `Desktop.astro`: the roving tabindex, which window is open and which icon opened it (an open window is modal: the menu bar and the icons are inert until it closes, and below 1176 px wide or 420 px tall, where the window would overlap the icons, they are hidden too), the
-clock timer, and the `desktop:show` / `desktop:hide` listeners. `desktop/desktop.ts` holds only the pure, tested helpers that script
-calls: `moveFocus` (the next icon index for an arrow key), `escapeAction` (close the window or shut down), `formatClock`, `copyText`
+while a window is open, still with reduced motion), the bottom Privacy footer bar, and the Resume, Contact and Privacy windows,
+built on `components/Window.astro`. The Resume window embeds `Resume.astro`; the Contact and Privacy window copy lives in
+`data/desk.ts`. The state and the DOM wiring live in the `<script>` of `Desktop.astro`: the roving tabindex, which window is open
+and which icon or footer button opened it (an open window is modal: the menu bar, icons and Privacy footer bar are inert until
+it closes, and below 1176 px wide or 420 px tall, where the window would overlap the icons, they are hidden too), the clock timer,
+and the `desktop:show` / `desktop:hide` listeners. `desktop/desktop.ts` holds only the pure, tested helpers that script calls:
+`moveFocus` (the next icon index for an arrow key), `escapeAction` (close the window or shut down), `formatClock`, `copyText`
 (clipboard with a fallback), and `openWindow` / `closeWindow`, which just build the next `WindowState` and ignore the state passed in. `shoot.mjs` has `--click`,
 `--name` and `--page-colors` (checks HTML pages for stray color fills) for it.
 

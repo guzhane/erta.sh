@@ -14,8 +14,6 @@ export const miso = {
   inputLabel: "Ask Miso about Oguzhan or this site",
   askButton: "Ask (1 treat)",
   waiting: "Miso is chewing…",
-  privacyNote:
-    "Your question is sent to Google's Gemini API and saved without your name or address, so Oguzhan can read what people ask. Don't type anything private.",
   maxLength: 200,
   canned: {
     napping: "Mrrp. I was just napping. Ask me again in a moment.",

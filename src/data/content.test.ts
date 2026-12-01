@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { contactNote, privacyNote } from "./desk.ts";
 import { intro } from "./intro.ts";
 import { currentJob, jobs } from "./jobs.ts";
 import { treatCounterLabel, treatCounterText, treatFoundAnnouncement } from "./labels.ts";
@@ -80,4 +81,13 @@ test("treat counter text and screen-reader announcement format counts cleanly", 
   assert.equal(treatCounterText(6), "TREATS 6");
   assert.equal(treatFoundAnnouncement(1, 6), "Found a cat treat. 1 of 6.");
   assert.equal(treatFoundAnnouncement(6, 6), "Found a cat treat. 6 of 6.");
+});
+
+test("desktop Contact and Privacy notes have headings and non-empty lines", () => {
+  assert.ok(contactNote.heading.length > 0);
+  assert.ok(contactNote.lines.length > 0);
+  assert.equal(privacyNote.linkLabel, "Privacy");
+  assert.equal(privacyNote.heading, "Privacy");
+  assert.equal(privacyNote.lines.length, 3);
+  for (const line of privacyNote.lines) assert.ok(line.trim().length > 0);
 });
