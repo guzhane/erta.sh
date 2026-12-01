@@ -27,6 +27,12 @@ Each frame, `main.ts`:
    world-sized layers and blitted), the cat, then the character, the note and the E prompt,
 6. opens or positions the speech bubble for the nearest stop, and updates the screen-reader announcement.
 
+With a panel or the desktop open the game is paused (`frameWork` in `engine/pause.ts`, pure and tested): once the hero
+has come to rest the loop steps no physics and draws nothing, and only keeps time, so nothing jumps on resume. A resize,
+or the camera still settling, draws one frame. The zoom and the door's iris always play; the time they advance by is
+capped at 50 ms a frame (`clampFrame` in `engine/fixed-step.ts`), so a slow frame cannot skip them. The bubbles' sizes
+come from a `ResizeObserver`, never from a layout read inside a frame.
+
 Each scene picks its own integer scale (`layoutFor` in `engine/layout.ts`, pure and tested): the street shows at least
 160 art pixels, and the office is scaled down on narrow screens until the whole room fits. On a screen taller than the
 world the ground line sits at 76% of the height, blending to 66% on portrait screens (height 1.4 to 1.6 times the width),
@@ -61,7 +67,9 @@ only (the roof note, `src/data/secrets.ts`). `art/secrets.ts` draws the crates, 
 The game has two scenes, the street and the office, defined as `Level`s in `levels/scenes.ts` (world and ground size,
 start x, walkable range, platforms, stops, `doors`: door stop id to the scene it leads to, and `arrivals`: where you
 stand after coming from another scene). `levels/outside.ts` and `levels/office.ts` hold each level's data; the drawing
-sits behind one interface (`scenes/types.ts`: `resize` and `draw`) in `scenes/outside.ts` and `scenes/office.ts`. `main.ts`
+sits behind one interface (`scenes/types.ts`: `resize` and `draw`) in `scenes/outside.ts` and `scenes/office.ts`. Only the
+scene on screen is resized, on a real resize and each time it is entered, and it rebuilds a baked canvas only when the
+arguments that canvas was built from changed, so going back through a door rebuilds nothing. `main.ts`
 keeps the current level and runs the same physics, interaction, prompt and touch code in both.
 
 Pressing E at a door stop (or the touch action button) starts a transition (`beginTransition`, `stepTransition`,

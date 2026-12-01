@@ -3,7 +3,7 @@
 
 import { GROUND_Y, WORLD_H, WORLD_W } from "../levels/outside.ts";
 import { createCanvas, seededRandom } from "../render/canvas.ts";
-import { fillTone, inked } from "../render/dither.ts";
+import { fillToneRows, inked } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
 import { drawForestFloor, forestFloorStart } from "./forest.ts";
 
@@ -246,7 +246,7 @@ function sun(): HTMLCanvasElement {
 export function skyWash(width: number): HTMLCanvasElement {
   const height = 36;
   const { canvas, ctx } = blank(width, height);
-  fillTone(ctx, 0, 0, width, height, (_x, y) => 2.25 * (1 - y / height));
+  fillToneRows(ctx, 0, 0, width, height, (y) => 2.25 * (1 - y / height));
   return canvas;
 }
 
@@ -297,7 +297,7 @@ export function createGround(depth: number, margin = LAYER_MARGIN): HTMLCanvasEl
   ctx.fillRect(left, 0, width, depth + top);
   // The street's soil, up to where the forest floor (below) paints its own.
   const soilEnd = forestFloorStart(LAYER_MARGIN);
-  fillTone(ctx, left, top + 2, soilEnd - left, depth - 2, (_x, y) => (y < top + 5 ? 6 : y < top + 30 ? 4 : 3));
+  fillToneRows(ctx, left, top + 2, soilEnd - left, depth - 2, (y) => (y < top + 5 ? 6 : y < top + 30 ? 4 : 3));
   ctx.fillStyle = INK;
   ctx.fillRect(left, top, width, 2);
   // Clear the lip so the background shows between the grass blades.
