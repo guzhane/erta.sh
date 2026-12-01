@@ -29,3 +29,6 @@ docs/tickets/
 # CV source files kept next to the repo. Only the copy in public/ is published. Biome skips them too (it reads this file).
 /oguzhan-ertas-cv.html
 /oguzhan-ertas-cv.pdf
+
+# wrangler dev state (pnpm preview:cf)
+.wrangler/
