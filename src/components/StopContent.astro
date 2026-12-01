@@ -83,6 +83,14 @@ const talk = type === "talk" ? talks.find((item) => item.id === id) : undefined;
     color: var(--cream);
   }
 
+  /* Printers drop backgrounds, which would leave cream text on white paper: print the chip as ink text in an ink frame. */
+  @media print {
+    .panel-status {
+      border: 1px solid var(--ink);
+      color: var(--ink);
+    }
+  }
+
   /* Selected text inverts back, as on other cream-on-ink text: ink on ink would hide the selection. */
   .panel-status::selection {
     background: var(--cream);

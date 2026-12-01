@@ -357,5 +357,20 @@ const orderedJobs = jobsNewestFirst(jobs);
     .resume .status {
       border-color: #000;
     }
+
+    /* Printers drop backgrounds, so the bullet square is drawn as a border around an empty box: the same 0.4em square. */
+    .points li::before {
+      box-sizing: content-box;
+      width: 0;
+      height: 0;
+      border: 0.2em solid var(--r-ink);
+      background: none;
+    }
+
+    /* A section heading stays with its first entry instead of ending a page on its own. */
+    .resume section > :is(h2, h3),
+    .resume .entry-title {
+      break-after: avoid;
+    }
   }
 </style>

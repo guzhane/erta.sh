@@ -284,6 +284,24 @@ th ::selection {
   .site-footer {
     display: none;
   }
+
+  /* A heading stays with what follows it instead of ending a page on its own. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+
+  /* Printers drop backgrounds, so cream-on-ink code blocks and table headings print as ink on paper, framed. */
+  pre,
+  th {
+    color: var(--ink);
+  }
+
+  pre {
+    border: 1px solid var(--ink);
+  }
 }
 
 /* Dates and other secondary text: same ink, smaller and in the pixel face. */
