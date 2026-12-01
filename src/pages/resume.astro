@@ -4,7 +4,7 @@ import { profile } from "../data/profile.ts";
 import Page from "../layouts/Page.astro";
 ---
 
-<Page title="Resume · Oguzhan Ertas" description={profile.descriptions.resume}>
+<Page title={`Resume · ${profile.name}`} description={profile.descriptions.resume}>
   <Resume headingLevel={1} />
 </Page>
 

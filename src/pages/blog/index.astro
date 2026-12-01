@@ -1,12 +1,13 @@
 ---
 import { getCollection } from "astro:content";
+import { profile } from "../../data/profile.ts";
 import Page from "../../layouts/Page.astro";
 import { formatDate, isoDate, newestFirst } from "../../lib/posts.ts";
 
 const posts = newestFirst(await getCollection("blog"));
 ---
 
-<Page title="Blog · Oguzhan Ertas" description="Writing by Oguzhan Ertas.">
+<Page title={`Blog · ${profile.name}`} description={`Writing by ${profile.name}.`}>
   <h1>Blog</h1>
 
   <ol class="post-list">

@@ -2,6 +2,8 @@
 // The shared <head> metadata: title, description, canonical URL, Open Graph and Twitter cards, icons and theme color.
 // Used by the game page and by Page.astro (blog, resume, about, 404). The OG image is public/og.png.
 // The sitemap link points at the index file that @astrojs/sitemap writes (also named in public/robots.txt).
+import { profile } from "../data/profile.ts";
+
 interface Props {
   /** The full document title. */
   title: string;
@@ -20,7 +22,7 @@ const {
   description,
   ogType = "website",
   image = "/og.png",
-  imageAlt = "Oguzhan Ertas, a pixel-art character standing at a signpost on a street, in ink and cream.",
+  imageAlt = `${profile.name}, a pixel-art character standing at a signpost on a street, in ink and cream.`,
   noindex = false,
 } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);

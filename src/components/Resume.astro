@@ -225,6 +225,13 @@ const orderedJobs = jobsNewestFirst(jobs);
     font-family: var(--r-pixel);
   }
 
+  /* The flex rows (contact and talk links): page.css spaces stacked list items with "li + li", which would push every
+     item after the first one down out of line. */
+  .contact li,
+  .links li {
+    margin-top: 0;
+  }
+
   .resume .button {
     display: inline-block;
     padding: 0.35rem 0.9rem;
@@ -238,6 +245,17 @@ const orderedJobs = jobsNewestFirst(jobs);
   .resume .button:hover {
     background: var(--r-cream);
     color: var(--r-ink);
+  }
+
+  /* Selected text inverts the button's colors, or the selection would vanish into its background. */
+  .resume .button::selection {
+    background: var(--r-cream);
+    color: var(--r-ink);
+  }
+
+  .resume .button:hover::selection {
+    background: var(--r-ink);
+    color: var(--r-cream);
   }
 
   .resume .button:focus-visible {
@@ -338,6 +356,21 @@ const orderedJobs = jobsNewestFirst(jobs);
 
     .resume .status {
       border-color: #000;
+    }
+
+    /* Printers drop backgrounds, so the bullet square is drawn as a border around an empty box: the same 0.4em square. */
+    .points li::before {
+      box-sizing: content-box;
+      width: 0;
+      height: 0;
+      border: 0.2em solid var(--r-ink);
+      background: none;
+    }
+
+    /* A section heading stays with its first entry instead of ending a page on its own. */
+    .resume section > :is(h2, h3),
+    .resume .entry-title {
+      break-after: avoid;
     }
   }
 </style>

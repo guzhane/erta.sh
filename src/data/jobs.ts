@@ -49,3 +49,11 @@ export const jobs: Job[] = [
     ],
   },
 ];
+
+/** The job you have now: the one still running ("… – Present"). The site's title and employer come from it. */
+// Marked pure so the game's bundle, which imports jobs but not this, leaves it out.
+export const currentJob: Job = /* @__PURE__ */ (() => {
+  const job = jobs.find((item) => item.dates.endsWith("Present"));
+  if (!job) throw new Error("jobs.ts: no job runs to Present, so there is no current job");
+  return job;
+})();

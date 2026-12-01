@@ -7,7 +7,7 @@ import Panel from "../components/Panel.astro";
 import SeoHead from "../components/SeoHead.astro";
 import { wanderer } from "../data/forest.ts";
 import { intro, pageIntro } from "../data/intro.ts";
-import { jobs } from "../data/jobs.ts";
+import { currentJob } from "../data/jobs.ts";
 import { profile } from "../data/profile.ts";
 import { cat } from "../data/secrets.ts";
 import { OFFICE_STOPS } from "../game/levels/office.ts";
@@ -28,7 +28,6 @@ const groups = [
 const secrets = panelStops.filter((stop) => stop.content.type === "note");
 
 const title = `${profile.name} \u00b7 ${profile.title}`;
-const employer = jobs.find((job) => job.id === "reyz");
 const person = {
   "@context": "https://schema.org",
   "@type": "Person",
@@ -36,7 +35,7 @@ const person = {
   jobTitle: profile.title,
   url: `${profile.site}/`,
   sameAs: profile.links.map((link) => link.url),
-  ...(employer && { worksFor: { "@type": "Organization", name: employer.company, url: employer.url } }),
+  worksFor: { "@type": "Organization", name: currentJob.company, url: currentJob.url },
 };
 ---
 
@@ -46,6 +45,7 @@ const person = {
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="generator" content={Astro.generator} />
 		<SeoHead title={title} description={profile.descriptions.home} />
+		<link rel="alternate" type="application/rss+xml" title={`${profile.name}'s blog`} href="/rss.xml" />
 		<script type="application/ld+json" set:html={jsonLd(person)} />
 		<script is:inline>document.documentElement.classList.add("js");</script>
 	</head>
@@ -92,7 +92,7 @@ const person = {
 				</div>
 			</div>
 
-			<section class="stops" aria-label="Speech bubbles">
+			<section class="stops">
 				<article class="bubble" data-stop="intro">
 					<h2>{intro.heading}</h2>
 					{intro.lines.map((line) => <p>{line}</p>)}

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { jobs } from "./jobs.ts";
+import { intro } from "./intro.ts";
+import { currentJob, jobs } from "./jobs.ts";
 import { profile } from "./profile.ts";
 import { projects } from "./projects.ts";
 import { education } from "./resume.ts";
@@ -11,6 +12,17 @@ test("work stops follow the walk: Yonelis, Atolye15, Reyz", () => {
   assert.deepEqual(
     jobs.map((job) => job.id),
     ["yonelis", "atolye15", "reyz"],
+  );
+});
+
+test("the current job is the one still running, and the title, intro and descriptions follow it", () => {
+  assert.equal(currentJob.id, "reyz");
+  assert.equal(profile.title, currentJob.role);
+  assert.equal(intro.lines[0], "I'm an AI Engineer at Reyz. I build web interfaces, design systems and AI tools.");
+  assert.match(profile.descriptions.home, /^Oguzhan Ertas, AI Engineer in Istanbul\./);
+  assert.match(
+    profile.descriptions.resume,
+    /^Resume of Oguzhan Ertas, AI Engineer at Reyz in Istanbul: experience at Reyz, Atölye15 and Yöneliş,/,
   );
 });
 

@@ -103,6 +103,12 @@ a:hover {
   top: 1rem;
 }
 
+/* Cream on ink text: the selection inverts back, or ink on ink would hide it. */
+.skip-link::selection {
+  background: var(--cream);
+  color: var(--ink);
+}
+
 /* Small navigation row, for links such as "back to the office" */
 
 .page-nav {
@@ -113,8 +119,18 @@ a:hover {
   font-size: 1.25rem;
 }
 
-main > .page-nav {
-  margin-bottom: 1.5rem;
+/* The links above the content sit outside <main>, so the skip link passes them. The header takes main's top padding
+   and the gap the links had inside main, so the page looks the same. */
+.site-header {
+  max-width: calc(var(--measure) + 2rem);
+  margin: 0 auto 1.5rem;
+  padding: 2rem 1rem 0;
+}
+
+@media screen {
+  .site-header + main {
+    padding-top: 0;
+  }
 }
 
 /* The page you are on: an ink chip, not a link to follow. */
@@ -253,13 +269,38 @@ th {
   color: var(--cream);
 }
 
+th::selection,
+th ::selection {
+  background: var(--cream);
+  color: var(--ink);
+}
+
 /* Paper has no use for the site's navigation: the skip link, the links above the content and the footer. */
 
 @media print {
   .skip-link,
+  .site-header,
   .page-nav,
   .site-footer {
     display: none;
+  }
+
+  /* A heading stays with what follows it instead of ending a page on its own. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+
+  /* Printers drop backgrounds, so cream-on-ink code blocks and table headings print as ink on paper, framed. */
+  pre,
+  th {
+    color: var(--ink);
+  }
+
+  pre {
+    border: 1px solid var(--ink);
   }
 }
 
