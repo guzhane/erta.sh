@@ -44,11 +44,18 @@ export type Layout = {
   artY: number;
 };
 
+// The touch buttons' band below the ground line must be at least this tall (CSS pixels) to hold them clear of the
+// street: the smallest button (44) plus 12 above and below, the minimum height of `.touch` in pages/index.astro.
+export const TOUCH_BAND_MIN = 68;
+
 /**
  * `deviceW` and `deviceH` are the window's size in device pixels. The street is scaled so at least MIN_VIEW_W art
  * pixels show; the office is scaled down further on narrow screens so the whole room (door to plant) fits.
+ * `minBand` (device pixels) is the least ground band under a street's ground line: with touch buttons on a short
+ * landscape screen the ground is lifted (cutting the top of the sky) so they sit in it. A room ignores it, since the
+ * buttons sit beside its centred box.
  */
-export function layoutFor(scene: LayoutScene, deviceW: number, deviceH: number): Layout {
+export function layoutFor(scene: LayoutScene, deviceW: number, deviceH: number, minBand = 0): Layout {
   let scale = Math.max(1, Math.floor(Math.min(deviceW / MIN_VIEW_W, deviceH / MIN_VIEW_H)));
   if (scene.id === "office") scale = Math.max(1, Math.min(scale, Math.floor(deviceW / scene.worldW)));
   const W = Math.ceil(deviceW / scale);
@@ -57,7 +64,8 @@ export function layoutFor(scene: LayoutScene, deviceW: number, deviceH: number):
   // The ground line sits at `ratio` of the height, but that may cut off only as many rows of the world's top as the
   // screen is taller or shorter than the world. So a screen shorter than the world keeps the world's bottom at its own
   // bottom, and as the height grows past the world's the ground rises to the ratio line a row at a time: it never jumps.
-  const artY = Math.max(Math.round(H * ratio) - scene.groundY, Math.min(H - scene.worldH, scene.worldH - H));
+  const fitted = Math.max(Math.round(H * ratio) - scene.groundY, Math.min(H - scene.worldH, scene.worldH - H));
+  const artY = Math.min(fitted, H - Math.ceil(minBand / scale) - scene.groundY);
   if (scene.roomH !== undefined) {
     // A room sits in the middle of the screen instead: as much backdrop above its ceiling as below its bottom wall.
     const ground = Math.min(Math.round((H + scene.roomH - (scene.roomFloor ?? 0)) / 2), H - MIN_ROOM_FLOOR);

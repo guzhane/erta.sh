@@ -13,6 +13,7 @@ import {
   outgrows,
   resizeWork,
   resolutionQuery,
+  TOUCH_BAND_MIN,
 } from "./layout.ts";
 
 const street = LEVELS.outside;
@@ -157,6 +158,31 @@ test("a window that grew in either direction outgrows the canvas; one that shran
   assert.equal(outgrows(sized, 800, 640), true);
   assert.equal(outgrows(sized, 1200, 500), true);
   assert.equal(outgrows(sized, 700, 500), false);
+});
+
+test("touch buttons get a ground band at least TOUCH_BAND_MIN tall; screens that have one already keep their layout", () => {
+  for (const [w, h, dpr] of [
+    [844, 390, 3],
+    [667, 375, 2],
+    [932, 430, 3],
+    [568, 320, 2],
+    [390, 844, 3],
+    [320, 568, 2],
+    [820, 1180, 2],
+    [1440, 900, 1],
+  ]) {
+    const minBand = TOUCH_BAND_MIN * dpr;
+    const plain = layoutFor(street, w * dpr, h * dpr);
+    const touch = layoutFor(street, w * dpr, h * dpr, minBand);
+    const band = (layout: typeof plain) => ((layout.H - groundLine(street, layout)) * layout.scale) / dpr;
+    assert.ok(band(touch) >= TOUCH_BAND_MIN, `${w}x${h}@${dpr}: band ${band(touch)} CSS px`);
+    assert.equal(touch.scale, plain.scale);
+    // Only lifted when needed, and then only as far as needed.
+    if (band(plain) >= TOUCH_BAND_MIN) assert.deepEqual(touch, plain, `${w}x${h}@${dpr} changed`);
+    else assert.ok(band(touch) < TOUCH_BAND_MIN + plain.scale / dpr, `${w}x${h}@${dpr}: lifted too far`);
+  }
+  // The office room stays centred: the buttons sit beside it.
+  assert.deepEqual(layoutFor(office, 2532, 1170, TOUCH_BAND_MIN * 3), layoutFor(office, 2532, 1170));
 });
 
 test("a resize event covers a window that grew past the canvas at once, and that blank canvas is drawn again", () => {

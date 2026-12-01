@@ -23,7 +23,15 @@ import {
   promptVisible,
 } from "./engine/interaction.ts";
 import { type KeyAction, routeKey } from "./engine/keys.ts";
-import { type Layout, layoutFor, type ResizeSizes, resizeWork, resolutionQuery, type Viewport } from "./engine/layout.ts";
+import {
+  type Layout,
+  layoutFor,
+  type ResizeSizes,
+  resizeWork,
+  resolutionQuery,
+  TOUCH_BAND_MIN,
+  type Viewport,
+} from "./engine/layout.ts";
 import { activeStop, cameraForPlayer, jumpHeld, movementDirection, updateMovementKeys } from "./engine/movement.ts";
 import { frameWork } from "./engine/pause.ts";
 import { advancePlayer, clearControlIntent, createPlayer, type PlayerState } from "./engine/physics.ts";
@@ -148,6 +156,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   let zoom: Zoom | null = null;
   let desktopOpen = false;
   const touch = touchRoot ? setupTouchControls(touchRoot, open) : undefined;
+  const coarsePointer = window.matchMedia("(pointer: coarse)");
 
   // The window everything was built for, and the one the canvas covers (larger while a grown window waits to settle).
   let sizes: ResizeSizes = { baked: { w: 0, h: 0, dpr: 0 }, canvas: { w: 0, h: 0, dpr: 0 } };
@@ -161,7 +170,9 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
 
   // Lays the level out for the window now and sizes the canvas to it, which clears it: the next frame draws, paused or not.
   function sizeCanvas(now: Viewport) {
-    layout = layoutFor(level, now.w * now.dpr, now.h * now.dpr);
+    // The touch buttons (shown for a coarse pointer, see pages/index.astro) need room under the ground line.
+    const minBand = touchRoot && coarsePointer.matches ? TOUCH_BAND_MIN * now.dpr : 0;
+    layout = layoutFor(level, now.w * now.dpr, now.h * now.dpr, minBand);
     const { scale, W, H } = layout;
     canvas.width = W;
     canvas.height = H;
@@ -616,6 +627,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     coverGrowth();
     resizeSoon();
   });
+  // The touch buttons come and go with a coarse pointer (a tablet's keyboard or mouse attached), and with them their band.
+  coarsePointer.addEventListener("change", () => resize(true));
   // The pixel ratio can change with no resize event (another monitor, page zoom). The query is for one ratio, so it is
   // made again after each change.
   function watchPixelRatio() {
