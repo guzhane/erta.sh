@@ -5,7 +5,19 @@
 import { drawForestEnd, drawLeftWall } from "../art/boundaries.ts";
 import { drawCanopy } from "../art/forest.ts";
 import { drawMarker } from "../art/markers.ts";
-import { CLOUD_BAND, CLOUDS, createGround, type createScenery, GROUND_LIP, LAYER_MARGIN, pine, skyWash } from "../art/scenery.ts";
+import {
+  CLOUD_BAND,
+  CLOUDS,
+  createGround,
+  createLayers,
+  type createScenery,
+  GROUND_LIP,
+  groundMargin,
+  LAYER_MARGIN,
+  MAX_VIEW_W,
+  pine,
+  skyWash,
+} from "../art/scenery.ts";
 import { drawCat, drawNote, drawPiles } from "../art/secrets.ts";
 import { drawSignpost } from "../art/signpost.ts";
 import { drawWanderer } from "../art/wanderer.ts";
@@ -55,13 +67,22 @@ export function createOutsideArt(scenery: ReturnType<typeof createScenery>): Sce
   // Sized to the screen, so rebuilt on resize.
   let sky = skyWash(1);
   let ground = createGround(1);
+  let margin = LAYER_MARGIN;
+  // The parallax layers are built for a screen MAX_VIEW_W wide and rebuilt (a step wider) only for a wider one.
+  let layers = scenery.layers;
+  let layersFor = MAX_VIEW_W;
   const signLayer = createSignLayer();
   const standingLayer = createStandingLayer();
 
   return {
     resize(W, _H, groundBand) {
       sky = skyWash(W);
-      ground = createGround(Math.max(8, groundBand));
+      margin = groundMargin(W);
+      ground = createGround(Math.max(8, groundBand), margin);
+      if (W > layersFor) {
+        layersFor = Math.ceil(W / 256) * 256;
+        layers = createLayers(layersFor);
+      }
     },
     draw(ctx, { W, H, artY, offsetX, time, reducedMotion, player }) {
       ctx.fillStyle = CREAM;
@@ -74,14 +95,15 @@ export function createOutsideArt(scenery: ReturnType<typeof createScenery>): Sce
       for (const [x, y, speed] of CLOUDS) {
         const drift = reducedMotion ? 0 : time * speed;
         const cx = ((((x + drift - viewX * 0.1) % CLOUD_BAND) + CLOUD_BAND) % CLOUD_BAND) - LAYER_MARGIN;
-        ctx.drawImage(scenery.cloud, Math.round(cx), artY + y);
+        // On a screen wider than what is left of the band, the band starts again beside itself.
+        for (let sx = Math.round(cx); sx < W; sx += CLOUD_BAND) ctx.drawImage(scenery.cloud, sx, artY + y);
       }
-      for (const layer of scenery.layers) {
-        ctx.drawImage(layer.canvas, Math.round(-LAYER_MARGIN - viewX * layer.speed), artY);
+      for (const layer of layers) {
+        blit(ctx, layer.canvas, Math.round(-LAYER_MARGIN - viewX * layer.speed) - layer.lead, artY, W);
       }
 
       blit(ctx, signLayer, offsetX - LAYER_PAD, artY, W);
-      ctx.drawImage(ground, offsetX - LAYER_MARGIN, artY + GROUND_Y - GROUND_LIP);
+      ctx.drawImage(ground, offsetX - margin, artY + GROUND_Y - GROUND_LIP);
       blit(ctx, standingLayer, offsetX - LAYER_PAD, artY, W);
       drawWanderer(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
       drawCat(ctx, offsetX, artY, reducedMotion ? 0 : time, player);
