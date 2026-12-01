@@ -30,7 +30,9 @@ Each frame, `main.ts`:
    world-sized layers and blitted), the cat and Pinlet's flying pig (`art/mascot.ts`; it flaps and bobs, and holds still
    with reduced motion), then the character and the E prompt,
 6. opens or positions the speech bubble for the nearest stop (or the cat's, see Levels), and updates the screen-reader
-   announcement.
+   announcement. `bubblePlacement` in `engine/bubble.ts` (pure and tested) puts a bubble above the speaker's head, off the
+   signpost; when it cannot fit above with its tail, it goes beside the head instead (right if there is room, else left,
+   narrowing to 200 px if it must), clear of the hero and the speaker, with a sideways tail (`.bubble[data-side]`).
 
 With a panel or the desktop open the game is paused (`frameWork` in `engine/pause.ts`, pure and tested): once the hero
 has come to rest the loop steps no physics and draws nothing, and only keeps time, so nothing jumps on resume. A resize,
