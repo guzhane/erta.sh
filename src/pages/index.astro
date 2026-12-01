@@ -43,7 +43,7 @@ const person = {
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="generator" content={Astro.generator} />
-		<SeoHead title={title} description={profile.summary} />
+		<SeoHead title={title} description={profile.descriptions.home} />
 		<script type="application/ld+json" set:html={jsonLd(person)} />
 		<script is:inline>document.documentElement.classList.add("js");</script>
 	</head>
