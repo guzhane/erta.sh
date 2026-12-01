@@ -1,13 +1,15 @@
 // The street: sky, parallax scenery, the signpost, the ground, the end walls and the stops' markers. Everything that
-// never changes (signpost, walls, shore, buildings and objects, the stage, the crate piles, the office front) is drawn
-// once into two world-sized layers and blitted each frame; only the cat, the prompts and the note stay per-frame.
+// never changes (signpost, walls, the forest wall and end, buildings and objects, the stage, the crate piles, the office front) is drawn
+// once into two world-sized layers and blitted each frame; only the wanderer (he blinks), the cat, the prompts and the note stay per-frame.
 
-import { drawLeftWall, drawShore } from "../art/boundaries.ts";
+import { drawForestEnd, drawLeftWall } from "../art/boundaries.ts";
+import { drawCanopy } from "../art/forest.ts";
 import { drawMarker } from "../art/markers.ts";
 import { CLOUD_BAND, CLOUDS, createGround, type createScenery, GROUND_LIP, LAYER_MARGIN, pine, skyWash } from "../art/scenery.ts";
 import { drawCat, drawNote, drawPiles } from "../art/secrets.ts";
 import { drawSignpost } from "../art/signpost.ts";
-import { GROUND_Y, PINES, SIGN_LEFT, SIGN_RIGHT, SIGNPOST_X, STOPS, WORLD_H, WORLD_W } from "../levels/outside.ts";
+import { drawWanderer } from "../art/wanderer.ts";
+import { FOREST_START, GROUND_Y, PINES, SIGN_LEFT, SIGN_RIGHT, SIGNPOST_X, STOPS, WORLD_H, WORLD_W } from "../levels/outside.ts";
 import { createCanvas } from "../render/canvas.ts";
 import { CREAM, INK } from "../render/palette.ts";
 import type { SceneArt } from "./types.ts";
@@ -27,20 +29,23 @@ function createLayer() {
   return { canvas, ctx };
 }
 
-// The pines and the signpost stand behind the ground's lip (and behind the buildings and objects).
+// The forest wall, the pines and the signpost stand behind the ground's lip (and behind the buildings and objects).
 function createSignLayer(): HTMLCanvasElement {
   const { canvas, ctx } = createLayer();
   ctx.fillStyle = INK;
-  for (const tree of PINES) pine(ctx, LAYER_PAD + tree.x, tree.height, tree.lean);
+  drawCanopy(ctx, LAYER_PAD);
+  ctx.fillStyle = INK;
+  // In the forest the crown's highlights are painted over the dark wall; on the street they cut through to the sky.
+  for (const tree of PINES) pine(ctx, LAYER_PAD + tree.x, tree.height, tree.lean, tree.x > FOREST_START);
   drawSignpost(ctx, LAYER_PAD + SIGNPOST_X, GROUND_Y, SIGN_RIGHT, SIGN_LEFT);
   return canvas;
 }
 
-// Everything that stands on the ground, in the order it was drawn before: walls, shore, markers, crate piles.
+// Everything that stands on the ground, in the order it was drawn before: walls, the forest end, markers, crate piles.
 function createStandingLayer(): HTMLCanvasElement {
   const { canvas, ctx } = createLayer();
   drawLeftWall(ctx, LAYER_PAD, GROUND_Y);
-  drawShore(ctx, LAYER_PAD, GROUND_Y);
+  drawForestEnd(ctx, LAYER_PAD, GROUND_Y);
   for (const stop of STOPS) drawMarker(ctx, stop, LAYER_PAD + stop.centerX, GROUND_Y);
   drawPiles(ctx, LAYER_PAD, GROUND_Y);
   return canvas;
@@ -78,6 +83,7 @@ export function createOutsideArt(scenery: ReturnType<typeof createScenery>): Sce
       blit(ctx, signLayer, offsetX - LAYER_PAD, artY, W);
       ctx.drawImage(ground, offsetX - LAYER_MARGIN, artY + GROUND_Y - GROUND_LIP);
       blit(ctx, standingLayer, offsetX - LAYER_PAD, artY, W);
+      drawWanderer(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
       drawCat(ctx, offsetX, artY, reducedMotion ? 0 : time, player);
     },
     drawFront(ctx, { artY, offsetX }) {

@@ -1,37 +1,40 @@
 // The level: one long walk from the office on the left, past the signpost where it starts, through work
-// and projects, to the talks stage at the water's edge on the right.
+// and projects, past the talks stage and on into a red-pine forest, where a wanderer sits on a stump.
 // World pixels; x grows to the right, y grows down. The physics floor is DEFAULT_PHYSICS.groundY.
 
+import { wanderer } from "../../data/forest.ts";
 import { jobs } from "../../data/jobs.ts";
 import { signLabels, stopLabels } from "../../data/labels.ts";
 import { projects } from "../../data/projects.ts";
 import { roofNote } from "../../data/secrets.ts";
 import { talks } from "../../data/talks.ts";
 import type { Pile } from "../art/crates.ts";
+import type { BubbleAnchor } from "../engine/bubble.ts";
 import { DEFAULT_PHYSICS, type Platform } from "../engine/physics.ts";
 import { numberParam } from "./params.ts";
 import { buildPlatforms, layoutFromStops } from "./platforms.ts";
 
-export const WORLD_W = 1300;
+export const WORLD_W = 1640;
 export const WORLD_H = 235;
 export const GROUND_Y = DEFAULT_PHYSICS.groundY;
 // Start in the middle: content lies both ways.
 export const START_X = 300;
 export const SIGNPOST_X = 345;
-// The left end is a stone wall (WALL_END), the right end a bank with rocks (ROCKS_START..SHORE_X) and open water
-// beyond it. The character stops before the art; stops keep their footprints clear of it.
+// The left end is a stone wall (WALL_END). On the right the street's grass gives way to the forest path at FOREST_START,
+// and the walk ends at END_START with a fallen log and a thicket (art/boundaries.ts) that fill the world to its edge.
+// The character stops before the art; stops keep their footprints clear of it.
 export const WALL_END = 28;
-export const ROCKS_START = 1214;
-export const SHORE_X = 1250;
+export const FOREST_START = 1215;
+export const END_START = 1560;
 export const PLAY_MIN = 36;
-export const PLAY_MAX = 1208;
+export const PLAY_MAX = 1548;
 
 // The signpost's boards (words in src/data/labels.ts).
 export const SIGN_RIGHT = signLabels.right;
 export const SIGN_LEFT = signLabels.left;
 
 export type StopKind = "bubble" | "building" | "object" | "door";
-export type StopContent = { type: "intro" | "job" | "project" | "talk" | "office" | "note"; id: string };
+export type StopContent = { type: "intro" | "job" | "project" | "talk" | "office" | "note" | "wanderer"; id: string };
 export type Stop = {
   id: string;
   /** Where the character stands to use the stop. */
@@ -47,6 +50,8 @@ export type Stop = {
    * at that height, so it can be reached by jumping only. Left out for stops on the ground.
    */
   y?: number;
+  /** Bubble stops only: whose head the bubble points at. The hero's when left out. */
+  anchor?: BubbleAnchor;
 };
 
 function found<T extends { id: string }>(list: readonly T[], id: string): T {
@@ -73,6 +78,9 @@ const projectStop = (id: string, centerX: number, halfWidth: number): Stop => ({
   label: found(projects, id).name,
 });
 
+/** Where the wanderer sits: about 70 px into the forest. */
+export const WANDERER_X = 1288;
+
 // Left to right. Ids of job, project and talk stops are the ids in src/data/.
 const GROUND_STOPS: readonly Stop[] = [
   { id: "office", centerX: 70, halfWidth: 40, kind: "door", content: { type: "office", id: "office" }, label: stopLabels.office },
@@ -98,17 +106,37 @@ const GROUND_STOPS: readonly Stop[] = [
     content: { type: "talk", id: talks[0].id },
     label: stopLabels.talks,
   },
+  // The old traveller on his stump (art/wanderer.ts, speech bubble only): his footprint is the stump and the pack.
+  {
+    id: wanderer.id,
+    centerX: WANDERER_X,
+    halfWidth: 16,
+    kind: "bubble",
+    content: { type: "wanderer", id: wanderer.id },
+    label: stopLabels.wanderer,
+    anchor: "npc",
+  },
 ];
 export const STOP_RANGE = 40;
 
 // The red pines stand in world space, behind the props, only in the gaps between stop footprints (and clear of the
-// signpost). x is the trunk's foot, lean bends the crown sideways (by lean * 10 px at the top).
+// signpost and the end art). x is the trunk's foot, lean bends the crown sideways (by lean * 10 px at the top).
 export type Pine = { x: number; height: number; lean: number };
 export const PINES: readonly Pine[] = [
   { x: 150, height: 54, lean: -0.5 },
   { x: 215, height: 62, lean: -1 },
   { x: 830, height: 66, lean: 0 },
   { x: 1080, height: 56, lean: 0 },
+  // The forest: taller and closer together, with a dense crown wall behind them (art/forest.ts). The gap at the
+  // wanderer's stump (about 1270..1306) stays open.
+  { x: 1238, height: 74, lean: 0.5 },
+  { x: 1342, height: 84, lean: -0.5 },
+  { x: 1372, height: 72, lean: 0.5 },
+  { x: 1402, height: 92, lean: 0 },
+  { x: 1432, height: 78, lean: -1 },
+  { x: 1462, height: 88, lean: 0.5 },
+  { x: 1490, height: 76, lean: 0 },
+  { x: 1518, height: 90, lean: -0.5 },
 ];
 /** The widest the crown reaches either side of the trunk's top (see pine() in art/scenery.ts), plus a little air. */
 export const PINE_CROWN = { left: 19, right: 21 };

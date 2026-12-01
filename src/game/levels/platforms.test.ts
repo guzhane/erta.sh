@@ -5,7 +5,7 @@ import { drawPile, pileWidth } from "../art/crates.ts";
 import { drawObject, objectLedge } from "../art/objects.ts";
 import { drawStage, stageLedges } from "../art/stage.ts";
 import { createPlayer, DEFAULT_PHYSICS, type Platform, type PlayerState, stepPlayer } from "../engine/physics.ts";
-import { GROUND_Y, PILES, PLATFORMS, PLAY_MAX, PLAY_MIN, ROCKS_START, STOPS, WALL_END } from "./outside.ts";
+import { END_START, GROUND_Y, PILES, PLATFORMS, PLAY_MAX, PLAY_MIN, STOPS, WALL_END } from "./outside.ts";
 
 // A canvas stand-in that records which pixels were painted (any color), so the platforms can be checked against
 // what is really drawn.
@@ -58,7 +58,7 @@ test("platform ids are unique and every platform is above the ground and inside 
   for (const p of PLATFORMS) {
     assert.ok(p.y < GROUND_Y, p.id);
     assert.ok(p.x1 < p.x2 && p.x2 - p.x1 >= 8, `${p.id} is wide enough to stand on`);
-    assert.ok(p.x1 >= WALL_END && p.x2 <= ROCKS_START + 30, p.id);
+    assert.ok(p.x1 >= WALL_END && p.x2 <= END_START, p.id);
   }
 });
 

@@ -4,6 +4,7 @@ import Desktop from "../components/Desktop.astro";
 import Elsewhere from "../components/Elsewhere.astro";
 import Panel from "../components/Panel.astro";
 import SeoHead from "../components/SeoHead.astro";
+import { wanderer } from "../data/forest.ts";
 import { intro, pageIntro } from "../data/intro.ts";
 import { jobs } from "../data/jobs.ts";
 import { profile } from "../data/profile.ts";
@@ -87,10 +88,14 @@ const person = {
 			</div>
 		</div>
 
-		<section class="stops" aria-label="Introduction">
+		<section class="stops" aria-label="Speech bubbles">
 			<article class="bubble" data-stop="intro">
 				<h2>{intro.heading}</h2>
 				{intro.lines.map((line) => <p>{line}</p>)}
+			</article>
+			<article class="bubble" data-stop={wanderer.id}>
+				<h2>{wanderer.heading}</h2>
+				{wanderer.lines.map((line) => <p>{line}</p>)}
 			</article>
 		</section>
 
@@ -125,7 +130,7 @@ const person = {
 	}
 
 	/* Without JS the page scrolls and reads top to bottom: the name, the intro, Work, Projects, Talks and the links.
-	   The canvas, touch buttons, desktop and the secret roof note are not part of it. */
+	   The canvas, touch buttons, desktop, the speech bubbles (the wanderer is a game joke) and the secret roof note are not part of it. */
 	html:not(.js) body {
 		position: static;
 		overflow: auto;

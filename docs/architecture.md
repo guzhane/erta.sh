@@ -36,8 +36,8 @@ The physics and input code is pure and unit-tested. Drawing is checked with scre
 ## Levels
 
 `levels/outside.ts` holds the world size, the ground, the start position, the platforms and the **stops**
-(places where content opens). The world is 1300 px wide: office door on the left, the signpost start near
-x 300, then work, projects and the talks stage, ending at the water. Each stop has an id, `centerX`,
+(places where content opens). The world is 1640 px wide: office door on the left, the signpost start near
+x 300, then work, projects and the talks stage, then a red-pine forest (from `FOREST_START`: a path with roots and needles, rows of pines, a darker shade) where the wanderer sits on a stump (`WANDERER_X`, a `bubble` stop whose copy is in `src/data/forest.ts`, a game joke kept out of /about and the no-JS page). The walk ends at a fallen log and a bramble thicket (`END_START`, `art/boundaries.ts`). Each stop has an id, `centerX`,
 `halfWidth` (footprint), a kind (`bubble`, `building`, `object`, `door`), the content it opens and a label.
 Adding a stop means adding an entry there, plus a drawing: `art/markers.ts` picks the art for a stop (the buildings,
 objects, stage and office front, with a plain post-and-board marker for anything without art yet) and gives the prompt's height.

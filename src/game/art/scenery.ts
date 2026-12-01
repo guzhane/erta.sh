@@ -1,10 +1,11 @@
 // Background for the opening scene, in the "subtle shaded" style: light dithered tones behind
 // crisp ink outlines. Layers are drawn once into offscreen canvases and scroll at their own speed.
 
-import { GROUND_Y, SHORE_X, WORLD_H, WORLD_W } from "../levels/outside.ts";
+import { GROUND_Y, WORLD_H, WORLD_W } from "../levels/outside.ts";
 import { createCanvas, seededRandom } from "../render/canvas.ts";
 import { fillTone, inked } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
+import { drawForestFloor } from "./forest.ts";
 
 // Layers start this far left of world x = 0, so a centered world on a wide screen is still covered.
 export const LAYER_MARGIN = 300;
@@ -88,7 +89,8 @@ function bay(): Layer {
 // --- Pines -------------------------------------------------------------------------------
 
 // Red pines: thin leaning trunk, flat layered crown in solid ink with a soft lit top edge.
-export function pine(ctx: CanvasRenderingContext2D, x: number, height: number, lean: number) {
+// `lit`: paint the crown's highlight dots cream (over a backdrop) instead of cutting them out.
+export function pine(ctx: CanvasRenderingContext2D, x: number, height: number, lean: number, lit = false) {
   const topY = GROUND_Y - height;
   for (let y = GROUND_Y; y > topY; y--) {
     const t = (GROUND_Y - y) / height;
@@ -106,7 +108,11 @@ export function pine(ctx: CanvasRenderingContext2D, x: number, height: number, l
       (px, py) => {
         const highlight = py <= ey - ry + 1 && px < ex + rx / 3;
         if (!highlight || inked(px, py, 13)) ctx.fillRect(px, py, 1, 1);
-        else ctx.clearRect(px, py, 1, 1);
+        else if (lit) {
+          ctx.fillStyle = CREAM;
+          ctx.fillRect(px, py, 1, 1);
+          ctx.fillStyle = INK;
+        } else ctx.clearRect(px, py, 1, 1);
       },
       ex,
       ey,
@@ -274,20 +280,7 @@ export function createGround(depth: number): HTMLCanvasElement {
     ctx.fillRect(x, y + 2, 4, 1);
   }
 
-  // Past the bank there is no ground: open water, a little lower than the plain.
-  const bank = LAYER_MARGIN + SHORE_X;
-  ctx.clearRect(bank, 0, width - bank, depth + top);
-  ctx.fillStyle = INK;
-  ctx.fillRect(bank - 2, top, 2, 8);
-  fillTone(ctx, bank, top + 8, width - bank, depth - 8, (_x, y) => (y < top + 14 ? 3 : 2));
-  ctx.fillRect(bank, top + 8, width - bank, 1);
-  const waves = seededRandom(5);
-  for (let i = 0; i < 40; i++) {
-    const wy = top + 11 + Math.floor(waves() * Math.max(1, Math.min(depth - 14, 30)));
-    ctx.clearRect(bank + 2 + Math.floor(waves() * (width - bank - 12)), wy - 1, 8, 3);
-  }
-  ctx.fillStyle = INK;
-  for (let wy = top + 12; wy < top + 12 + Math.min(depth - 14, 30); wy += 5)
-    for (let wx = bank + 3 + (wy % 3) * 5; wx < width - 8; wx += 17) ctx.fillRect(wx, wy, 5, 1);
+  // Under the trees the street's grass turns into the forest path.
+  drawForestFloor(ctx, LAYER_MARGIN, top, width, depth);
   return canvas;
 }

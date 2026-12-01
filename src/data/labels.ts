@@ -9,6 +9,7 @@ export const stopLabels = {
   talks: "Talks",
   exit: "Exit",
   computer: "Computer",
+  wanderer: "Wanderer",
 } as const;
 
 /** What a screen reader hears when the prompt for a stop appears: its name and what E does. */

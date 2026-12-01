@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { bubblePlacement, SIGN_MARGIN, TAIL_GAP } from "./bubble.ts";
+import { bubbleAnchor, bubblePlacement, SIGN_MARGIN, TAIL_GAP } from "./bubble.ts";
 
 const screen = { w: 1440, h: 900 };
 const bubble = { w: 320, h: 160 };
@@ -39,4 +39,15 @@ test("leaves a bubble that already clears the sign where it is", () => {
   const sign = { left: 900, top: 480, right: 1000, bottom: 700 };
   const p = bubblePlacement(screen, { x: 600, y: 520 }, sign, bubble, 16);
   assert.equal(p.left, 440);
+});
+
+test("a bubble stop anchors on the hero unless it names its speaker", () => {
+  const hero = { x: 100, y: 300 };
+  const npc = { x: 400, y: 280 };
+  assert.deepEqual(bubbleAnchor(undefined, hero, npc), hero);
+  assert.deepEqual(bubbleAnchor("hero", hero, npc), hero);
+  assert.deepEqual(bubbleAnchor("npc", hero, npc), npc);
+  // The tail then points at the speaker.
+  const p = bubblePlacement(screen, bubbleAnchor("npc", hero, npc), null, bubble, 16);
+  assert.equal(p.left + p.tail, npc.x);
 });

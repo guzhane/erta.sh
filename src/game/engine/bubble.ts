@@ -46,3 +46,11 @@ export function bubblePlacement(
   const tail = Math.min(bubble.w - TAIL_INSET, Math.max(TAIL_INSET, head.x - left));
   return { left: Math.round(left), top: Math.round(top), tail: Math.round(tail) };
 }
+
+export type BubbleAnchor = "hero" | "npc";
+type Point = { x: number; y: number };
+
+/** Whose head the bubble's tail points at: the hero's (the intro) or the speaker's, for a stop that names "npc". */
+export function bubbleAnchor(anchor: BubbleAnchor | undefined, hero: Point, npc: Point): Point {
+  return anchor === "npc" ? npc : hero;
+}

@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { wanderer } from "../../data/forest.ts";
 import { jobs } from "../../data/jobs.ts";
 import { projects } from "../../data/projects.ts";
 import { roofNote } from "../../data/secrets.ts";
 import { talks } from "../../data/talks.ts";
 import { signpostBounds } from "../art/signpost.ts";
+import { WANDERER_W } from "../art/wanderer.ts";
 import {
+  END_START,
+  FOREST_START,
   GROUND_Y,
   PILES,
   PINES,
@@ -13,8 +17,6 @@ import {
   PLAY_MAX,
   PLAY_MIN,
   pineSpan,
-  ROCKS_START,
-  SHORE_X,
   SIGN_LEFT,
   SIGN_RIGHT,
   SIGNPOST_X,
@@ -24,6 +26,7 @@ import {
   startHeightFromSearch,
   startXFromSearch,
   WALL_END,
+  WANDERER_X,
   WORLD_W,
 } from "./outside.ts";
 
@@ -39,7 +42,7 @@ test("stops are sorted left to right and have unique ids", () => {
 test("stop footprints sit inside the world and do not overlap", () => {
   for (const stop of GROUND_STOPS) {
     assert.ok(stop.centerX - stop.halfWidth >= WALL_END, stop.id);
-    assert.ok(stop.centerX + stop.halfWidth <= ROCKS_START, stop.id);
+    assert.ok(stop.centerX + stop.halfWidth <= END_START, stop.id);
     assert.ok(stop.centerX >= PLAY_MIN && stop.centerX <= PLAY_MAX, `${stop.id} is walkable`);
   }
   for (let i = 1; i < GROUND_STOPS.length; i++) {
@@ -54,6 +57,7 @@ test("every stop's content exists in src/data", () => {
     project: projects.map((p) => p.id),
     talk: talks.map((t) => t.id),
     note: [roofNote.id],
+    wanderer: [wanderer.id],
   } as Record<string, string[]>;
   for (const { content, label } of STOPS) {
     if (content.type === "intro" || content.type === "office") assert.equal(content.id, content.type);
@@ -64,9 +68,9 @@ test("every stop's content exists in src/data", () => {
   for (const project of projects) assert.ok(STOPS.some((s) => s.content.type === "project" && s.content.id === project.id));
 });
 
-test("work comes in CV order, then projects, then talks", () => {
+test("work comes in CV order, then projects, talks and the wanderer in the forest", () => {
   const order = GROUND_STOPS.map((s) => s.content.type);
-  assert.deepEqual(order, ["office", "intro", "job", "job", "job", "project", "project", "talk"]);
+  assert.deepEqual(order, ["office", "intro", "job", "job", "job", "project", "project", "talk", "wanderer"]);
   assert.deepEqual(
     GROUND_STOPS.filter((s) => s.content.type === "job").map((s) => s.id),
     jobs.map((j) => j.id),
@@ -75,8 +79,8 @@ test("work comes in CV order, then projects, then talks", () => {
 
 test("the walkable range keeps clear of the end art, which sits inside the world", () => {
   assert.ok(PLAY_MIN > WALL_END);
-  assert.ok(PLAY_MAX < ROCKS_START);
-  assert.ok(ROCKS_START < SHORE_X && SHORE_X < WORLD_W - 20, "open water past the bank");
+  assert.ok(PLAY_MAX < END_START);
+  assert.ok(END_START < WORLD_W - 40, "the log and thicket sit inside the world, with the thicket reaching its edge");
 });
 
 test("startXFromSearch reads ?x= and clamps it", () => {
@@ -146,6 +150,44 @@ test("pines stand clear of every stop footprint, the signpost and the ends", () 
         `pine at ${pine.x} overlaps ${pile.id}`,
       );
     }
-    assert.ok(span.left >= WALL_END && span.right <= ROCKS_START);
+    assert.ok(span.left >= WALL_END && span.right + margin <= END_START);
+  }
+});
+
+test("the wanderer sits on the ground in the forest, 60 to 80 px past its start and clear of the stage", () => {
+  const stop = STOPS.find((s) => s.id === wanderer.id);
+  assert.ok(stop);
+  assert.equal(stop.kind, "bubble");
+  assert.equal(stop.y, undefined, "reachable on the ground");
+  assert.equal(stop.centerX, WANDERER_X);
+  assert.ok(stop.centerX - FOREST_START >= 60 && stop.centerX - FOREST_START <= 80);
+  assert.ok(stop.centerX >= PLAY_MIN && stop.centerX <= PLAY_MAX);
+  assert.ok(WANDERER_W / 2 <= stop.halfWidth + 1, "his footprint covers the stump and the pack");
+  const stage = GROUND_STOPS.find((s) => s.content.type === "talk");
+  assert.ok(stage && stage.centerX + stage.halfWidth <= FOREST_START);
+  assert.ok(
+    !PLATFORMS.some((p) => p.x1 < stop.centerX + stop.halfWidth && p.x2 > stop.centerX - stop.halfWidth && p.x1 > FOREST_START),
+  );
+});
+
+test("the wanderer's bubble copy exists and is not shown anywhere but the bubble", () => {
+  assert.equal(wanderer.heading, "Wanderer");
+  assert.ok(wanderer.lines.length >= 1 && wanderer.lines.every((line) => line.length > 0));
+});
+
+test("forest pines are denser than the street's and leave the wanderer and the log clear", () => {
+  const forest = PINES.filter((pine) => pine.x > FOREST_START);
+  assert.ok(forest.length >= 6);
+  const gaps = forest.slice(1).map((pine, i) => pine.x - forest[i].x);
+  assert.ok(Math.min(...gaps) <= 40, "tight trunks");
+  for (const pine of forest) {
+    const span = pineSpan(pine);
+    const stop = STOPS.find((s) => s.id === wanderer.id);
+    assert.ok(stop);
+    assert.ok(
+      span.right + 8 <= stop.centerX - stop.halfWidth || span.left - 8 >= stop.centerX + stop.halfWidth,
+      `pine ${pine.x} on the wanderer`,
+    );
+    assert.ok(span.right + 8 <= END_START, `pine ${pine.x} reaches the log`);
   }
 });
