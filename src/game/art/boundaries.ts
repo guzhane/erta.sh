@@ -60,7 +60,7 @@ function log(ctx: CanvasRenderingContext2D, x: number, groundY: number, length: 
     const wobble = px % 11 === 3 || px % 17 === 8 ? 1 : 0;
     for (let y = top + wobble; y < groundY; y++) {
       const edge = y === top + wobble || y === groundY - 1;
-      const shade = y > top + 7 && inked(px, y, 1.5 + (y - top - 7) * 0.8 + (px - x) / 20);
+      const shade = y > top + 8 && inked(px, y, 2 + (y - top - 8) * 0.25);
       ctx.fillStyle = edge || shade ? INK : CREAM;
       ctx.fillRect(px, y, 1, 1);
     }
