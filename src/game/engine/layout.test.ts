@@ -43,7 +43,7 @@ test("the scale is a whole number and the canvas covers the window", () => {
 });
 
 test("the street shows at least MIN_VIEW_W by MIN_VIEW_H art pixels on every screen that has them", () => {
-  assert.deepEqual([MIN_VIEW_W, MIN_VIEW_H], [140, 140]);
+  assert.deepEqual([MIN_VIEW_W, MIN_VIEW_H], [160, 180]);
   for (const [name, w, h] of SCREENS) {
     const { W, H } = layoutFor(street, w, h);
     assert.ok(W >= MIN_VIEW_W, `${name}: ${W} wide`);
@@ -51,19 +51,19 @@ test("the street shows at least MIN_VIEW_W by MIN_VIEW_H art pixels on every scr
   }
   // The scale is the largest that keeps both: one more would cut into the minimum view.
   const { scale } = layoutFor(street, 1170, 2532);
-  assert.equal(scale, 8);
+  assert.equal(scale, 7);
   assert.ok(1170 / (scale + 1) < MIN_VIEW_W);
 });
 
 test("the street's scale at the sizes it was picked on (device pixels)", () => {
   const expected: [name: string, w: number, h: number, street: number, office: number][] = [
-    ["laptop", 1440, 900, 6, 6],
-    ["full HD", 1920, 1080, 7, 7],
-    ["QHD", 2560, 1440, 10, 10],
-    ["phone 390x844@3", 1170, 2532, 8, 5],
-    ["phone landscape 844x390@3", 2532, 1170, 8, 8],
+    ["laptop", 1440, 900, 5, 5],
+    ["full HD", 1920, 1080, 6, 6],
+    ["QHD", 2560, 1440, 8, 8],
+    ["phone 390x844@3", 1170, 2532, 7, 5],
+    ["phone landscape 844x390@3", 2532, 1170, 6, 6],
     ["small phone 320x568@2", 640, 1136, 4, 2],
-    ["tablet 820x1180@2", 1640, 2360, 11, 7],
+    ["tablet 820x1180@2", 1640, 2360, 10, 7],
     ["short wide window", 1280, 390, 2, 2],
   ];
   for (const [name, w, h, streetScale, officeScale] of expected) {
@@ -98,7 +98,7 @@ test("the office is scaled down until the whole room fits across", () => {
     assert.ok(W >= office.worldW, `${name}: ${W} wide`);
     assert.ok(scale <= layoutFor(street, w, h).scale, name);
   }
-  // A phone in portrait: the street is at 8, the 220 px room needs 5.
+  // A phone in portrait: the street is at 7, the 220 px room needs 5.
   assert.equal(layoutFor(office, 1170, 2532).scale, 5);
 });
 
@@ -116,7 +116,7 @@ test("on a screen shorter than the world the bottom of the world sits at the bot
 });
 
 test("on a tall landscape screen the ground line sits at 76% of the height", () => {
-  // At a scale above 1 a landscape screen is never taller than the world (235 rows) now: only a very short window is.
+  // Short wide windows sit at scale 1 and are taller in art rows than the world (235 rows).
   for (const [w, h] of [
     [1280, 260],
     [1000, 270],

@@ -3,7 +3,7 @@
 ## Two layers
 
 1. **The world** is a `<canvas>` drawn at low resolution and scaled up by a whole number, so pixels stay square
-   and crisp. `src/game/engine/layout.ts` sizes it so at least about 140×140 art pixels are visible on any screen, lifts the
+   and crisp. `src/game/engine/layout.ts` sizes it so at least about 160×180 art pixels are visible on any screen, lifts the
    ground on tall phone screens, and centres the office room on the screen.
 2. **The content** is HTML rendered by Astro from `src/data/`. The game only shows, hides and positions it,
    for example the speech bubble over the character's head. Screen readers, search engines and visitors
@@ -41,7 +41,7 @@ capped at 50 ms a frame (`clampFrame` in `engine/fixed-step.ts`), so a slow fram
 come from a `ResizeObserver`, never from a layout read inside a frame.
 
 Each scene picks its own integer scale (`layoutFor` in `engine/layout.ts`, pure and tested): the street shows at least
-140×140 art pixels (`MIN_VIEW_W`, `MIN_VIEW_H`; raised from 160×200 on 2026-12-01 so the art reads bigger), and the office is scaled down on narrow screens until the whole room fits. The office is a closed box
+160×180 art pixels (`MIN_VIEW_W`, `MIN_VIEW_H`; adjusted from 140×140 on 2026-12-01 so the street and speech bubbles have more breathing room), and the office is scaled down on narrow screens until the whole room fits. The office is a closed box
 (`roomH` rows from the floor line to the ceiling top, `roomFloor` rows of floor and wall below it) centred on the screen,
 with as much backdrop above as below. On a screen taller than the
 world the ground line sits at 76% of the height, blending to 66% on portrait screens (height 1.4 to 1.6 times the width),
