@@ -8,7 +8,7 @@ import { createScenery } from "./art/scenery.ts";
 import { signpostBounds } from "./art/signpost.ts";
 import { WANDERER_H, WANDERER_HEAD_DX } from "./art/wanderer.ts";
 import { bubbleAnchor, bubblePlacement } from "./engine/bubble.ts";
-import { START_REMAINDER } from "./engine/fixed-step.ts";
+import { clampFrame, START_REMAINDER } from "./engine/fixed-step.ts";
 import {
   announcement,
   closePanel,
@@ -224,13 +224,15 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       jumpPressed = false;
       dropPressed = false;
     }
+    // A slow frame (the one that builds a scene, say) must not carry the iris or the zoom past frames nobody saw.
+    const animationMs = clampFrame(delta) * 1000;
     if (zoom) {
       const wasIn = zoom.dir === "in";
-      zoom = stepZoom(zoom, delta * 1000);
+      zoom = stepZoom(zoom, animationMs);
       if (!zoom && wasIn) showDesktop();
     }
     const previousScene = sceneState.scene;
-    sceneState = stepTransition(sceneState, delta * 1000);
+    sceneState = stepTransition(sceneState, animationMs);
     if (sceneState.scene !== previousScene) enterScene(sceneState.scene, previousScene);
 
     // The hint is out of the way during scene changes, the zoom and while the desktop is open.

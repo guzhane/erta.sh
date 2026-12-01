@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { FIXED_STEP, fixedSteps, MAX_FRAME, START_REMAINDER } from "./fixed-step.ts";
+import { clampFrame, FIXED_STEP, fixedSteps, MAX_FRAME, START_REMAINDER } from "./fixed-step.ts";
 
 // Runs `frames` frames whose lengths come from `delta(i)` and returns how many steps each one ran.
 function run(frames: number, delta: (frame: number) => number): number[] {
@@ -63,4 +63,13 @@ test("zero, negative and broken frame times run no steps and keep the remainder"
   for (const delta of [0, -1, Number.NaN]) {
     assert.deepEqual(fixedSteps(START_REMAINDER, delta), { steps: 0, remainder: START_REMAINDER });
   }
+});
+
+test("clampFrame passes a normal frame through and caps a slow one at MAX_FRAME", () => {
+  assert.equal(clampFrame(1 / 60), 1 / 60);
+  assert.equal(clampFrame(MAX_FRAME), MAX_FRAME);
+  assert.equal(clampFrame(0.4), MAX_FRAME);
+  assert.equal(clampFrame(30), MAX_FRAME);
+  assert.equal(clampFrame(0), 0);
+  assert.equal(clampFrame(-1), 0);
 });
