@@ -9,9 +9,8 @@ import { drawPile } from "./crates.ts";
 
 const palette = { K: INK, e: CREAM };
 
-// Miso, a grey cat in profile, facing left, 15x8, lying on the roof line. The grids below are her solid shape with
-// cream eyes; stippled() turns the inside into a checker, which reads as grey between the ink outline.
-const CAT_ASLEEP_SOLID = [
+// Miso, a black cat in profile, facing left, 15x8, lying on the roof line.
+const CAT_ASLEEP = [
   "..K...K........",
   "..KKKKK........",
   ".KKKKKKKKKK....",
@@ -21,7 +20,7 @@ const CAT_ASLEEP_SOLID = [
   "KKKKKKKKKKKKKKK",
   ".KKKKKKKKKKKKK.",
 ];
-const CAT_AWAKE_A_SOLID = [
+const CAT_AWAKE_A = [
   "..K...K........",
   "..KKKKK........",
   ".KeKKKeKKKK....",
@@ -32,7 +31,7 @@ const CAT_AWAKE_A_SOLID = [
   ".KKKKKKKKKKKKK.",
 ];
 // Same cat with the tail up.
-const CAT_AWAKE_B_SOLID = [
+const CAT_AWAKE_B = [
   "..K...K.......K",
   "..KKKKK......KK",
   ".KeKKKeKKKK..K.",
@@ -42,28 +41,6 @@ const CAT_AWAKE_B_SOLID = [
   "KKKKKKKKKKKKKKK",
   ".KKKKKKKKKKKKK.",
 ];
-/**
- * Greys a solid ink sprite: every other inside pixel becomes cream. The outline stays ink, and so does the ring
- * around each cream pixel the drawing already had (the eyes), so they still read.
- */
-export function stippled(rows: readonly string[]): string[] {
-  const at = (x: number, y: number) => rows[y]?.[x] ?? ".";
-  const near = (x: number, y: number, key: string) => {
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (at(x + dx, y + dy) === key) return true;
-    return false;
-  };
-  // Two columns either side of an eye stay ink too, so the face between the eyes is not a third dot.
-  const besideEye = (x: number, y: number) => [-2, 2].some((dx) => at(x + dx, y) === "e");
-  return rows.map((row, y) =>
-    [...row]
-      .map((key, x) => (key === "K" && (x + y) % 2 === 0 && !near(x, y, ".") && !near(x, y, "e") && !besideEye(x, y) ? "e" : key))
-      .join(""),
-  );
-}
-const CAT_ASLEEP = stippled(CAT_ASLEEP_SOLID);
-const CAT_AWAKE_A = stippled(CAT_AWAKE_A_SOLID);
-const CAT_AWAKE_B = stippled(CAT_AWAKE_B_SOLID);
-
 // A tiny "z" over the sleeper, every other beat.
 const Z = ["KKK", "..K", ".K.", "KKK"];
 
