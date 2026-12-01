@@ -5,10 +5,10 @@ import { cat } from "../data/secrets.ts";
 import { jumpFall, jumpRise, palette, side, walk } from "./art/character.ts";
 import { markerHeight } from "./art/markers.ts";
 import { drawPrompt } from "./art/prompt.ts";
-import { catSpeaking } from "./art/secrets.ts";
+import { catBox, catSpeaking } from "./art/secrets.ts";
 import { signpostBounds } from "./art/signpost.ts";
-import { WANDERER_H, WANDERER_HEAD_DX } from "./art/wanderer.ts";
-import { bubbleAnchor, bubblePlacement } from "./engine/bubble.ts";
+import { WANDERER_ANCHOR, WANDERER_H, WANDERER_HEAD_DX, WANDERER_W } from "./art/wanderer.ts";
+import { bubbleAnchor, bubblePlacement, type Rect } from "./engine/bubble.ts";
 import { clampFrame, START_REMAINDER } from "./engine/fixed-step.ts";
 import { tabWrap } from "./engine/focus.ts";
 import {
@@ -208,7 +208,10 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   if (typeof ResizeObserver === "function") {
     const observer = new ResizeObserver((entries) => {
       for (const { target } of entries) {
-        if (target instanceof HTMLElement) bubbleSizes.set(target, { w: target.offsetWidth, h: target.offsetHeight });
+        // Only its natural size: a bubble narrowed to fit beside a head (below) is not measured.
+        if (target instanceof HTMLElement && !target.style.width) {
+          bubbleSizes.set(target, { w: target.offsetWidth, h: target.offsetHeight });
+        }
       }
     });
     for (const bubble of bubbles) observer.observe(bubble);
@@ -216,7 +219,14 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   // The last position written, so a bubble that has not moved costs no style work.
   let placed = "";
 
-  function updateBubbles(stopId: string | null, headX: number, headY: number) {
+  // All in screen art pixels. `avoid` holds the characters' boxes, which a bubble beside the head keeps clear of, and
+  // `sideHead` is where such a bubble points if not at the head (see engine/bubble.ts).
+  function updateBubbles(
+    stopId: string | null,
+    head: { x: number; y: number },
+    avoid: readonly Rect[],
+    sideHead: { x: number; y: number } = head,
+  ) {
     if (stopId !== openStop) {
       for (const bubble of bubbles) bubble.classList.toggle("is-open", bubble.dataset.stop === stopId);
       openStop = stopId;
@@ -236,17 +246,23 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const size = bubbleSizes.get(bubble) ?? { w: bubble.offsetWidth, h: bubble.offsetHeight };
     const place = bubblePlacement(
       { w: window.innerWidth, h: window.innerHeight },
-      { x: css(headX), y: css(headY) },
+      { x: css(head.x), y: css(head.y) },
       sign,
       size,
       BUBBLE_GUTTER,
+      avoid.map((box) => ({ left: css(box.left), top: css(box.top), right: css(box.right), bottom: css(box.bottom) })),
+      { x: css(sideHead.x), y: css(sideHead.y) },
     );
-    const key = `${stopId} ${place.left} ${place.top} ${place.tail}`;
+    const key = `${stopId} ${place.left} ${place.top} ${place.tail} ${place.side} ${place.width}`;
     if (key === placed) return;
     placed = key;
     bubble.style.left = `${place.left}px`;
     bubble.style.top = `${place.top}px`;
+    bubble.style.width = place.width ? `${place.width}px` : "";
     bubble.style.setProperty("--tail", `${place.tail}px`);
+    // Beside the head the tail points sideways (index.astro styles [data-side]).
+    if (place.side) bubble.dataset.side = place.side;
+    else delete bubble.dataset.side;
   }
 
   function frame(now: number) {
@@ -377,8 +393,23 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     );
     // The cat on the Reyz roof speaks once you have landed beside her; no ground bubble is in range up there.
     const catHead = level.id === "outside" && interaction.open === null && !changing ? catSpeaking(player) : undefined;
-    if (catHead) updateBubbles(cat.id, offsetX + catHead.x, artY + catHead.y);
-    else updateBubbles(bubbleStop?.id ?? null, speaker.x, speaker.y);
+    // A bubble beside a head keeps clear of the hero and of whoever speaks.
+    const heroBox = { left: heroX, top: feetY - spriteH, right: heroX + 2 * HERO_HALF_W, bottom: feetY };
+    const catAt = catHead && catBox();
+    if (catHead && catAt) {
+      const left = offsetX + catAt.left;
+      const top = artY + catAt.top;
+      const catScreen = { left, top, right: offsetX + catAt.right, bottom: artY + catAt.bottom };
+      // Her bubble's head point is lifted above the hero; a bubble beside her points at her ears instead.
+      const ears = { x: offsetX + catHead.x, y: top };
+      updateBubbles(cat.id, { x: offsetX + catHead.x, y: artY + catHead.y }, [heroBox, catScreen], ears);
+    } else {
+      const wandererLeft = offsetX + WANDERER_X - WANDERER_ANCHOR;
+      const groundTop = artY + level.groundY;
+      const wanderer = { left: wandererLeft, top: groundTop - WANDERER_H, right: wandererLeft + WANDERER_W, bottom: groundTop };
+      const avoid = bubbleStop?.anchor === "npc" ? [heroBox, wanderer] : [heroBox];
+      updateBubbles(bubbleStop?.id ?? null, speaker, avoid);
+    }
     drawIris(ctx, layout.W, layout.H, heroX + HERO_HALF_W, feetY - spriteH / 2, irisOpenness(sceneState));
     if (zoom) drawZoom(zoom, offsetX, artY);
     requestAnimationFrame(frame);

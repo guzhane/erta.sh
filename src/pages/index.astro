@@ -448,6 +448,22 @@ const person = {
 		clip-path: polygon(0 0, 12px 0, 12px 4px, 10px 4px, 10px 8px, 8px 8px, 8px 12px, 4px 12px, 4px 8px, 2px 8px, 2px 4px, 0 4px);
 	}
 
+	/* On a short screen the bubble sits beside the head (engine/bubble.ts): the same stepped tail, turned to point
+	   sideways from the edge facing the head; --tail is then its height. */
+	.bubble[data-side]::after {
+		top: calc(var(--tail, 50%) - 6px);
+	}
+
+	.bubble[data-side="right"]::after {
+		left: calc(-12px - var(--px));
+		clip-path: polygon(12px 0, 12px 12px, 8px 12px, 8px 10px, 4px 10px, 4px 8px, 0 8px, 0 4px, 4px 4px, 4px 2px, 8px 2px, 8px 0);
+	}
+
+	.bubble[data-side="left"]::after {
+		left: calc(100% + var(--px));
+		clip-path: polygon(0 0, 4px 0, 4px 2px, 8px 2px, 8px 4px, 12px 4px, 12px 8px, 8px 8px, 8px 10px, 4px 10px, 4px 12px, 0 12px);
+	}
+
 	.bubble h2 {
 		margin: 0 0 6px;
 		font-size: 23.75px;

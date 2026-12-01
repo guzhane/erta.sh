@@ -83,6 +83,14 @@ export function catSpeaking(player: { x: number; supportId: string | null }): { 
   return spot && catAwake(player, spot) ? { x: Math.round(spot.x - CAT_W / 2) + 4, y: spot.y - BUBBLE_CLEARANCE } : undefined;
 }
 
+/** The cat's box in world pixels (the speech bubble keeps clear of it), or undefined if the Reyz roof is missing. */
+export function catBox(): { left: number; top: number; right: number; bottom: number } | undefined {
+  const spot = CAT_SPOT;
+  if (!spot) return undefined;
+  const left = Math.round(spot.x - CAT_W / 2);
+  return { left, top: spot.y - CAT_AWAKE_B.length, right: left + CAT_W, bottom: spot.y };
+}
+
 const CAT_FRAMES: Record<CatFrame, string[]> = {
   asleep: CAT_ASLEEP,
   "asleep-z": CAT_ASLEEP,
