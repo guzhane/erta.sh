@@ -52,53 +52,48 @@ function fern(ctx: CanvasRenderingContext2D, x: number, groundY: number, height:
   }
 }
 
-// The log's body: ink outline with a slightly uneven top, cream bark with ink grain, shaded underneath (light comes from the
-// left, so the shade also deepens toward the right end). x is its left (cut) end.
+// The log: a clean tube with an ink outline, a few long strokes of bark grain, a light shade (tone 2) along its bottom third,
+// two branch stubs on top, and its cut face on the right, the end nearer the thicket. x is its left end.
 function log(ctx: CanvasRenderingContext2D, x: number, groundY: number, length: number, diameter: number) {
   const top = groundY - diameter;
+  const shadeFrom = top + Math.round((diameter * 2) / 3);
   for (let px = x; px < x + length; px++) {
-    const wobble = px % 11 === 3 || px % 17 === 8 ? 1 : 0;
-    for (let y = top + wobble; y < groundY; y++) {
-      const edge = y === top + wobble || y === groundY - 1;
-      const shade = y > top + 8 && inked(px, y, 2 + (y - top - 8) * 0.25);
-      ctx.fillStyle = edge || shade ? INK : CREAM;
+    for (let y = top; y < groundY; y++) {
+      const edge = y === top || y === groundY - 1 || (px === x && y > top + 1 && y < groundY - 2);
+      ctx.fillStyle = edge || (y >= shadeFrom && inked(px, y, 2)) ? INK : CREAM;
       ctx.fillRect(px, y, 1, 1);
     }
   }
-  // Bark grain: short vertical ink strokes, staggered along the log.
+  // Bark grain: a few long horizontal strokes.
   ctx.fillStyle = INK;
-  for (let i = 0; i < 12; i++) {
-    const gx = x + 7 + i * 4 + (i % 3);
-    const gy = top + 2 + ((i * 5) % 6);
-    ctx.fillRect(gx, gy, 1, 3);
-  }
-  // A knot.
-  for (const [dx, dy] of [
-    [30, 4],
-    [31, 3],
-    [32, 3],
-    [33, 4],
-    [32, 5],
-    [31, 5],
+  for (const [dx, dy, len] of [
+    [6, 4, 14],
+    [22, 7, 12],
+    [30, 3, 10],
   ])
-    ctx.fillRect(x + dx, top + dy, 1, 1);
-  // The cut end: a cream oval with growth rings, a little taller than the body.
+    ctx.fillRect(x + dx, top + dy, len, 1);
+  // Two broken branch stubs on top.
+  ctx.fillRect(x + 36, top - 3, 2, 3);
+  ctx.fillRect(x + 37, top - 4, 2, 1);
+  ctx.fillRect(x + 46, top - 2, 2, 2);
+  // The cut face on the right end: a cream ellipse, a little taller than the body, with two growth rings and the pith.
   const rx = 4;
   const ry = Math.floor(diameter / 2);
+  const cx = x + length - rx - 1;
   const cy = top + ry;
   for (let dy = -ry; dy <= ry; dy++) {
     const half = Math.round(rx * Math.sqrt(1 - (dy / (ry + 0.5)) ** 2));
     for (let dx = -half; dx <= half; dx++) {
-      const ring = Math.round(Math.hypot(dx / rx, dy / ry) * 4);
-      ctx.fillStyle = Math.abs(dx) === half || ring === 2 || (dx === 0 && dy === 0) ? INK : CREAM;
-      ctx.fillRect(x + dx + rx - 2, cy + dy, 1, 1);
+      const d = Math.hypot(dx / rx, dy / ry);
+      const ink =
+        Math.abs(dx) === half ||
+        Math.round(d * 3) === 2 ||
+        (dx === 0 && dy === 0) ||
+        (Math.abs(dy) === ry && Math.abs(dx) < half);
+      ctx.fillStyle = ink ? INK : CREAM;
+      ctx.fillRect(cx + dx, cy + dy, 1, 1);
     }
   }
-  // Two broken branch stubs on top.
-  ctx.fillStyle = INK;
-  ctx.fillRect(x + 20, top - 3, 2, 3);
-  ctx.fillRect(x + 21, top - 4, 2, 1);
-  ctx.fillRect(x + 40, top - 2, 2, 2);
 }
 
 // The end of the walk, x is world x = 0 on screen: a thicket of brambles, the log lying in front of it and ferns at its foot.
