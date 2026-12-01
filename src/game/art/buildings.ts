@@ -2,8 +2,9 @@
 // that point right (light comes from the left). Each is drawn in local coordinates (x from the left edge,
 // y from the top) so its dither pattern stays put when the camera moves.
 
-import { inked } from "../render/dither.ts";
+import { fillTone } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
+import { rect } from "../render/shapes.ts";
 import { sprite } from "../render/sprite.ts";
 import { logos } from "./logos.ts";
 
@@ -25,13 +26,11 @@ export type Pen = {
 };
 
 export function pen(ctx: CanvasRenderingContext2D, left: number, top: number): Pen {
-  const fill: Pen["fill"] = (x, y, w, h, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(left + x, top + y, w, h);
-  };
+  const fill: Pen["fill"] = (x, y, w, h, color) => rect(ctx, color, left + x, top + y, w, h);
+  // The pattern is anchored to the pen's origin, so it stays put on the thing drawn wherever that stands.
   const tone: Pen["tone"] = (x, y, w, h, t) => {
-    for (let j = y; j < y + h; j++)
-      for (let i = x; i < x + w; i++) fill(i, j, 1, 1, inked(i, j, typeof t === "number" ? t : t(i, j)) ? INK : CREAM);
+    const at = typeof t === "number" ? () => t : t;
+    fillTone(ctx, left + x, top + y, w, h, (px, py) => at(px - left, py - top), -left, -top);
   };
   return {
     fill,

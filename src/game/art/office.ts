@@ -4,6 +4,7 @@
 import { fillTone } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
 import { drawText, pixelLabel, textWidth } from "../render/pixel-font.ts";
+import { box, rect } from "../render/shapes.ts";
 
 const HALF_W = 38;
 const BODY_H = 58;
@@ -13,17 +14,6 @@ const DOOR_W = 17;
 const DOOR_H = 30;
 
 type Ctx = CanvasRenderingContext2D;
-
-function rect(ctx: Ctx, color: string, x: number, y: number, w: number, h: number) {
-  ctx.fillStyle = color;
-  ctx.fillRect(x, y, w, h);
-}
-
-// An ink outline with a cream inside.
-function box(ctx: Ctx, x: number, y: number, w: number, h: number) {
-  rect(ctx, INK, x, y, w, h);
-  rect(ctx, CREAM, x + 1, y + 1, w - 2, h - 2);
-}
 
 function body(ctx: Ctx, x: number, g: number) {
   const left = x - HALF_W;

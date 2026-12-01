@@ -8,6 +8,7 @@ import { createCanvas } from "../render/canvas.ts";
 import { fillTone, fillToneRows, inked } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
 import { drawText, pixelLabel, textWidth } from "../render/pixel-font.ts";
+import { box, ellipse, rect } from "../render/shapes.ts";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -19,17 +20,6 @@ const WINDOW = { x: 54, y: G - 56, w: 30, h: 34 };
 // (OFFICE_COMPUTER_H) repeat these numbers: the glass is 12 wide, centred on x 136, 26 rows above the floor, and the
 // monitor's top is 33 rows up.
 const DESK = { left: 118, right: 166, top: G - 14 };
-
-function rect(ctx: Ctx, color: string, x: number, y: number, w: number, h: number) {
-  ctx.fillStyle = color;
-  ctx.fillRect(x, y, w, h);
-}
-
-// Ink outline, cream inside.
-function box(ctx: Ctx, x: number, y: number, w: number, h: number) {
-  rect(ctx, INK, x, y, w, h);
-  rect(ctx, CREAM, x + 1, y + 1, w - 2, h - 2);
-}
 
 function shade(ctx: Ctx, x: number, y: number, w: number, h: number, tone: number) {
   fillTone(ctx, x, y, w, h, () => tone);
@@ -250,13 +240,10 @@ function plant(ctx: Ctx, cx: number) {
     [3, -26, 3, 2],
   ];
   for (const [dx, dy, rx, ry] of clusters) {
-    for (let yy = -ry; yy <= ry; yy++) {
-      const half = Math.round(rx * Math.sqrt(1 - (yy / ry) ** 2));
-      for (let xx = -half; xx <= half; xx++) {
-        const lit = xx < -half / 3 && yy < 0;
-        if (!lit || inked(cx + dx + xx, top + dy + yy, 13)) rect(ctx, INK, cx + dx + xx, top + dy + yy, 1, 1);
-      }
-    }
+    ellipse(cx + dx, top + dy, rx, ry, (x, y, half) => {
+      const lit = x - (cx + dx) < -half / 3 && y < top + dy;
+      if (!lit || inked(x, y, 13)) rect(ctx, INK, x, y, 1, 1);
+    });
   }
   // Terracotta pot: dithered, with a rim and a lit left side.
   rect(ctx, INK, cx - 5, top, 11, 2);

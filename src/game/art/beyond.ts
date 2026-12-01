@@ -3,14 +3,15 @@
 
 import { END_START } from "../levels/outside.ts";
 import { INK } from "../render/palette.ts";
-import { clump, stone } from "./boundaries.ts";
+import { box } from "../render/shapes.ts";
+import { clump } from "./boundaries.ts";
 
 /** x is world x = 0 on screen. Carries the wall's courses and capstone (drawLeftWall) `reach` pixels further left. */
 export function drawWallBeyond(ctx: CanvasRenderingContext2D, x: number, groundY: number, reach: number) {
   for (let r = 0; r < 6; r++) {
     const y = groundY - (r + 1) * 7;
     const shift = r % 2 ? 0 : 6;
-    for (let sx = x - 24 + shift; sx + 13 > x - reach; sx -= 12) stone(ctx, sx, y, 13, 8);
+    for (let sx = x - 24 + shift; sx + 13 > x - reach; sx -= 12) box(ctx, sx, y, 13, 8);
   }
   ctx.fillStyle = INK;
   ctx.fillRect(x - reach, groundY - 45, reach, 3);
