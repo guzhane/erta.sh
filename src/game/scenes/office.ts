@@ -1,7 +1,8 @@
 // The office: a dark dithered backdrop with the room cut out of it. The room is drawn once and blitted.
 
 import { createBackdrop, createOfficeRoom } from "../art/office-interior.ts";
-import { OFFICE_STOPS } from "../levels/office.ts";
+import { drawTreats } from "../art/treats.ts";
+import { OFFICE_STOPS, OFFICE_TREATS } from "../levels/office.ts";
 import type { SceneArt } from "./types.ts";
 
 export function createOfficeArt(): SceneArt {
@@ -16,13 +17,14 @@ export function createOfficeArt(): SceneArt {
       if (backdrop?.W !== W || backdrop.H !== H) backdrop = { canvas: createBackdrop(W, H), W, H };
       if (room?.groundBand !== groundBand) room = { canvas: createOfficeRoom(exitLabel, groundBand), groundBand };
     },
-    draw(ctx, { artY, offsetX }) {
+    draw(ctx, { artY, offsetX, time, reducedMotion, foundTreats }) {
       if (!backdrop || !room) return;
       // The backdrop covers the whole screen. It moves with the room, one dither cell at a time, so it doesn't swim
       // when the camera pans.
       ctx.drawImage(backdrop.canvas, (offsetX & 7) - 8, 0);
       // The room canvas starts at world y = 0.
       ctx.drawImage(room.canvas, offsetX, artY);
+      drawTreats(ctx, OFFICE_TREATS, foundTreats, offsetX, artY, time, reducedMotion);
     },
   };
 }

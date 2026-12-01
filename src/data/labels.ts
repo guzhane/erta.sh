@@ -15,3 +15,8 @@ export const stopLabels = {
 export function stopAnnouncement(label: string, door: boolean): string {
   return `${label}. Press E to ${door ? "go through" : "open"}.`;
 }
+
+/** What a screen reader hears when the player picks up a cat treat. */
+export function treatFoundAnnouncement(found: number, total: number): string {
+  return `Found a cat treat. ${found} of ${total}.`;
+}

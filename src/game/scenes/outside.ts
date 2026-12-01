@@ -22,8 +22,20 @@ import {
 } from "../art/scenery.ts";
 import { drawCat, drawPiles } from "../art/secrets.ts";
 import { drawSignpost } from "../art/signpost.ts";
+import { drawTreats } from "../art/treats.ts";
 import { drawWanderer } from "../art/wanderer.ts";
-import { FOREST_START, GROUND_Y, PINES, SIGN_LEFT, SIGN_RIGHT, SIGNPOST_X, STOPS, WORLD_H, WORLD_W } from "../levels/outside.ts";
+import {
+  FOREST_START,
+  GROUND_Y,
+  PINES,
+  SIGN_LEFT,
+  SIGN_RIGHT,
+  SIGNPOST_X,
+  STOPS,
+  TREATS,
+  WORLD_H,
+  WORLD_W,
+} from "../levels/outside.ts";
 import { createCanvas } from "../render/canvas.ts";
 import { CREAM, INK } from "../render/palette.ts";
 import type { SceneArt } from "./types.ts";
@@ -101,7 +113,7 @@ export function createOutsideArt(): SceneArt {
         layers = createLayers(layersFor);
       }
     },
-    draw(ctx, { W, H, artY, offsetX, time, reducedMotion, player }) {
+    draw(ctx, { W, H, artY, offsetX, time, reducedMotion, player, foundTreats }) {
       if (!scenery || !sky || !ground || !world) return;
       ctx.fillStyle = CREAM;
       ctx.fillRect(0, 0, W, H);
@@ -123,6 +135,7 @@ export function createOutsideArt(): SceneArt {
       blit(ctx, world.sign, offsetX - world.pad, artY, W);
       ctx.drawImage(ground.canvas, offsetX - ground.margin, artY + GROUND_Y - GROUND_LIP);
       blit(ctx, world.standing, offsetX - world.pad, artY, W);
+      drawTreats(ctx, TREATS, foundTreats, offsetX, artY, time, reducedMotion);
       drawWanderer(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
       drawCat(ctx, offsetX, artY, reducedMotion ? 0 : time, player);
       if (PINLET_X !== undefined) drawPig(ctx, offsetX, artY, PINLET_X, time, reducedMotion);

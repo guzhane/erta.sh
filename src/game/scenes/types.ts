@@ -14,6 +14,8 @@ export type View = {
   reducedMotion: boolean;
   /** Where the character is, for art that reacts to them. */
   player: { x: number; supportId: string | null };
+  /** Treat ids already found today (skipped when drawing). */
+  foundTreats: ReadonlySet<string>;
 };
 
 export type SceneArt = {

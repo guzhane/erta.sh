@@ -11,6 +11,7 @@ import type { Pile } from "../art/crates.ts";
 import { stageLedges } from "../art/stage.ts";
 import type { BubbleAnchor } from "../engine/bubble.ts";
 import { DEFAULT_PHYSICS, type Platform } from "../engine/physics.ts";
+import type { TreatSpot } from "../treats.ts";
 import { numberParam } from "./params.ts";
 import { buildPlatforms, layoutFromStops } from "./platforms.ts";
 
@@ -193,6 +194,28 @@ export const PILES: readonly Pile[] = [
 const stage = GROUND_STOPS.find((stop) => stop.content.type === "talk");
 if (!stage) throw new Error("The street has no talks stage");
 export const PLATFORMS: readonly Platform[] = buildPlatforms(layoutFromStops(GROUND_STOPS, stage.centerX, PILES), GROUND_Y);
+
+function platformTreat(id: string, platformId: string, xAt: (platform: Platform) => number, drawYOffset = 0): TreatSpot {
+  const platform = PLATFORMS.find((entry) => entry.id === platformId);
+  if (!platform) throw new Error(`The street has no platform "${platformId}"`);
+  return {
+    id,
+    x: xAt(platform),
+    y: platform.y,
+    ...(drawYOffset !== 0 ? { drawY: platform.y + drawYOffset } : {}),
+    platformId: platform.id,
+  };
+}
+
+export const TREATS: readonly TreatSpot[] = [
+  platformTreat("pile-a", "pile-a-2", (p) => Math.round((p.x1 + p.x2) / 2)),
+  // The gable peak sits 2 px above the standable ridge ledge (art/buildings.ts).
+  platformTreat("yonelis-ridge", "yonelis-ridge", (p) => Math.round((p.x1 + p.x2) / 2), -2),
+  platformTreat("pinlet-board", "pinlet-board", (p) => p.x1 + 14),
+  // Placed on the clear right half of the podium slab, right of the mic stand and notes.
+  platformTreat("stage-podium", "stage-podium", (p) => p.x2 - 4),
+  { id: "forest-log", x: PLAY_MAX - 2, y: GROUND_Y },
+];
 
 // Left to right.
 export const STOPS: readonly Stop[] = GROUND_STOPS;

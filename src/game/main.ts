@@ -1,6 +1,7 @@
 // Starts the game: canvas, input, the loop, the speech bubbles over the character, the stop panels (E to open) and
 // the scenes (the street and the office, joined by doors).
 
+import { treatFoundAnnouncement } from "../data/labels.ts";
 import { cat } from "../data/secrets.ts";
 import { jumpFall, jumpRise, palette, side, walk } from "./art/character.ts";
 import { markerHeight } from "./art/markers.ts";
@@ -49,6 +50,7 @@ import {
 import {
   arrivalX,
   beginTransition,
+  eligibleTreats,
   irisOpenness,
   LEVELS,
   type SceneId,
@@ -65,6 +67,16 @@ import { createOfficeArt } from "./scenes/office.ts";
 import { createOutsideArt } from "./scenes/outside.ts";
 import type { SceneArt } from "./scenes/types.ts";
 import { setupTouchControls } from "./touch-controls.ts";
+import {
+  findPickedTreats,
+  loadTreats,
+  localDay,
+  pickUp,
+  resetIfNewDay,
+  type StorageLike,
+  saveTreats,
+  TREAT_COUNT,
+} from "./treats.ts";
 
 const HERO_HALF_W = 9;
 const STRIDE = 5;
@@ -94,6 +106,14 @@ function bothWays(rows: string[]) {
   return [right, mirrored(right)];
 }
 
+function browserStorage(): StorageLike | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 // A link, button, field or other control that wants its own keys: the game leaves the keyboard to it.
 function interactiveTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && Boolean(target.closest("a, button, input, textarea, select, [contenteditable='true']"));
@@ -115,10 +135,13 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const touchRoot = document.getElementById("touch");
   // Where focus goes when a panel closes: the canvas is not focusable, so a hidden focusable region stands in for the game.
   const gameFocus = document.getElementById("game-focus") ?? document.body;
-  // A polite live region: tells screen reader users which stop they are next to.
+  // A polite live region: tells screen reader users which stop they are next to or when a treat is picked up.
   const gameStatus = document.getElementById("game-status");
-  let announced = "";
+  let announcedStopText = "";
   let announcedStop: Stop | undefined;
+  const storage = browserStorage();
+  let treatState = loadTreats(storage, localDay());
+  let foundSet = new Set(treatState.found);
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const standing = bothWays(side);
@@ -275,6 +298,13 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       interaction.open !== null || changing || interactiveTarget(document.activeElement) ? 0 : movementDirection(keys);
     const direction = keyboardDirection || (touch?.direction() ?? 0);
     if (touch?.consumeJump() && !changing) jumpPressed = true;
+    const reset = resetIfNewDay(treatState, localDay());
+    if (reset !== treatState) {
+      treatState = reset;
+      foundSet = new Set();
+      saveTreats(storage, treatState);
+      stale = true;
+    }
     const previousX = player.x;
     // Behind an open panel or the desktop the game is paused: no physics, and a frame only when something changed.
     const work = frameWork({
@@ -320,6 +350,18 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     sceneState = stepTransition(sceneState, animationMs);
     if (sceneState.scene !== previousScene) enterScene(sceneState.scene, previousScene);
 
+    if (work === "play" && !changing && interaction.open === null) {
+      const picked = findPickedTreats(player, eligibleTreats(level.treats, player.supportId), treatState);
+      for (const spot of picked) {
+        const next = pickUp(treatState, spot.id);
+        if (!next.picked) continue;
+        treatState = next.state;
+        foundSet.add(spot.id);
+        saveTreats(storage, treatState);
+        if (gameStatus) gameStatus.textContent = treatFoundAnnouncement(treatState.found.length, TREAT_COUNT);
+      }
+    }
+
     // The hint is out of the way during scene changes, the zoom and while the desktop is open.
     prompt?.classList.toggle("is-busy", sceneState.transition !== null || zoom !== null || desktopOpen);
     if (direction !== 0) facing = direction;
@@ -336,7 +378,16 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     drawnOffsetX = offsetX;
     const { artY } = layout;
 
-    const view = { W: layout.W, H: layout.H, artY, offsetX, time, reducedMotion: reducedMotion.matches, player };
+    const view = {
+      W: layout.W,
+      H: layout.H,
+      artY,
+      offsetX,
+      time,
+      reducedMotion: reducedMotion.matches,
+      player,
+      foundTreats: foundSet,
+    };
     art[level.id].draw(ctx, view);
 
     const facingIndex = facing === 1 ? 0 : 1;
@@ -367,9 +418,12 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     // A jump does not clear what was announced: only walking out of range does.
     announcedStop = changing ? undefined : keepAnnounced(announcedStop, promptStop, player.grounded, player.x, STOP_RANGE);
     const heard = announcement(announcedStop);
-    if (heard !== announced) {
-      announced = heard;
-      if (gameStatus) gameStatus.textContent = heard;
+    if (heard !== announcedStopText) {
+      // Do not clear a fresh treat-pickup announcement with "" when leaving a nearby stop's range.
+      if (gameStatus && (heard !== "" || gameStatus.textContent === announcedStopText)) {
+        gameStatus.textContent = heard;
+      }
+      announcedStopText = heard;
     }
     if (nearStop && promptVisible(interaction) && !changing) {
       const bob = reducedMotion.matches ? 0 : Math.floor(time * 2) % 2;

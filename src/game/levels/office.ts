@@ -3,6 +3,7 @@
 
 import { stopLabels } from "../../data/labels.ts";
 import { DEFAULT_PHYSICS, type Platform } from "../engine/physics.ts";
+import type { TreatSpot } from "../treats.ts";
 import { type Stop, WORLD_H } from "./outside.ts";
 
 export const OFFICE_W = 220;
@@ -68,3 +69,5 @@ export const OFFICE_STOPS: readonly Stop[] = [
     label: stopLabels.computer,
   },
 ];
+
+export const OFFICE_TREATS: readonly TreatSpot[] = [{ id: "office-desk", x: COMPUTER.x, y: OFFICE_GROUND_Y }];

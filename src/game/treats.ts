@@ -23,6 +23,8 @@ export type TreatSpot = {
   id: string;
   x: number;
   y: number;
+  /** Visual baseline row when different from the physics platform row (e.g. a sloped roof peak). */
+  drawY?: number;
   platformId?: string;
 };
 

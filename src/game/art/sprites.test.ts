@@ -6,6 +6,7 @@ import { logos } from "./logos.ts";
 import { mascotSprites } from "./mascot.ts";
 import { promptSprite } from "./prompt.ts";
 import { secretSprites } from "./secrets.ts";
+import { treatSprites } from "./treats.ts";
 import { palette as wandererPalette, wandererRows } from "./wanderer.ts";
 
 // Every string-grid sprite the game rasterises, with the palette it is painted with.
@@ -15,6 +16,7 @@ const sprites: { name: string; grids: string[][]; palette: Record<string, string
   { name: "secrets", ...secretSprites },
   { name: "prompt", ...promptSprite },
   { name: "mascot", ...mascotSprites },
+  { name: "treats", ...treatSprites },
   ...Object.entries(logos).map(([id, logo]) => ({ name: `logo ${id}`, grids: [logo.rows], palette: logo.palette })),
 ];
 

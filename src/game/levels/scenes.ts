@@ -2,6 +2,7 @@
 // Pure data and logic (no DOM), so it can be tested; drawing lives in src/game/scenes/.
 
 import type { Platform } from "../engine/physics.ts";
+import type { TreatSpot } from "../treats.ts";
 import {
   OFFICE_FLOOR_H,
   OFFICE_GROUND_Y,
@@ -12,6 +13,7 @@ import {
   OFFICE_ROOM_H,
   OFFICE_START_X,
   OFFICE_STOPS,
+  OFFICE_TREATS,
   OFFICE_W,
 } from "./office.ts";
 import {
@@ -23,6 +25,7 @@ import {
   STOPS,
   type Stop,
   startXFromSearch,
+  TREATS,
   WORLD_H,
   WORLD_W,
 } from "./outside.ts";
@@ -44,6 +47,7 @@ export type Level = {
   playMax: number;
   platforms: readonly Platform[];
   stops: readonly Stop[];
+  treats: readonly TreatSpot[];
   /** Door stops: the scene each one leads to. */
   doors: Readonly<Record<string, SceneId>>;
   /** Where the player stands after arriving from another scene. */
@@ -64,6 +68,7 @@ export const LEVELS: Readonly<Record<SceneId, Level>> = {
     playMax: PLAY_MAX,
     platforms: PLATFORMS,
     stops: STOPS,
+    treats: TREATS,
     doors: { [officeDoor.id]: "office" },
     // Coming out of the office you stand at its door.
     arrivals: { office: officeDoor.centerX },
@@ -80,6 +85,7 @@ export const LEVELS: Readonly<Record<SceneId, Level>> = {
     playMax: OFFICE_PLAY_MAX,
     platforms: OFFICE_PLATFORMS,
     stops: OFFICE_STOPS,
+    treats: OFFICE_TREATS,
     doors: { exit: "outside" },
     arrivals: { outside: OFFICE_START_X },
   },
@@ -87,6 +93,11 @@ export const LEVELS: Readonly<Record<SceneId, Level>> = {
 
 export function arrivalX(from: SceneId, to: SceneId): number {
   return LEVELS[to].arrivals[from] ?? LEVELS[to].startX;
+}
+
+/** Platform treats cannot be grabbed while standing on the ground (e.g. walking past the talks stage podium). */
+export function eligibleTreats(spots: readonly TreatSpot[], supportId: string | null): readonly TreatSpot[] {
+  return supportId === "ground" ? spots.filter((spot) => spot.platformId === undefined) : spots;
 }
 
 /** ?at=office starts inside the office (anything else starts outside); ?x= still picks the position there. */
