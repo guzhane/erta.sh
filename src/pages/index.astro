@@ -46,6 +46,7 @@ const person = {
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="generator" content={Astro.generator} />
 		<SeoHead title={title} description={profile.descriptions.home} />
+		<link rel="alternate" type="application/rss+xml" title={`${profile.name}'s blog`} href="/rss.xml" />
 		<script type="application/ld+json" set:html={jsonLd(person)} />
 		<script is:inline>document.documentElement.classList.add("js");</script>
 	</head>
