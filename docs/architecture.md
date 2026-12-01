@@ -35,6 +35,8 @@ the two the ground moves a row at a time, so resizing never makes the world jump
 cream halo so they read over dithered scenery. The HTML text uses Jersey 15 (`@fontsource/jersey-15`): unlike
 Pixelify Sans, its 5/S and C/O are distinct.
 
+A resize rebuilds the baked layers after a 100 ms pause; a window that grew is covered at once (the canvas takes the new size and the scenes draw with the layers they have), and a `matchMedia` resolution query catches a pixel-ratio change that comes without a resize.
+
 The physics and input code is pure and unit-tested. Drawing is checked with screenshots.
 
 ## Levels
@@ -97,7 +99,7 @@ calls: `moveFocus` (the next icon index for an arrow key), `escapeAction` (close
 On `(pointer: coarse)` devices `#touch` (in `index.astro`) shows HTML buttons in the ground band: left, right, jump, and an
 action button that appears only while a prompt shows and does what E does. `src/game/touch-controls.ts` wires them with
 pointer events (capture, `pointercancel`, `lostpointercapture`, cleared on blur and `visibilitychange`), and
-`engine/touch-input.ts` is the pure, tested pointers-to-direction/jump state. They hide while a panel is open. The
+`engine/touch-input.ts` is the pure, tested pointers-to-direction/jump state. A pause (panel, scene change, zoom, desktop) hides and silences them but keeps what is held, so a finger held through a door walks on after it. The action button acts on pointerup, because a second finger's tap gets no click. The
 controller is scene-agnostic, so the office and computer scenes can reuse it. `pnpm shoot --mobile` emulates touch, and
 `--tap <selector>` taps an element.
 

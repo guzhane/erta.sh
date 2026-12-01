@@ -53,3 +53,16 @@ export function layoutFor(scene: LayoutScene, deviceW: number, deviceH: number):
 export function groundLine(scene: LayoutScene, layout: Layout): number {
   return layout.artY + scene.groundY;
 }
+
+/** Whether a window now `w` by `h` CSS pixels shows more than the canvas, sized for `sized`, covers. */
+export function outgrows(sized: { w: number; h: number }, w: number, h: number): boolean {
+  return w > sized.w || h > sized.h;
+}
+
+/**
+ * A media query that stops matching when the device pixel ratio changes (the window moved to another monitor, or the
+ * page was zoomed): neither fires `resize` when the window's CSS size stays the same.
+ */
+export function resolutionQuery(dpr: number): string {
+  return `(resolution: ${dpr}dppx)`;
+}
