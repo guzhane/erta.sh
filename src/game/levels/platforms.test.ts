@@ -5,7 +5,7 @@ import { drawPile, pileWidth } from "../art/crates.ts";
 import { drawObject, objectLedge } from "../art/objects.ts";
 import { drawStage, stageLedges } from "../art/stage.ts";
 import { createPlayer, DEFAULT_PHYSICS, type Platform, type PlayerState, stepPlayer } from "../engine/physics.ts";
-import { END_START, GROUND_Y, PILES, PLATFORMS, PLAY_MAX, PLAY_MIN, STOPS, WALL_END } from "./outside.ts";
+import { END_START, GROUND_Y, PILES, PLATFORMS, PLAY_MAX, PLAY_MIN, STOP_RANGE, STOPS, WALL_END } from "./outside.ts";
 
 // A canvas stand-in that records which pixels were painted (any color), so the platforms can be checked against
 // what is really drawn.
@@ -140,7 +140,12 @@ test("a running jump from the pile-a tower lands on the Atölye15 roof", () => {
 test("every stop without a height is reachable without jumping; only the note needs a jump", () => {
   const ground = STOPS.filter((stop) => stop.y === undefined);
   assert.ok(ground.length >= 8);
-  for (const stop of ground) assert.ok(stop.centerX >= PLAY_MIN && stop.centerX <= PLAY_MAX, `${stop.id} is walkable`);
+  for (const stop of ground) {
+    // The old warrior sits on the end log, past where the hero can stand: reached by walking to PLAY_MAX.
+    const reach = stop.anchor === "npc" ? PLAY_MAX + STOP_RANGE : PLAY_MAX;
+    assert.ok(stop.centerX >= PLAY_MIN && stop.centerX <= reach, `${stop.id} is walkable`);
+    if (stop.anchor === "npc") assert.ok(stop.centerX - PLAY_MAX < STOP_RANGE, `${stop.id} is in range from the end`);
+  }
   assert.deepEqual(
     STOPS.filter((stop) => stop.y !== undefined).map((stop) => stop.id),
     ["roof-note"],

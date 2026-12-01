@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { WANDERER_H, WANDERER_W, type WandererFrame, wandererFrame, wandererRows } from "./wanderer.ts";
 
-const frames: WandererFrame[] = ["open", "blink", "nod"];
+const frames: WandererFrame[] = ["open", "nod"];
 
 test("every frame is a full rectangle of known sprite keys", () => {
   for (const frame of frames) {
@@ -15,22 +15,22 @@ test("every frame is a full rectangle of known sprite keys", () => {
   }
 });
 
-test("the blink and the nod change the picture, and the body, feet and stick stay put", () => {
+test("the nod changes the picture, and the body, feet and sword stay put", () => {
   const open = wandererRows("open");
-  for (const frame of ["blink", "nod"] as const) {
+  for (const frame of ["nod"] as const) {
     const rows = wandererRows(frame);
     assert.notDeepEqual(rows, open, frame);
-    assert.deepEqual(rows.slice(12), open.slice(12), `${frame} leaves the body alone`);
+    assert.deepEqual(rows.slice(14), open.slice(14), `${frame} leaves the body alone`);
     rows.forEach((row, y) => {
-      assert.equal(row.slice(0, 4), open[y].slice(0, 4), `${frame} leaves the stick alone`);
+      assert.equal(row.slice(0, 4), open[y].slice(0, 4), `${frame} leaves the sword alone`);
     });
   }
 });
 
-test("the idle loop blinks and nods, and stays still with reduced motion", () => {
+test("the idle loop nods, and stays still with reduced motion", () => {
   const seen = new Set<WandererFrame>();
   for (let t = 0; t < 20; t += 0.05) seen.add(wandererFrame(t, false));
-  assert.deepEqual([...seen].sort(), ["blink", "nod", "open"]);
+  assert.deepEqual([...seen].sort(), ["nod", "open"]);
   for (let t = 0; t < 20; t += 0.05) assert.equal(wandererFrame(t, true), "open");
   assert.equal(wandererFrame(0, false), "open");
 });

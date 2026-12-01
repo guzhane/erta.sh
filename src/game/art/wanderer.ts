@@ -1,6 +1,7 @@
-// The wanderer: an old traveller in a hooded cloak, sitting on a tree stump in the forest with a walking stick, a
-// bandaged knee and his pack beside him. He faces left, toward the street you came from. His speech bubble is in
-// src/data/forest.ts; here is only his picture and a tiny idle animation (a blink, and a slow nod).
+// The old warrior: a medieval soldier with a closed great helm, a padded mail shirt, a short cape and a bandaged knee,
+// sitting on the fallen log at the end of the forest with his sword planted point-down and his shield leaning on the
+// log. Generic medieval parts: an original character. He faces left, toward the street you came from. His speech bubble
+// is in src/data/forest.ts; here is only his picture and a tiny idle animation (a slow nod of the helm).
 
 import { WANDERER_X } from "../levels/outside.ts";
 import { createCanvas } from "../render/canvas.ts";
@@ -8,89 +9,87 @@ import { CREAM, INK } from "../render/palette.ts";
 
 const palette: Record<string, string> = {
   K: INK, // outline
-  c: INK, // cloak, stick, boots
-  h: CREAM, // light on the cloak (light comes from the left)
-  f: CREAM, // face, beard, bandage, stump, pack
-  e: INK, // eyes, beard strands, bandage stripes, grain
+  c: INK, // cape, trousers, boots, mail, sword grip
+  h: CREAM, // buckle
+  f: CREAM, // helm, mail highlights, bandage, shield
+  e: INK, // helm ridge and shading, bandage stripes, shield rim
 };
 
-export const WANDERER_W = 30;
+export const WANDERER_W = 36;
+// A 36x36 grid: the log's top edge is row 21, so the seat is there and his legs hang down in front of it.
 const REST: string[] = [
-  "..........ccccccc.............",
-  ".......Kccccccccccc...........",
-  "......Khhhcccccccc............",
-  "......cffffcccccccc...........",
-  ".....Kfeeeefccccccc...........",
-  "ccc.Kffeffeffcccccc...........",
-  ".c.Kffefffffccccccc...........",
-  ".c.Keeeeeeffccccccc...........",
-  ".c..Kfeffefefcccccc...........",
-  ".c..Kfefffeffccccccc..........",
-  ".c...Kffefffechcccccc.........",
-  ".c....Kfefffchccccccc.........",
-  ".c....ccfefchcccccccc.........",
-  ".c...cc.chccccccccccc.........",
-  ".cKKcc..chcchcccccccc.........",
-  ".cfffK..chccccccccccc.........",
-  ".cfffK..chccccccccccc.........",
-  ".cKKK...chcchcccccccc.........",
-  ".c..KKKKKchcccccccccc.........",
-  ".c.Kfeffechcccccccccc.........",
-  ".c.Keffefchchcccccccc.........",
-  ".c.Kffeffchcccccccccc.........",
-  ".c.Kfeffechcccccccc...........",
-  ".c.Keffefchcccccccc.KK..ccccc.",
-  ".c.KffeffccccccccccKeeKchchchc",
-  ".c..Kcccc.chchchchchefeccccccc",
-  ".c...ccccKffffffffeeeeeffeffff",
-  ".c...ccccKffeffeffeefKKffeffff",
-  ".c...ccccKffeffeffefeKKeeeeefe",
-  ".c.cccccccfffffefffefKKffeffff",
-  ".cKhcccccffffefffffffffffeffff",
-  ".c.ccccccffffffffefffffffeffff",
+  "...........ccccccccc................",
+  "..........cffefffcfcc...............",
+  "..........cfeeffffccc...............",
+  "..........cffefffcfcc...............",
+  "..........cffeffffccc...............",
+  "..........ccccccccfcc...............",
+  "..........cccccccfccc...............",
+  "..........cffefffcfcc...............",
+  "..........cefeffffccc...............",
+  "..........cfeefefcfcc...............",
+  ".ccc......cefeffffccccc.............",
+  "..c.......cfeefefcfcccc.............",
+  "..cKKK.K..cfeeffffcccfc.............",
+  "..cfffcfccccccccccccccc.............",
+  "..cffcfcfcfccfcfcfcfcfcc............",
+  "ccccccK.K.Kffcfcfcfcfccc............",
+  "..cfK.....Kfcfcfcfcfcfcc............",
+  "..cfKKKKKKKffcfcfcfcfccc............",
+  "..cfffefffcfcfcfcfcfcfccc...........",
+  "..cffeffecfccccchhccccccc...........",
+  "..cfeffeffcfcfcfcfcfcfccc...........",
+  "..cfffeffcfcfcfcfcfcccccc...........",
+  "..cffeffeKK.K.K.K.Kccccccc..........",
+  "..cfeffefK.........ccccccc...KKK....",
+  "..cfffeffK.........ccccccc.KKeeeKK..",
+  "..cfKcfcfK................KeeeeeeeK.",
+  "..cfKfcfc................KeeffeffeeK",
+  "..cfKcfcfK...............KefffefffeK",
+  "..cfKfcfc...............Keeffcccffee",
+  "..cfKcfcfK..............Kefffcccfffe",
+  "..cfKfcfc...............Keeffcccffee",
+  "..cfKcfcfK...............KefffefffeK",
+  "..cfKfcfc................KeeffeffeeK",
+  "..cfcccccc................KeeeeeeeK.",
+  "..chcccccc.................KKeeeKK..",
+  "..cccccccc...................KKK....",
 ];
 export const WANDERER_H = REST.length;
-/** Where his hood is, from the stump's centre: the speech bubble points there. */
-export const WANDERER_HEAD_DX = -3;
+/** The column of the sprite that sits on the stop's x (the middle of his body). */
+const ANCHOR_COL = 15;
+/** Where the top of his helm is, from the stop's x: the speech bubble points there. */
+export const WANDERER_HEAD_DX = 0;
 const HALO = 2;
+/** The log's top edge: below this row the halo is thinner, so the log's outline still shows round his legs. */
+const SEAT_ROW = 21;
 
-// Rows 0..HEAD_ROWS - 1 are the head and beard; columns from HEAD_LEFT on move when he nods (the stick does not).
-const HEAD_ROWS = 11;
-const HEAD_LEFT = 4;
+// Rows 0..HEAD_ROWS - 1 are the helm; columns from HEAD_LEFT on move when he nods (the sword does not).
+const HEAD_ROWS = 13;
+const HEAD_LEFT = 6;
 
-export type WandererFrame = "open" | "blink" | "nod";
+export type WandererFrame = "open" | "nod";
 
-/** The idle loop: a blink about every 4.6 s, and a slow nod of the head once a loop in between. */
+/** The idle loop: a slow nod of the helm, twice every 7.4 s (still with reduced motion). */
 export function wandererFrame(time: number, reducedMotion: boolean): WandererFrame {
   if (reducedMotion) return "open";
-  const t = ((time % 9.2) + 9.2) % 9.2;
-  if (t >= 4.1 && t < 4.25) return "blink";
-  if (t >= 6.9 && t < 7.5) return "nod";
-  if (t >= 8.8 && t < 8.95) return "blink";
+  const t = ((time % 7.4) + 7.4) % 7.4;
+  if (t >= 3.1 && t < 3.7) return "nod";
+  if (t >= 5.6 && t < 5.9) return "nod";
   return "open";
-}
-
-function setChar(rows: string[], x: number, y: number, ch: string) {
-  rows[y] = rows[y].slice(0, x) + ch + rows[y].slice(x + 1);
 }
 
 /** The sprite rows for a frame of the idle loop. */
 export function wandererRows(frame: WandererFrame): string[] {
   const rows = [...REST];
-  if (frame === "blink") {
-    // The 2px eye closes to a line.
-    setChar(rows, 8, 5, "f");
-    setChar(rows, 7, 6, "e");
-  }
   if (frame === "nod") {
-    // The head and beard (but not the stick) drop one pixel.
+    // The helm (but not the sword) drops one pixel.
     for (let y = HEAD_ROWS; y >= 0; y--) {
       const above = y === 0 ? ".".repeat(WANDERER_W) : REST[y - 1];
-      const dropped = rows[y]
+      rows[y] = rows[y]
         .split("")
         .map((ch, x) => (x < HEAD_LEFT ? ch : y === HEAD_ROWS ? (above[x] !== "." ? above[x] : ch) : above[x]))
         .join("");
-      rows[y] = dropped;
     }
   }
   return rows;
@@ -104,8 +103,9 @@ function haloed(rows: string[]): HTMLCanvasElement {
   rows.forEach((row, y) => {
     [...row].forEach((ch, x) => {
       if (ch === ".") return;
-      for (let dy = -HALO; dy <= 0; dy++)
-        for (let dx = -HALO; dx <= HALO; dx++)
+      const reach = y >= SEAT_ROW ? 1 : HALO;
+      for (let dy = y >= SEAT_ROW ? 0 : -HALO; dy <= 0; dy++)
+        for (let dx = -reach; dx <= reach; dx++)
           if (Math.abs(dx) + Math.abs(dy) <= HALO + 1) ctx.fillRect(x + HALO + dx, y + HALO + dy, 1, 1);
     });
   });
@@ -130,8 +130,8 @@ function sprite(frame: WandererFrame): HTMLCanvasElement {
 }
 
 /**
- * Draws the wanderer standing his stump on the ground. `offsetX` is the screen x of world x = 0, `groundY` the screen y of
- * the ground line. The sprite carries a one pixel cream halo (like the hero's) so he reads over the dark forest.
+ * Draws the old warrior sitting on the log, his boots on the ground. `offsetX` is the screen x of world x = 0,
+ * `groundY` the screen y of the ground line. Draw him after the standing layer, so he is in front of the log.
  */
 export function drawWanderer(
   ctx: CanvasRenderingContext2D,
@@ -141,5 +141,5 @@ export function drawWanderer(
   reducedMotion: boolean,
 ) {
   const img = sprite(wandererFrame(time, reducedMotion));
-  ctx.drawImage(img, Math.round(offsetX + WANDERER_X - WANDERER_W / 2) - HALO, Math.round(groundY) - img.height);
+  ctx.drawImage(img, Math.round(offsetX + WANDERER_X - ANCHOR_COL) - HALO, Math.round(groundY) - img.height);
 }

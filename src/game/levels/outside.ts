@@ -1,5 +1,5 @@
 // The level: one long walk from the office on the left, past the signpost where it starts, through work
-// and projects, past the talks stage and on into a red-pine forest, where a wanderer sits on a stump.
+// and projects, past the talks stage and on into a red-pine forest, to a log where an old warrior sits.
 // World pixels; x grows to the right, y grows down. The physics floor is DEFAULT_PHYSICS.groundY.
 
 import { wanderer } from "../../data/forest.ts";
@@ -14,7 +14,7 @@ import { DEFAULT_PHYSICS, type Platform } from "../engine/physics.ts";
 import { numberParam } from "./params.ts";
 import { buildPlatforms, layoutFromStops } from "./platforms.ts";
 
-export const WORLD_W = 1640;
+export const WORLD_W = 1680;
 export const WORLD_H = 235;
 export const GROUND_Y = DEFAULT_PHYSICS.groundY;
 // Start in the middle: content lies both ways.
@@ -78,8 +78,8 @@ const projectStop = (id: string, centerX: number, halfWidth: number): Stop => ({
   label: found(projects, id).name,
 });
 
-/** Where the wanderer sits: about 70 px into the forest. */
-export const WANDERER_X = 1288;
+/** Where the old warrior sits: on the fallen log at the end (END_START). From PLAY_MAX he is within STOP_RANGE. */
+export const WANDERER_X = 1582;
 
 // Left to right. Ids of job, project and talk stops are the ids in src/data/.
 const GROUND_STOPS: readonly Stop[] = [
@@ -106,11 +106,11 @@ const GROUND_STOPS: readonly Stop[] = [
     content: { type: "talk", id: talks[0].id },
     label: stopLabels.talks,
   },
-  // The old traveller on his stump (art/wanderer.ts, speech bubble only): his footprint is the stump and the pack.
+  // The old warrior on the end log (art/wanderer.ts, speech bubble only): his footprint is his seat and the shield.
   {
     id: wanderer.id,
     centerX: WANDERER_X,
-    halfWidth: 16,
+    halfWidth: 18,
     kind: "bubble",
     content: { type: "wanderer", id: wanderer.id },
     label: stopLabels.wanderer,
@@ -127,8 +127,8 @@ export const PINES: readonly Pine[] = [
   { x: 215, height: 62, lean: -1 },
   { x: 830, height: 66, lean: 0 },
   { x: 1080, height: 56, lean: 0 },
-  // The forest: taller and closer together, with a dense crown wall behind them (art/forest.ts). The gap at the
-  // wanderer's stump (about 1270..1306) stays open.
+  // The forest: taller and closer together, with a calm canopy band behind them (art/forest.ts).
+  { x: 1290, height: 82, lean: 0.5 },
   { x: 1238, height: 74, lean: 0.5 },
   { x: 1342, height: 84, lean: -0.5 },
   { x: 1372, height: 72, lean: 0.5 },

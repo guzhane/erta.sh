@@ -21,6 +21,7 @@ import {
   SIGN_RIGHT,
   SIGNPOST_X,
   START_X,
+  STOP_RANGE,
   STOPS,
   standingStart,
   startHeightFromSearch,
@@ -42,6 +43,11 @@ test("stops are sorted left to right and have unique ids", () => {
 test("stop footprints sit inside the world and do not overlap", () => {
   for (const stop of GROUND_STOPS) {
     assert.ok(stop.centerX - stop.halfWidth >= WALL_END, stop.id);
+    // The old warrior sits on the end log, so his footprint reaches past END_START (and is reached from PLAY_MAX).
+    if (stop.anchor === "npc") {
+      assert.ok(stop.centerX + stop.halfWidth <= WORLD_W - 40, stop.id);
+      continue;
+    }
     assert.ok(stop.centerX + stop.halfWidth <= END_START, stop.id);
     assert.ok(stop.centerX >= PLAY_MIN && stop.centerX <= PLAY_MAX, `${stop.id} is walkable`);
   }
@@ -154,15 +160,16 @@ test("pines stand clear of every stop footprint, the signpost and the ends", () 
   }
 });
 
-test("the wanderer sits on the ground in the forest, 60 to 80 px past its start and clear of the stage", () => {
+test("the old warrior sits on the end log, in range of the hero at the end of the walk, clear of the stage", () => {
   const stop = STOPS.find((s) => s.id === wanderer.id);
   assert.ok(stop);
   assert.equal(stop.kind, "bubble");
   assert.equal(stop.y, undefined, "reachable on the ground");
   assert.equal(stop.centerX, WANDERER_X);
-  assert.ok(stop.centerX - FOREST_START >= 60 && stop.centerX - FOREST_START <= 80);
-  assert.ok(stop.centerX >= PLAY_MIN && stop.centerX <= PLAY_MAX);
-  assert.ok(WANDERER_W / 2 <= stop.halfWidth + 1, "his footprint covers the stump and the pack");
+  assert.equal(stop.anchor, "npc", "his bubble points at him");
+  assert.ok(stop.centerX > END_START && stop.centerX < END_START + 60, "on the log");
+  assert.ok(Math.abs(PLAY_MAX - stop.centerX) < STOP_RANGE, "the hero at PLAY_MAX is in range");
+  assert.ok(WANDERER_W / 2 <= stop.halfWidth, "his footprint covers his seat and the shield");
   const stage = GROUND_STOPS.find((s) => s.content.type === "talk");
   assert.ok(stage && stage.centerX + stage.halfWidth <= FOREST_START);
   assert.ok(
@@ -170,8 +177,8 @@ test("the wanderer sits on the ground in the forest, 60 to 80 px past its start 
   );
 });
 
-test("the wanderer's bubble copy exists and is not shown anywhere but the bubble", () => {
-  assert.equal(wanderer.heading, "Wanderer");
+test("the old warrior's bubble copy exists and is not shown anywhere but the bubble", () => {
+  assert.equal(wanderer.heading, "Old warrior");
   assert.ok(wanderer.lines.length >= 1 && wanderer.lines.every((line) => line.length > 0));
 });
 
@@ -186,7 +193,7 @@ test("forest pines are denser than the street's and leave the wanderer and the l
     assert.ok(stop);
     assert.ok(
       span.right + 8 <= stop.centerX - stop.halfWidth || span.left - 8 >= stop.centerX + stop.halfWidth,
-      `pine ${pine.x} on the wanderer`,
+      `pine ${pine.x} on the old warrior`,
     );
     assert.ok(span.right + 8 <= END_START, `pine ${pine.x} reaches the log`);
   }

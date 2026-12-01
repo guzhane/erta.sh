@@ -20,11 +20,11 @@ export function wallGrowth(worldX: number): number {
   return Math.min(1, Math.max(0, (worldX - (FOREST_START - WALL_LEAD)) / WALL_RAMP));
 }
 
-/** Half the width of the clearing round the wanderer, where the canopy thins out to almost nothing. */
+/** Half the width of the clearing round the old warrior, where the canopy thins out to almost nothing. */
 const CLEARING = 26;
 const CLEARING_FADE = 14;
 
-/** 1 in the wanderer's clearing, fading to 0 over CLEARING_FADE px either side. */
+/** 1 in the old warrior's clearing, fading to 0 over CLEARING_FADE px either side. */
 export function clearing(worldX: number): number {
   const d = Math.abs(worldX - WANDERER_X);
   return Math.min(1, Math.max(0, (CLEARING + CLEARING_FADE - d) / CLEARING_FADE));
@@ -40,7 +40,7 @@ const TRUNKS = Array.from({ length: 20 }, (_, i) => FOREST_START + 20 + i * 41 +
 
 /**
  * Draws the backdrop into a layer whose world x = 0 is at `left`: one calm band of shade (tone 3 to 4, a bit darker than
- * the street) under a scalloped ink edge, with a few thin trunks. The wanderer sits in a clearing where the band thins to
+ * the street) under a scalloped ink edge, with a few thin trunks. The old warrior sits in a clearing where the band thins to
  * tone 1, so he stands out.
  */
 export function drawCanopy(ctx: CanvasRenderingContext2D, left: number) {

@@ -60,7 +60,7 @@ function log(ctx: CanvasRenderingContext2D, x: number, groundY: number, length: 
     const wobble = px % 11 === 3 || px % 17 === 8 ? 1 : 0;
     for (let y = top + wobble; y < groundY; y++) {
       const edge = y === top + wobble || y === groundY - 1;
-      const shade = y > top + 4 && inked(px, y, 6 + (y - top - 4) * 1.2 + (px - x) / 12);
+      const shade = y > top + 7 && inked(px, y, 1.5 + (y - top - 7) * 0.8 + (px - x) / 20);
       ctx.fillStyle = edge || shade ? INK : CREAM;
       ctx.fillRect(px, y, 1, 1);
     }
@@ -106,23 +106,23 @@ export function drawForestEnd(ctx: CanvasRenderingContext2D, x: number, groundY:
   const e = x + END_START;
   // Back to front: [dx, dy above the ground, rx, ry].
   const clumps: [number, number, number, number][] = [
-    [34, -34, 16, 14],
-    [60, -40, 18, 18],
-    [88, -34, 18, 16],
-    [48, -20, 16, 12],
-    [74, -22, 18, 14],
-    [98, -20, 16, 14],
-    [40, -9, 12, 7],
-    [64, -9, 14, 8],
-    [88, -9, 14, 8],
+    [66, -34, 16, 14],
+    [92, -40, 18, 18],
+    [118, -34, 18, 16],
+    [80, -20, 16, 12],
+    [106, -22, 18, 14],
+    [128, -20, 16, 14],
+    [72, -9, 12, 7],
+    [96, -9, 14, 8],
+    [120, -9, 14, 8],
   ];
   for (const [dx, dy, rx, ry] of clumps) clump(ctx, e + dx, groundY + dy, rx, ry);
   log(ctx, e + 2, groundY, 56, 15);
   for (const [dx, h, dir] of [
-    [62, 14, 1],
-    [70, 10, -1],
-    [78, 16, 1],
-    [88, 12, -1],
+    [62, 12, 1],
+    [70, 9, -1],
+    [84, 15, 1],
+    [92, 10, -1],
   ] as const)
     fern(ctx, e + dx, groundY, h, dir);
 }
