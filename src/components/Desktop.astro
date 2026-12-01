@@ -424,6 +424,14 @@ const EXIT_ARROW = [
     color: var(--cream);
   }
 
+  /* Text that is already cream on ink inverts back when selected, so the selection shows. */
+  .desktop .menu-label::selection,
+  .desktop .copy::selection,
+  .desktop .copy-status.is-ok::selection {
+    background: var(--cream);
+    color: var(--ink);
+  }
+
   .desktop .elsewhere {
     margin: 0 0 0.5em;
     padding: 0;
