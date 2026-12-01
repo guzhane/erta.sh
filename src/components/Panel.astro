@@ -25,6 +25,8 @@ const secret = type === "note";
 		{(type === "job" || type === "project" || type === "talk" || type === "note") && (
 			<StopContent type={type} id={id} titleId={titleId} level={3} focusable />
 		)}
+		<div class="panel-more" aria-hidden="true"></div>
+		<div class="panel-more-cover" aria-hidden="true"></div>
 	</div>
 </section>
 
@@ -55,7 +57,7 @@ const secret = type === "note";
 	.panel h3 {
 		margin: 0 32px 6px 0;
 		font-size: 30px;
-		font-weight: 700;
+		font-weight: 400;
 		line-height: 1.1;
 	}
 
@@ -116,7 +118,7 @@ const secret = type === "note";
 		border: 0;
 		background: var(--ink);
 		color: var(--cream);
-		font: 700 20px/28px "Jersey 15", system-ui, sans-serif;
+		font: 20px/28px "Jersey 15", system-ui, sans-serif;
 		cursor: pointer;
 	}
 
@@ -159,6 +161,51 @@ const secret = type === "note";
 		max-height: calc(100dvh - 56px);
 		box-sizing: border-box;
 		overflow-y: auto;
+	}
+
+	/* The scroll cue: a strip with a down arrow that sticks to the bottom edge of a panel while there is more below.
+	   No script: its own place is the last 20px of the body, where the cream cover after it hides it. A panel that
+	   fits, or one scrolled to its end, shows the cover; anywhere else the strip sticks to the bottom edge and the
+	   cover is out of sight below. Together they stand in for the body's bottom padding (4px of the last margin plus
+	   the 16px), so the panel is exactly as tall as without them. */
+	.panel-more,
+	.panel-more-cover {
+		display: none;
+		height: 20px;
+		margin: -4px -20px -20px;
+	}
+
+	.js .panel-more,
+	.js .panel-more-cover {
+		display: block;
+	}
+
+	.js .panel[data-panel] .panel-body {
+		padding-bottom: 0;
+	}
+
+	.panel-more {
+		position: sticky;
+		bottom: 0;
+		background-color: var(--cream);
+		background-image:
+			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' shape-rendering='crispEdges'%3E%3Cpath fill='%231b1b1b' d='M0 0h14v2H0zM2 2h10v2H2zM4 4h6v2H4zM6 6h2v2H6z'/%3E%3C/svg%3E"),
+			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='2' height='2' fill='%231b1b1b'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%231b1b1b'/%3E%3C/svg%3E");
+		background-repeat: no-repeat, repeat-x;
+		background-position:
+			center 8px,
+			0 0;
+		background-size:
+			14px 8px,
+			4px 4px;
+		image-rendering: pixelated;
+	}
+
+	.panel-more-cover {
+		position: relative;
+		margin-top: -20px;
+		margin-bottom: 0;
+		background: var(--cream);
 	}
 
 	/* On wide screens the panel hangs from the top, so the character and the stop stay visible under it: it never

@@ -5,27 +5,12 @@ import Page from "../layouts/Page.astro";
 ---
 
 <Page title="Resume · Oguzhan Ertas" description={profile.descriptions.resume}>
-  <nav class="page-nav" aria-label="Site">
-    <a href="/?at=office">← Back to the office</a>
-    <a href="/blog/">Blog</a>
-    <a href="/about/">About</a>
-  </nav>
-
   <Resume headingLevel={1} />
 </Page>
 
 <style>
-  nav {
-    margin-bottom: 1.5rem;
-  }
-
   /* Print uses pure black and white on purpose: it is paper, not the two-color screen palette. */
   @media print {
-    nav,
-    :global(.skip-link) {
-      display: none;
-    }
-
     :global(html),
     :global(body) {
       background: #fff;

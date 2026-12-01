@@ -16,12 +16,6 @@ const { Content } = await render(post);
 <Page title={`${title} · Oguzhan Ertas`} description={summary} ogType="article">
   <meta slot="head" property="article:published_time" content={publishedAt.toISOString()} />
 
-  <nav class="page-nav" aria-label="Site">
-    <a href="/?at=office">← Back to the office</a>
-    <a href="/blog/">All posts</a>
-    <a href="/about/">About</a>
-  </nav>
-
   <article>
     <header>
       <h1>{title}</h1>

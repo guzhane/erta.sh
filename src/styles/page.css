@@ -7,6 +7,8 @@
 :root {
   --ink: #1b1b1b;
   --cream: #f2ead8;
+  /* Jersey 15 ships one weight, 400, and it is asked for by that number: headings say 400 rather than lean on the
+     browser's bold. Nothing here may fake a bold from it. */
   font-synthesis-weight: none;
   --pixel: "Jersey 15", ui-monospace, monospace;
   --serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
@@ -54,7 +56,7 @@ h2,
 h3,
 h4 {
   font-family: var(--pixel);
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1.2;
   margin: 2em 0 0.5em;
 }
@@ -112,6 +114,23 @@ a:hover {
   gap: 0.5rem 1.5rem;
   font-family: var(--pixel);
   font-size: 1.25rem;
+}
+
+main > .page-nav {
+  margin-bottom: 1.5rem;
+}
+
+/* The page you are on: an ink chip, not a link to follow. */
+.page-nav a[aria-current="page"] {
+  padding: 0 0.4em;
+  background: var(--ink);
+  color: var(--cream);
+  text-decoration: none;
+}
+
+.page-nav a[aria-current="page"]::selection {
+  background: var(--cream);
+  color: var(--ink);
 }
 
 /* Footer: a pixel checker rule, then the same links as the top of the pages */
@@ -235,6 +254,16 @@ td {
 th {
   background: var(--ink);
   color: var(--cream);
+}
+
+/* Paper has no use for the site's navigation: the skip link, the links above the content and the footer. */
+
+@media print {
+  .skip-link,
+  .page-nav,
+  .site-footer {
+    display: none;
+  }
 }
 
 /* Dates and other secondary text: same ink, smaller and in the pixel face. */
