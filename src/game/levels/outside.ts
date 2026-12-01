@@ -9,6 +9,7 @@ import { projects } from "../../data/projects.ts";
 import { roofNote } from "../../data/secrets.ts";
 import { talks } from "../../data/talks.ts";
 import type { Pile } from "../art/crates.ts";
+import { stageLedges } from "../art/stage.ts";
 import type { BubbleAnchor } from "../engine/bubble.ts";
 import { DEFAULT_PHYSICS, type Platform } from "../engine/physics.ts";
 import { numberParam } from "./params.ts";
@@ -50,6 +51,11 @@ export type Stop = {
    * at that height, so it can be reached by jumping only. Left out for stops on the ground.
    */
   y?: number;
+  /**
+   * For a stop on the ground whose art can be stood on (the talks stage): the platform heights it can also be used
+   * from, so its prompt stays when you jump up onto it.
+   */
+  alsoAt?: readonly number[];
   /** Bubble stops only: whose head the bubble points at. The hero's when left out. */
   anchor?: BubbleAnchor;
 };
@@ -78,6 +84,8 @@ const projectStop = (id: string, centerX: number, halfWidth: number): Stop => ({
   label: found(projects, id).name,
 });
 
+const STAGE_X = 1160;
+
 /** Where the old warrior sits: on the fallen log at the end (END_START). From PLAY_MAX he is within STOP_RANGE. */
 export const WANDERER_X = 1582;
 
@@ -100,11 +108,13 @@ const GROUND_STOPS: readonly Stop[] = [
   projectStop("ember", 1020, 28),
   {
     id: talks[0].id,
-    centerX: 1160,
+    centerX: STAGE_X,
     halfWidth: 45, // the stage in src/game/art/stage.ts is 90 wide
     kind: "object",
     content: { type: "talk", id: talks[0].id },
     label: stopLabels.talks,
+    // Still usable from the deck and from the podium.
+    alsoAt: stageLedges(STAGE_X, GROUND_Y).map((ledge) => ledge.y),
   },
   // The old warrior on the end log (art/wanderer.ts, speech bubble only): his footprint is his seat and the shield.
   {
@@ -125,7 +135,8 @@ export type Pine = { x: number; height: number; lean: number };
 export const PINES: readonly Pine[] = [
   { x: 150, height: 54, lean: -0.5 },
   { x: 215, height: 62, lean: -1 },
-  { x: 830, height: 66, lean: 0 },
+  // Tall enough for its crown to clear the mountains behind it, which stand up to about 79 rows from there.
+  { x: 830, height: 76, lean: 0 },
   { x: 1080, height: 56, lean: 0 },
   // The forest: taller and closer together, with a calm canopy band behind them (art/forest.ts).
   { x: 1290, height: 82, lean: 0.5 },
