@@ -303,6 +303,30 @@ const person = {
 		text-align: center;
 	}
 
+	/* The key hint stays in the band below the ground line (the game sets --ground-band): 24px up where the band is
+	   tall, centred in it where it is not. --hint-h is the hint's own height. */
+	.controls {
+		--hint-h: 36px;
+		bottom: clamp(4px, calc((var(--ground-band, 120px) - var(--hint-h)) / 2), 24px);
+	}
+
+	/* A short window (a laptop's browser cut down, a phone held sideways with a keyboard) has a thin band: a slimmer
+	   hint fits inside it. */
+	@media (max-height: 480px) {
+		.controls {
+			--hint-h: 24px;
+			gap: 10px;
+			padding: 2px 10px;
+			font-size: 18px;
+			line-height: 20px;
+		}
+
+		.controls kbd {
+			min-width: 18px;
+			line-height: 20px;
+		}
+	}
+
 	/* On-screen buttons for touch devices, in the band below the ground line (the game sets --ground-band).
 	   They have the same notched frame as the bubbles and invert while held. */
 	.touch {
@@ -446,6 +470,22 @@ const person = {
 		height: 12px;
 		background: var(--ink);
 		clip-path: polygon(0 0, 12px 0, 12px 4px, 10px 4px, 10px 8px, 8px 8px, 8px 12px, 4px 12px, 4px 8px, 2px 8px, 2px 4px, 0 4px);
+	}
+
+	/* On a short screen the bubble sits beside the head (engine/bubble.ts): the same stepped tail, turned to point
+	   sideways from the edge facing the head; --tail is then its height. */
+	.bubble[data-side]::after {
+		top: calc(var(--tail, 50%) - 6px);
+	}
+
+	.bubble[data-side="right"]::after {
+		left: calc(-12px - var(--px));
+		clip-path: polygon(12px 0, 12px 12px, 8px 12px, 8px 10px, 4px 10px, 4px 8px, 0 8px, 0 4px, 4px 4px, 4px 2px, 8px 2px, 8px 0);
+	}
+
+	.bubble[data-side="left"]::after {
+		left: calc(100% + var(--px));
+		clip-path: polygon(0 0, 4px 0, 4px 2px, 8px 2px, 8px 4px, 12px 4px, 12px 8px, 8px 8px, 8px 10px, 4px 10px, 4px 12px, 0 12px);
 	}
 
 	.bubble h2 {
