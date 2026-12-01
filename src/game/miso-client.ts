@@ -1,11 +1,11 @@
 // Client helper for asking Miso: input normalization, action validation, response mapping, timeout, and dev mock.
 // Pure + async (no DOM references) so it runs directly under node --test.
 
-import { miso } from "../data/secrets.ts";
+import { MISO_MAX_QUESTION_LENGTH, miso } from "../data/secrets.ts";
 import { TREAT_COUNT } from "./treats.ts";
 
 export const MISO_TIMEOUT_MS = 15_000;
-export const MAX_QUESTION_LENGTH = 200;
+export const MAX_QUESTION_LENGTH = MISO_MAX_QUESTION_LENGTH;
 
 export type MisoAction = { type: "go_to_stop" | "open_page"; target: string };
 export type MisoAllowlist = { stops: ReadonlySet<string>; pages: ReadonlySet<string> };

@@ -23,6 +23,8 @@ export const miso = {
   mockAnswer: "Mrrp. My human builds AI tools and pixel worlds in Istanbul. Try checking his work stops or office computer.",
 } as const;
 
+export const MISO_MAX_QUESTION_LENGTH = miso.maxLength;
+
 /** Remaining daily treats shown inside the Ask Miso dialog. */
 export function misoTreatsLeft(count: number): string {
   return count === 1 ? "1 treat left today" : `${count} treats left today`;
