@@ -7,7 +7,7 @@ import { roofNote } from "../../data/secrets.ts";
 import { talks } from "../../data/talks.ts";
 import { pileWidth } from "../art/crates.ts";
 import { signpostBounds } from "../art/signpost.ts";
-import { WANDERER_W } from "../art/wanderer.ts";
+import { WANDERER_ANCHOR, WANDERER_W } from "../art/wanderer.ts";
 import { nearestInteractable } from "../engine/interaction.ts";
 import {
   END_START,
@@ -45,7 +45,7 @@ test("stops are sorted left to right and have unique ids", () => {
 test("stop footprints sit inside the world and do not overlap", () => {
   for (const stop of GROUND_STOPS) {
     assert.ok(stop.centerX - stop.halfWidth >= WALL_END, stop.id);
-    // The old warrior sits on the end log, so his footprint reaches past END_START (and is reached from PLAY_MAX).
+    // The old warrior stands by the end log, so his footprint reaches past END_START (and is reached from PLAY_MAX).
     if (stop.anchor === "npc") {
       assert.ok(stop.centerX + stop.halfWidth <= WORLD_W - 40, stop.id);
       continue;
@@ -173,16 +173,18 @@ test("pines stand clear of every stop footprint, the signpost and the ends", () 
   }
 });
 
-test("the old warrior sits on the end log, in range of the hero at the end of the walk, clear of the stage", () => {
+test("the old warrior stands at the end of the walk, in range of the hero at the end of the walk, clear of the stage", () => {
   const stop = STOPS.find((s) => s.id === wanderer.id);
   assert.ok(stop);
   assert.equal(stop.kind, "bubble");
   assert.equal(stop.y, undefined, "reachable on the ground");
   assert.equal(stop.centerX, WANDERER_X);
   assert.equal(stop.anchor, "npc", "his bubble points at him");
-  assert.ok(stop.centerX > END_START && stop.centerX < END_START + 60, "on the log");
+  assert.ok(stop.centerX > END_START && stop.centerX < END_START + 60, "past the end of the walk, by the log");
   assert.ok(Math.abs(PLAY_MAX - stop.centerX) < STOP_RANGE, "the hero at PLAY_MAX is in range");
-  assert.ok(WANDERER_W / 2 <= stop.halfWidth, "his footprint covers his seat and the shield");
+  const left = WANDERER_X - WANDERER_ANCHOR;
+  assert.ok(stop.centerX - stop.halfWidth <= left, "his footprint covers the sword");
+  assert.ok(stop.centerX + stop.halfWidth >= left + WANDERER_W, "and the shield");
   const stage = GROUND_STOPS.find((s) => s.content.type === "talk");
   assert.ok(stage && stage.centerX + stage.halfWidth <= FOREST_START);
   assert.ok(

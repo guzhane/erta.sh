@@ -44,7 +44,7 @@ const TRUNKS = Array.from({ length: 20 }, (_, i) => FOREST_START + 20 + i * 41 +
 
 /**
  * Draws the backdrop into a layer whose world x = 0 is at `left`: one calm band of shade (tone 3 to 4, a bit darker than
- * the street) under a scalloped ink edge, with a few thin trunks. The old warrior sits in a clearing where the band thins to
+ * the street) under a scalloped ink edge, with a few thin trunks. The old warrior stands in a clearing where the band thins to
  * tone 1, so he stands out. It runs to world x `to`: past the world's edge on a screen wider than the world.
  */
 export function drawCanopy(ctx: CanvasRenderingContext2D, left: number, to = WORLD_W) {

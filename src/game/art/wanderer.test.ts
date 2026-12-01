@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WANDERER_H, WANDERER_W, type WandererFrame, wandererFrame, wandererRows } from "./wanderer.ts";
+import { front } from "./character.ts";
+import { WANDERER_ANCHOR, WANDERER_H, WANDERER_W, type WandererFrame, wandererFrame, wandererRows } from "./wanderer.ts";
 
 const frames: WandererFrame[] = ["open", "nod"];
 
@@ -33,4 +34,11 @@ test("the idle loop nods, and stays still with reduced motion", () => {
   assert.deepEqual([...seen].sort(), ["nod", "open"]);
   for (let t = 0; t < 20; t += 0.05) assert.equal(wandererFrame(t, true), "open");
   assert.equal(wandererFrame(0, false), "open");
+});
+
+test("he stands about as tall as the hero, his helm a little over, and the bubble's anchor is on his helm", () => {
+  assert.ok(WANDERER_H >= front.length && WANDERER_H <= front.length + 3, `${WANDERER_H} rows`);
+  const open = wandererRows("open");
+  assert.notEqual(open[0][WANDERER_ANCHOR], ".", "the top of the helm is over the anchor column");
+  assert.notEqual(open[WANDERER_H - 1].replace(/\./g, ""), "", "his boots reach the ground line");
 });

@@ -1,5 +1,5 @@
 // The level: one long walk from the office on the left, past the signpost where it starts, through work
-// and projects, past the talks stage and on into a red-pine forest, to a log where an old warrior sits.
+// and projects, past the talks stage and on into a red-pine forest, to a fallen log where an old warrior stands.
 // World pixels; x grows to the right, y grows down. The physics floor is DEFAULT_PHYSICS.groundY.
 
 import { wanderer } from "../../data/forest.ts";
@@ -88,8 +88,8 @@ const projectStop = (id: string, centerX: number, halfWidth: number): Stop => ({
 
 const STAGE_X = 1160;
 
-/** Where the old warrior sits: on the fallen log at the end (END_START). From PLAY_MAX he is within STOP_RANGE. */
-export const WANDERER_X = 1582;
+/** Where the old warrior stands: just past END_START, beside the fallen log. From PLAY_MAX he is within STOP_RANGE. */
+export const WANDERER_X = 1576;
 
 // Left to right. Ids of job, project and talk stops are the ids in src/data/.
 const GROUND_STOPS: readonly Stop[] = [
@@ -118,7 +118,7 @@ const GROUND_STOPS: readonly Stop[] = [
     // Still usable from the deck and from the podium.
     alsoAt: stageLedges(STAGE_X, GROUND_Y).map((ledge) => ledge.y),
   },
-  // The old warrior on the end log (art/wanderer.ts, speech bubble only): his footprint is his seat and the shield.
+  // The old warrior beside the end log (art/wanderer.ts, speech bubble only): his footprint covers his sword and shield.
   {
     id: wanderer.id,
     centerX: WANDERER_X,
