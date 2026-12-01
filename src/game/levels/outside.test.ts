@@ -8,6 +8,7 @@ import { talks } from "../../data/talks.ts";
 import { pileWidth } from "../art/crates.ts";
 import { signpostBounds } from "../art/signpost.ts";
 import { WANDERER_W } from "../art/wanderer.ts";
+import { nearestInteractable } from "../engine/interaction.ts";
 import {
   END_START,
   FOREST_START,
@@ -106,6 +107,18 @@ test("the note is a stop on the third Atölye15 roof tooth, in the middle of the
   assert.equal(note.y, tooth.y);
   assert.ok(note.centerX > tooth.x1 && note.centerX < tooth.x2);
   assert.equal(note.kind, "object");
+  assert.equal(note.platformId, tooth.id);
+});
+
+test("the note opens only from its own tooth, not from the neighbouring tooth at the same height", () => {
+  for (const tooth of PLATFORMS.filter((p) => p.id.startsWith("atolye15-tooth-"))) {
+    for (let x = tooth.x1; x < tooth.x2; x++) {
+      const spot = standingStart(x, GROUND_Y - tooth.y);
+      assert.equal(spot.supportId, tooth.id);
+      const near = nearestInteractable(STOPS, x, STOP_RANGE, spot.y, GROUND_Y, spot.supportId);
+      assert.equal(near?.id === roofNote.id, tooth.id === "atolye15-tooth-3", `${tooth.id} at x=${x}`);
+    }
+  }
 });
 
 test("startHeightFromSearch reads ?y= as a positive number", () => {
