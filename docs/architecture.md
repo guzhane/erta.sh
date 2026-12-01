@@ -36,8 +36,8 @@ The physics and input code is pure and unit-tested. Drawing is checked with scre
 ## Levels
 
 `levels/outside.ts` holds the world size, the ground, the start position, the platforms and the **stops**
-(places where content opens). The world is 1640 px wide: office door on the left, the signpost start near
-x 300, then work, projects and the talks stage, then a red-pine forest (from `FOREST_START`: a path with roots and needles, rows of pines, a darker shade) where the wanderer sits on a stump (`WANDERER_X`, a `bubble` stop whose copy is in `src/data/forest.ts`, a game joke kept out of /about and the no-JS page). The walk ends at a fallen log and a bramble thicket (`END_START`, `art/boundaries.ts`). Each stop has an id, `centerX`,
+(places where content opens). The world is 1680 px wide (`WORLD_W`): office door on the left, the signpost start near
+x 300, then work, projects and the talks stage, then a red-pine forest (from `FOREST_START`: a path with roots and needles, rows of pines, a darker shade). The walk ends at a fallen log and a bramble thicket (`END_START`, `art/boundaries.ts`). An old warrior sits on that log (`WANDERER_X`, drawn by `art/wanderer.ts`): a `bubble` stop whose copy is in `src/data/forest.ts`, a game joke kept out of /about and the no-JS page. Each stop has an id, `centerX`,
 `halfWidth` (footprint), a kind (`bubble`, `building`, `object`, `door`), the content it opens and a label.
 Adding a stop means adding an entry there, plus a drawing: `art/markers.ts` picks the art for a stop (the buildings,
 objects, stage and office front, with a plain post-and-board marker for anything without art yet) and gives the prompt's height.
@@ -80,8 +80,11 @@ keys are ignored and the touch buttons are hidden. "Shut down" or Esc with no wi
 
 `components/Desktop.astro` (in `index.astro`, shown by the `.is-open` class, readable as plain blocks without JS) holds the menu bar,
 the four icons (32x32 pixel grids in `desktop/icons.ts`, rendered as `<rect>`s), and the Resume and Contact windows, built on
-`components/Window.astro`. The Resume window embeds `Resume.astro`; the Contact window copy lives in `data/desk.ts`. Behaviour that
-needs no DOM (roving focus, window state, Esc, clock, copy with fallback) is in `desktop/desktop.ts`. `shoot.mjs` has `--click`,
+`components/Window.astro`. The Resume window embeds `Resume.astro`; the Contact window copy lives in `data/desk.ts`. The state and
+the DOM wiring live in the `<script>` of `Desktop.astro`: the roving tabindex, which window is open and which icon opened it, the
+clock timer, and the `desktop:show` / `desktop:hide` listeners. `desktop/desktop.ts` holds only the pure, tested helpers that script
+calls: `moveFocus` (the next icon index for an arrow key), `escapeAction` (close the window or shut down), `formatClock`, `copyText`
+(clipboard with a fallback), and `openWindow` / `closeWindow`, which just build the next `WindowState` and ignore the state passed in. `shoot.mjs` has `--click`,
 `--name` and `--page-colors` (checks HTML pages for stray color fills) for it.
 
 ## Touch controls
@@ -117,7 +120,7 @@ writes `/rss.xml` and a sitemap.
 
 `/resume` renders `src/components/Resume.astro` (profile, jobs newest first, projects, talks, education, skills, and a CV
 download link). The component carries its own scoped two-color styles and takes a `headingLevel`, so the desktop window
-embeds it too (the desktop's Resume window). Empty sections (education, for now) are hidden. A print stylesheet drops the nav and prints black on
+embeds it too (the desktop's Resume window). Education and skills come from `src/data/resume.ts`; the talks, education and skills sections are left out when they have no entries. A print stylesheet drops the nav and prints black on
 white with external link URLs shown.
 
 ## Accessibility, no-JS and SEO

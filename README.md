@@ -1,6 +1,6 @@
 # erta.sh
 
-The portfolio of Oguzhan Ertas, built as a small two-color pixel-art platformer. You walk right through his work, projects and talks (and on into the forest, where someone is sitting on a stump), or left into his office, where the computer holds the blog, resume and contact details.
+The portfolio of Oguzhan Ertas, built as a small two-color pixel-art platformer. You walk right through his work, projects and talks (and on into the forest, where an old warrior sits on a fallen log), or left into his office, where the computer holds the blog, resume and contact details.
 
 Everything on screen is **ink `#1b1b1b`** and **cream `#f2ead8`**. Shading comes from ordered dithering, never from a third color.
 
@@ -8,7 +8,15 @@ Everything on screen is **ink `#1b1b1b`** and **cream `#f2ead8`**. Shading comes
 
 ## Running it
 
-Needs Node 24+ and pnpm.
+Needs Node 24+ and pnpm. On an older Node, `pnpm check` fails. The version is pinned in `.nvmrc` (fnm, nvm, CI) and in `mise.toml` (mise, which does not read `.nvmrc` by default); keep the two in step.
+
+```sh
+node -v           # must print v24 or newer
+fnm use           # fnm: once per shell, or automatic with `fnm env --use-on-cd`
+mise install      # mise: once; its shims then pick Node 24 in this folder
+```
+
+Tools and agents that start a non-interactive shell skip fnm's cd hook, so they keep whatever Node the parent shell had. The mise shims do not have that problem; with fnm alone, prefix the command: `fnm exec -- pnpm check`.
 
 ```sh
 pnpm install
@@ -38,7 +46,7 @@ src/
   styles/       page.css, two-color styles for those pages
   components/   Resume.astro (the /resume page and the desktop's Resume window), Desktop.astro and Window.astro (the retro desktop on the office computer)
   lib/          small pure helpers (post dates and sorting, resume ordering)
-  data/         the content: jobs, projects, talks, profile
+  data/         the content: jobs, projects, talks, profile, resume extras, and the words shown in the game
   game/
     main.ts     start-up: canvas, input, the loop, speech bubbles
     engine/     physics, input (keys.ts routes key presses), camera
@@ -47,11 +55,11 @@ src/
     levels/     level definitions: where things are, and the scene state machine
     scenes/     how each scene (the street, the office) is drawn each frame
   desktop/      pure logic and icons for the retro desktop on the office computer
-docs/           architecture and art-style notes
-scripts/        tooling (screenshots)
+docs/           architecture, art-style and deploy notes
+scripts/        tooling (screenshots, the apple-touch-icon)
 ```
 
-More detail is in [docs/architecture.md](docs/architecture.md) and [docs/art-style.md](docs/art-style.md).
+More detail is in [docs/architecture.md](docs/architecture.md), [docs/art-style.md](docs/art-style.md) and [docs/deploy.md](docs/deploy.md).
 
 ## License
 
