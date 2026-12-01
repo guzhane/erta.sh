@@ -6,6 +6,7 @@ import { drawThicketBeyond, drawWallBeyond } from "../art/beyond.ts";
 import { drawForestEnd, drawLeftWall } from "../art/boundaries.ts";
 import { drawCanopy } from "../art/forest.ts";
 import { drawMarker } from "../art/markers.ts";
+import { drawPig } from "../art/mascot.ts";
 import {
   CLOUD_BAND,
   CLOUDS,
@@ -33,6 +34,8 @@ const LAYER_PAD = 16;
 // The same for a screen W wide: one wider than the world shows the world centered, with the wall, the forest and the
 // thicket carried on to the screen's edges (art/beyond.ts).
 export const layerPad = (W: number) => LAYER_PAD + 8 * Math.ceil(Math.max(0, W - WORLD_W) / 16);
+
+const PINLET_X = STOPS.find((stop) => stop.id === "pinlet")?.centerX;
 
 // Draws the visible columns of a layer whose left edge is at screen x `left` and top at `top`.
 function blit(ctx: CanvasRenderingContext2D, layer: HTMLCanvasElement, left: number, top: number, W: number) {
@@ -124,6 +127,7 @@ export function createOutsideArt(): SceneArt {
       blit(ctx, world.standing, offsetX - world.pad, artY, W);
       drawWanderer(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
       drawCat(ctx, offsetX, artY, reducedMotion ? 0 : time, player);
+      if (PINLET_X !== undefined) drawPig(ctx, offsetX, artY, PINLET_X, time, reducedMotion);
     },
     drawFront(ctx, { artY, offsetX }) {
       drawNote(ctx, offsetX, artY);

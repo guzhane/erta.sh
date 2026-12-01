@@ -3,6 +3,7 @@ import test from "node:test";
 import { CREAM, INK } from "../render/palette.ts";
 import { front, palette as heroPalette, jumpFall, jumpRise, side, walk } from "./character.ts";
 import { logos } from "./logos.ts";
+import { mascotSprites } from "./mascot.ts";
 import { promptSprite } from "./prompt.ts";
 import { secretSprites } from "./secrets.ts";
 import { palette as wandererPalette, wandererRows } from "./wanderer.ts";
@@ -13,6 +14,7 @@ const sprites: { name: string; grids: string[][]; palette: Record<string, string
   { name: "wanderer", grids: [wandererRows("open"), wandererRows("nod")], palette: wandererPalette },
   { name: "secrets", ...secretSprites },
   { name: "prompt", ...promptSprite },
+  { name: "mascot", ...mascotSprites },
   ...Object.entries(logos).map(([id, logo]) => ({ name: `logo ${id}`, grids: [logo.rows], palette: logo.palette })),
 ];
 
