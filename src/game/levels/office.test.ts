@@ -5,6 +5,7 @@ import { promptSprite } from "../art/prompt.ts";
 import {
   COMPUTER,
   COMPUTER_SCREEN,
+  COMPUTER_STAND_X,
   DESK_TOP,
   EXIT,
   EXIT_X,
@@ -25,7 +26,11 @@ const stop = (id: string) => {
 
 test("the office stops stand where their furniture is drawn", () => {
   assert.equal(stop("exit").centerX, EXIT_X);
-  assert.equal(stop("computer").centerX, COMPUTER.x);
+  // You use the computer from beside the chair, left of the desk, so the monitor stays in sight next to the hero:
+  // his sprite (9 px each side of x) ends before the computer's case (14 px left of the screen's middle).
+  assert.equal(stop("computer").centerX, COMPUTER_STAND_X);
+  assert.equal(COMPUTER_STAND_X, COMPUTER.x - 26);
+  assert.ok(COMPUTER_STAND_X + 9 < COMPUTER.x - 14, "the hero stands clear of the computer");
   for (const s of OFFICE_STOPS) assert.ok(s.centerX >= OFFICE_PLAY_MIN && s.centerX <= OFFICE_PLAY_MAX, `${s.id} is walkable`);
 });
 
@@ -39,6 +44,8 @@ test("the zoom goes into the middle of the computer's glass", () => {
 });
 
 test("the prompt clears the monitor and stays under the ceiling", () => {
+  // It floats over the monitor, not over the hero by the chair (nor into the lamp hanging over the chair).
+  assert.equal(stop("computer").promptX, COMPUTER.x);
   const height = markerHeight(stop("computer"));
   assert.equal(height, COMPUTER.top);
   assert.equal(height, 33);
@@ -46,8 +53,10 @@ test("the prompt clears the monitor and stays under the ceiling", () => {
 });
 
 test("you walk in between the door and the desk, in range of neither's prompt by accident", () => {
-  assert.ok(OFFICE_START_X > EXIT_X && OFFICE_START_X < COMPUTER.x);
-  assert.ok(COMPUTER.x - EXIT_X > STOP_RANGE, "the two prompts never compete");
+  assert.ok(OFFICE_START_X > EXIT_X && OFFICE_START_X < COMPUTER_STAND_X);
+  for (const s of OFFICE_STOPS)
+    assert.ok(Math.abs(s.centerX - OFFICE_START_X) >= STOP_RANGE, `${s.id}'s prompt shows as you walk in`);
+  assert.ok(COMPUTER_STAND_X - EXIT_X > STOP_RANGE, "the two prompts never compete");
 });
 
 test("the exit prompt clears the EXIT sign over the door, not just the door", () => {

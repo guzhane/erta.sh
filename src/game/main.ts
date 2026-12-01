@@ -365,7 +365,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         nearStop.y === undefined
           ? Math.min(level.groundY - Math.max(PROMPT_TIP, markerHeight(nearStop) + 6), overHead)
           : nearStop.y - spriteH - PROMPT_GAP;
-      drawPrompt(ctx, offsetX + nearStop.centerX, artY + tip - bob);
+      drawPrompt(ctx, offsetX + (nearStop.promptX ?? nearStop.centerX), artY + tip - bob);
     }
 
     const bubbleStops = level.stops.filter((item) => item.kind === "bubble");

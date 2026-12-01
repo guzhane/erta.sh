@@ -58,6 +58,8 @@ export type Stop = {
    * from, so its prompt stays when you jump up onto it.
    */
   alsoAt?: readonly number[];
+  /** Where the prompt floats, in world x, when not over `centerX` (the office computer: over its monitor). */
+  promptX?: number;
   /** Bubble stops only: whose head the bubble points at. The hero's when left out. */
   anchor?: BubbleAnchor;
 };
