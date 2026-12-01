@@ -9,6 +9,7 @@ import type { AssetsBinding, RateLimitBinding, RateLimitOptions, WorkerEnv } fro
 function createTestEnv(
   overrides: {
     enabled?: string;
+    googleAiStudioApiKey?: string;
     rateLimit?: (options: RateLimitOptions) => Promise<{ success: boolean }>;
     assetsFetch?: AssetsBinding["fetch"];
     omitRateLimit?: boolean;
@@ -42,6 +43,7 @@ function createTestEnv(
     ASSETS: assets,
     MISO_RATE_LIMIT: overrides.omitRateLimit ? (undefined as unknown as RateLimitBinding) : limiter,
     MISO_ENABLED: overrides.enabled ?? "true",
+    ...(overrides.googleAiStudioApiKey !== undefined ? { GOOGLE_AI_STUDIO_API_KEY: overrides.googleAiStudioApiKey } : {}),
   };
 
   return { env, rateLimitCalls, assetsCalls };
@@ -364,24 +366,26 @@ test("rate limit uses CF-Connecting-IP (or anonymous fallback), never logs heade
   }
 });
 
-test("stubbed valid POST /api/miso returns 503 napping response with no-store headers", async () => {
-  const { env, rateLimitCalls, assetsCalls } = createTestEnv();
-  const res = await worker.fetch(makeMisoRequest(JSON.stringify({ question: "What is Pinlet?" })), env);
-  assert.equal(res.status, 503);
-  const body = await readJson(res);
-  assert.deepEqual(body, { reason: "upstream", error: miso.canned.napping });
-  assert.deepEqual(mapMisoResponse(res.status, body), {
-    ok: false,
-    reason: "upstream",
-    message: miso.canned.napping,
-  });
-  assert.equal(rateLimitCalls.length, 1);
-  assert.equal(assetsCalls.length, 0);
+test("POST /api/miso without GOOGLE_AI_STUDIO_API_KEY returns 503 napping response offline via worker.fetch", async () => {
+  for (const googleAiStudioApiKey of [undefined, "", "   \t  "]) {
+    const { env, rateLimitCalls, assetsCalls } = createTestEnv({ googleAiStudioApiKey });
+    const res = await worker.fetch(makeMisoRequest(JSON.stringify({ question: "What is Pinlet?" })), env);
+    assert.equal(res.status, 503);
+    const body = await readJson(res);
+    assert.deepEqual(body, { reason: "upstream", error: miso.canned.napping });
+    assert.deepEqual(mapMisoResponse(res.status, body), {
+      ok: false,
+      reason: "upstream",
+      message: miso.canned.napping,
+    });
+    assert.equal(rateLimitCalls.length, 1);
+    assert.equal(assetsCalls.length, 0);
+  }
 });
 
-test("injected askMiso dependency receives trimmed question and maps success or upstream error", async () => {
+test("injected askMiso dependency receives trimmed question, strips meta, and maps success, none action, or upstream error", async () => {
   const receivedQuestions: string[] = [];
-  const { env } = createTestEnv();
+  const { env } = createTestEnv({ googleAiStudioApiKey: "secret-test-key-never-leak" });
 
   const okRes = await handleRequest(makeMisoRequest(JSON.stringify({ question: "  Where did he work?  " })), env, {
     askMiso: async (question) => {
@@ -389,12 +393,14 @@ test("injected askMiso dependency receives trimmed question and maps success or 
       return {
         answer: "My human builds at Reyz.",
         action: { type: "go_to_stop", target: "reyz" },
+        meta: { model: "gemini-3.5-flash-lite", inputTokens: 7100, outputTokens: 95 },
       };
     },
   });
   assert.deepEqual(receivedQuestions, ["Where did he work?"]);
   assert.equal(okRes.status, 200);
   const okBody = await readJson(okRes);
+  assert.equal(Object.hasOwn(okBody, "meta"), false);
   assert.deepEqual(okBody, {
     answer: "My human builds at Reyz.",
     action: { type: "go_to_stop", target: "reyz" },
@@ -405,14 +411,35 @@ test("injected askMiso dependency receives trimmed question and maps success or 
     action: { type: "go_to_stop", target: "reyz" },
   });
 
-  // Upstream failure from askMiso maps to 503 upstream error.
+  // Explicit { type: "none" } action and internal meta are omitted cleanly from the HTTP response body.
+  const noneRes = await handleRequest(makeMisoRequest(JSON.stringify({ question: "Do you like treats?" })), env, {
+    askMiso: async () => ({
+      answer: "Mrrp. Only fish biscuits.",
+      action: { type: "none" },
+      meta: { model: "gemini-3.5-flash-lite", inputTokens: 7050, outputTokens: 42 },
+    }),
+  });
+  assert.equal(noneRes.status, 200);
+  const noneBody = await readJson(noneRes);
+  assert.deepEqual(noneBody, { answer: "Mrrp. Only fish biscuits." });
+  assert.equal(Object.hasOwn(noneBody, "action"), false);
+  assert.equal(Object.hasOwn(noneBody, "meta"), false);
+  assert.deepEqual(mapMisoResponse(noneRes.status, noneBody), {
+    ok: true,
+    answer: "Mrrp. Only fish biscuits.",
+  });
+
+  // Upstream failure from askMiso maps to 503 upstream error without leaking key or exception message.
   const errRes = await handleRequest(makeMisoRequest(JSON.stringify({ question: "Hello?" })), env, {
     askMiso: async () => {
-      throw new Error("boom");
+      throw new Error("boom with secret-test-key-never-leak");
     },
   });
   assert.equal(errRes.status, 503);
-  assert.deepEqual(await readJson(errRes), { reason: "upstream", error: miso.canned.napping });
+  const rawErrText = await errRes.text();
+  assert.equal(rawErrText.includes("secret-test-key-never-leak"), false);
+  assert.equal(rawErrText.includes("boom"), false);
+  assert.deepEqual(JSON.parse(rawErrText), { reason: "upstream", error: miso.canned.napping });
 });
 
 test("non-/api/* paths delegate directly to ASSETS.fetch", async () => {

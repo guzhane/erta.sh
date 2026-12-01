@@ -23,6 +23,7 @@
   ],
   "vars": {
     // Kill switch for /api/miso: stays fail-closed until Task 13 launch.
-    "MISO_ENABLED": "false"
+    "MISO_ENABLED": "false",
+    "MISO_MODEL": "gemini-3.5-flash-lite"
   }
 }

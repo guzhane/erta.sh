@@ -1,5 +1,7 @@
 // Pure Cloudflare Worker binding and handler interfaces so worker code typechecks and tests cleanly without external runtime types.
 
+import type { MisoNavAction } from "../src/lib/miso-knowledge.ts";
+
 /** Cloudflare Workers static assets binding (`ASSETS`). */
 export interface AssetsBinding {
   fetch(input: Request | URL | string, init?: RequestInit): Promise<Response>;
@@ -32,18 +34,25 @@ export interface WorkerEnv {
   ASSETS: AssetsBinding;
   MISO_RATE_LIMIT: RateLimitBinding;
   MISO_ENABLED?: string;
+  MISO_MODEL?: string;
+  GOOGLE_AI_STUDIO_API_KEY?: string;
 }
 
 /** Optional navigation hint attached to a Miso answer. */
-export interface MisoHandlerAction {
-  type: "go_to_stop" | "open_page";
-  target: string;
+export type MisoHandlerAction = MisoNavAction | { type: "none" };
+
+/** Internal model and token metadata used for D1 logging (never exposed in HTTP responses). */
+export interface MisoReplyMeta {
+  model: string;
+  inputTokens: number | null;
+  outputTokens: number | null;
 }
 
-/** Successful reply shape returned by an injected Miso responder (wired to Gemini in Task 9). */
+/** Successful reply shape returned by a Miso responder. */
 export interface MisoHandlerReply {
   answer: string;
   action?: MisoHandlerAction;
+  meta?: MisoReplyMeta;
 }
 
 /** Injectable dependencies so `/api/miso` handler runs offline in `node --test`. */

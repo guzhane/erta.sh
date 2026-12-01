@@ -2,6 +2,7 @@
 // Injectable dependencies (`env`, `deps`) keep every branch testable offline in `node --test`.
 
 import { MISO_MAX_QUESTION_LENGTH, miso } from "../src/data/secrets.ts";
+import { askGemini } from "./gemini.ts";
 import type { WorkerDeps, WorkerEnv } from "./types.ts";
 
 export const MISO_ENDPOINT_PATH = "/api/miso";
@@ -169,15 +170,11 @@ async function handleMisoRequest(request: Request, env: WorkerEnv, deps: WorkerD
     });
   }
 
-  if (!deps.askMiso) {
-    return jsonResponse({ reason: "upstream", error: miso.canned.napping }, 503);
-  }
-
+  const responder = deps.askMiso ?? askGemini;
   try {
-    const reply = await deps.askMiso(parsedQuestion.question, env);
-    const payload: Record<string, unknown> = reply.action
-      ? { answer: reply.answer, action: reply.action }
-      : { answer: reply.answer };
+    const reply = await responder(parsedQuestion.question, env);
+    const payload: Record<string, unknown> =
+      reply.action && reply.action.type !== "none" ? { answer: reply.answer, action: reply.action } : { answer: reply.answer };
     return jsonResponse(payload, 200);
   } catch {
     return jsonResponse({ reason: "upstream", error: miso.canned.napping }, 503);
