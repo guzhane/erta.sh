@@ -70,11 +70,11 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
 
     <Window id="contact-window" title="Contact">
       <div class="contact-win">
-        <p class="email-row">
+        <div class="email-row">
           <a class="email" id="contact-email" href={`mailto:${profile.email}`}>{profile.email}</a>
           <button class="copy" type="button" id="contact-copy">Copy</button>
-        </p>
-        <p class="copy-status" id="contact-status" role="status" aria-live="polite"></p>
+          <span class="copy-status" id="contact-status" role="status" aria-live="polite"></span>
+        </div>
         <ul class="elsewhere">
           {
             profile.links.map((link) => (
@@ -304,11 +304,13 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
     margin: 0 0 0.8em;
   }
 
+  /* The email, the Copy button and the "Copied!" note share a row; a long note wraps under them. */
   .desktop .email-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 8px 12px;
+    margin: 0 0 1em;
   }
 
   .desktop .email {
@@ -340,12 +342,7 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
     outline-offset: 2px;
   }
 
-  .desktop .copy-status {
-    min-height: 28px;
-  }
-
   .desktop .copy-status:not(:empty) {
-    display: inline-block;
     padding: 2px 10px;
     border: 2px solid var(--ink);
     font-family: var(--pixel);
@@ -376,11 +373,11 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
     font-family: var(--pixel);
   }
 
-  /* Phones: two icons per row still, a little tighter. Short windows sit at the bottom, clear of the icon grid. */
+  /* Phones: two icons per row still, a little tighter. Every window opens at the top, under the menu bar. */
   @media (max-width: 640px) {
     .desktop .windows {
-      align-items: flex-end;
-      padding-bottom: 8px;
+      align-items: flex-start;
+      padding-top: 8px;
     }
 
     .desktop .icons {
