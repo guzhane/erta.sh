@@ -4,6 +4,7 @@ export const signLabels = { right: "WORK", left: "OFFICE" } as const;
 
 export const stopLabels = {
   office: "Office",
+  radio: "Radio",
   intro: "Hello",
   talks: "Talks",
   exit: "Exit",
@@ -11,7 +12,10 @@ export const stopLabels = {
   wanderer: "Old warrior",
 } as const;
 
+export type StopAction = "open" | "go through" | "turn on" | "turn off";
+
 /** What a screen reader hears when the prompt for a stop appears: its name and what E does. */
-export function stopAnnouncement(label: string, door: boolean): string {
-  return `${label}. Press E to ${door ? "go through" : "open"}.`;
+export function stopAnnouncement(label: string, action: StopAction | boolean): string {
+  const verb = typeof action === "boolean" ? (action ? "go through" : "open") : action;
+  return `${label}. Press E to ${verb}.`;
 }

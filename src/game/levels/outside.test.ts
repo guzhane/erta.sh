@@ -65,8 +65,9 @@ test("every stop's content exists in src/data", () => {
     wanderer: [wanderer.id],
   } as Record<string, string[]>;
   for (const { content, label } of STOPS) {
-    if (content.type === "intro" || content.type === "office") assert.equal(content.id, content.type);
-    else assert.ok(ids[content.type].includes(content.id), `${content.type} ${content.id}`);
+    if (content.type === "intro" || content.type === "office" || content.type === "radio") {
+      assert.equal(content.id, content.type);
+    } else assert.ok(ids[content.type].includes(content.id), `${content.type} ${content.id}`);
     assert.ok(label.length > 0);
   }
   for (const job of jobs) assert.ok(STOPS.some((s) => s.content.type === "job" && s.content.id === job.id));
@@ -75,11 +76,18 @@ test("every stop's content exists in src/data", () => {
 
 test("work comes in CV order, then projects, talks and the wanderer in the forest", () => {
   const order = GROUND_STOPS.map((s) => s.content.type);
-  assert.deepEqual(order, ["office", "intro", "job", "job", "job", "project", "project", "talk", "wanderer"]);
+  assert.deepEqual(order, ["office", "radio", "intro", "job", "job", "job", "project", "project", "talk", "wanderer"]);
   assert.deepEqual(
     GROUND_STOPS.filter((s) => s.content.type === "job").map((s) => s.id),
     jobs.map((j) => j.id),
   );
+});
+
+test("street radio sits left of start, outside initial STOP_RANGE", () => {
+  const radio = STOPS.find((s) => s.id === "radio");
+  assert.ok(radio);
+  assert.equal(radio.kind, "radio");
+  assert.ok(Math.abs(START_X - radio.centerX) >= STOP_RANGE, "no E prompt clutters spawn");
 });
 
 test("the walkable range keeps clear of the end art, which sits inside the world", () => {

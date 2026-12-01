@@ -114,3 +114,19 @@ test("Meta going down or up releases every held key (macOS sends no keyup for a 
   // Other modifiers do not release anything.
   for (const key of ["Control", "Alt", "Shift"]) assert.equal(routeKey(down(key), state()).kind, "none", key);
 });
+
+test("M toggles mute everywhere except repeats, text inputs and modifier shortcuts", () => {
+  assert.equal(routeKey(down("m"), state()).kind, "mute");
+  assert.equal(routeKey(down("M"), state({ panelOpen: true })).kind, "mute");
+  assert.equal(routeKey(down("m"), state({ desktopOpen: true, scene: "office" })).kind, "mute");
+  assert.equal(routeKey(down("m"), state({ zooming: true, transition: true })).kind, "mute");
+  assert.equal(routeKey(down("m", { interactiveTarget: true }), state()).kind, "mute");
+
+  assert.equal(routeKey(up("m"), state()).kind, "none");
+  assert.equal(routeKey(down("m", { repeat: true }), state()).kind, "none");
+  assert.equal(routeKey(down("m", { textInput: true }), state()).kind, "none");
+  assert.equal(routeKey(down("m", { metaKey: true }), state()).kind, "none");
+  assert.equal(routeKey(down("m", { ctrlKey: true }), state()).kind, "none");
+  assert.equal(routeKey(down("m", { altKey: true }), state()).kind, "none");
+  assert.equal(routeKey(down("m", { defaultPrevented: true }), state()).kind, "none");
+});

@@ -17,6 +17,8 @@ test("announcement names the stop and what E does, and is empty with nothing nea
   assert.equal(announcement(undefined), "");
   assert.equal(announcement({ kind: "building", label: "Reyz" }), "Reyz. Press E to open.");
   assert.equal(announcement({ kind: "door", label: "Office" }), "Office. Press E to go through.");
+  assert.equal(announcement({ kind: "radio", label: "Radio" }, false), "Radio. Press E to turn on.");
+  assert.equal(announcement({ kind: "radio", label: "Radio" }, true), "Radio. Press E to turn off.");
 });
 
 const stops = [

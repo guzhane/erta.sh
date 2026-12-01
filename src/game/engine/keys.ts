@@ -14,6 +14,8 @@ export type KeyInput = {
   defaultPrevented: boolean;
   /** The target is a link, button, field or other control that wants its own keys. */
   interactiveTarget: boolean;
+  /** The target is a text input or editable element where typing keys like M must pass through. */
+  textInput?: boolean;
   /** The game already counts this key as held (only matters for releases and repeats). */
   held: boolean;
 };
@@ -34,6 +36,7 @@ export type KeyAction =
   | { kind: "panel" }
   | { kind: "leave-office" }
   | { kind: "interact" }
+  | { kind: "mute" }
   /** Every held game key is let go (see the Meta note in routeKey). */
   | { kind: "release-all" }
   /** A game key goes down or up (the page's default is prevented). `jump` and `drop` are fresh presses. */
@@ -42,6 +45,19 @@ export type KeyAction =
 const NONE: KeyAction = { kind: "none" };
 
 export function routeKey(input: KeyInput, state: KeyState): KeyAction {
+  if (
+    input.type === "down" &&
+    input.key.toLowerCase() === "m" &&
+    !input.repeat &&
+    !input.ctrlKey &&
+    !input.metaKey &&
+    !input.altKey &&
+    !input.defaultPrevented &&
+    !input.textInput
+  ) {
+    return { kind: "mute" };
+  }
+
   // The desktop handles its own keys, and the zoom ignores input.
   if (state.desktopOpen || state.zooming) return NONE;
 

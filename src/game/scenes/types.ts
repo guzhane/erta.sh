@@ -14,6 +14,8 @@ export type View = {
   reducedMotion: boolean;
   /** Where the character is, for art that reacts to them. */
   player: { x: number; supportId: string | null };
+  /** Whether the street radio is currently playing. */
+  radioPlaying: boolean;
 };
 
 export type SceneArt = {

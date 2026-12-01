@@ -1,13 +1,18 @@
 // Starts the game: canvas, input, the loop, the speech bubbles over the character, the stop panels (E to open) and
 // the scenes (the street and the office, joined by doors).
 
+import { wanderer } from "../data/forest.ts";
 import { cat } from "../data/secrets.ts";
 import { jumpFall, jumpRise, palette, side, walk } from "./art/character.ts";
 import { markerHeight } from "./art/markers.ts";
 import { drawPrompt } from "./art/prompt.ts";
-import { catBox, catSpeaking } from "./art/secrets.ts";
+import { catAwake, catBox, catSpeaking, catSpot } from "./art/secrets.ts";
 import { signpostBounds } from "./art/signpost.ts";
 import { WANDERER_ANCHOR, WANDERER_H, WANDERER_HEAD_DX, WANDERER_W } from "./art/wanderer.ts";
+import { createAudioEngine } from "./audio/engine.ts";
+import { footstepEvent, landingIntensity } from "./audio/events.ts";
+import { radioMix } from "./audio/spatial.ts";
+import { surfaceFor } from "./audio/surface.ts";
 import { bubbleAnchor, bubblePlacement, type Rect } from "./engine/bubble.ts";
 import { clampFrame, START_REMAINDER } from "./engine/fixed-step.ts";
 import { tabWrap } from "./engine/focus.ts";
@@ -37,6 +42,8 @@ import { frameWork } from "./engine/pause.ts";
 import { advancePlayer, clearControlIntent, createPlayer, type PlayerState } from "./engine/physics.ts";
 import { COMPUTER_SCREEN } from "./levels/office.ts";
 import {
+  PLATFORMS,
+  RADIO_X,
   SIGN_LEFT,
   SIGN_RIGHT,
   SIGNPOST_X,
@@ -99,6 +106,10 @@ function interactiveTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && Boolean(target.closest("a, button, input, textarea, select, [contenteditable='true']"));
 }
 
+function isTextInput(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
+}
+
 // Keeps Tab inside `container`, whose focusable controls are `items` (engine/focus.ts decides where it goes).
 function trapTab(event: KeyboardEvent, container: HTMLElement, items: HTMLElement[]) {
   const active = document.activeElement;
@@ -155,8 +166,30 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const snapshotCtx = context2d(snapshot);
   let zoom: Zoom | null = null;
   let desktopOpen = false;
+  const audio = createAudioEngine();
+  const muteButton = document.getElementById("mute-toggle");
+  const catSpotOutside = catSpot(PLATFORMS);
+  let radioPlaying = false;
+  let prevCatAwake = start.scene === "outside" && catSpotOutside !== undefined && catAwake(player, catSpotOutside);
   const touch = touchRoot ? setupTouchControls(touchRoot, open) : undefined;
   const coarsePointer = window.matchMedia("(pointer: coarse)");
+
+  function syncMuteButton() {
+    if (!muteButton) return;
+    const muted = audio.isMuted();
+    muteButton.classList.toggle("is-muted", muted);
+    muteButton.setAttribute("aria-pressed", String(muted));
+    muteButton.setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
+    muteButton.setAttribute("title", muted ? "Unmute sound (M)" : "Mute sound (M)");
+  }
+
+  function toggleMute(fromPointer = false) {
+    audio.toggleMute();
+    syncMuteButton();
+    if (fromPointer && muteButton && document.activeElement === muteButton && !desktopOpen && interaction.open === null) {
+      gameFocus.focus();
+    }
+  }
 
   // The window everything was built for, and the one the canvas covers (larger while a grown window waits to settle).
   let sizes: ResizeSizes = { baked: { w: 0, h: 0, dpr: 0 }, canvas: { w: 0, h: 0, dpr: 0 } };
@@ -229,6 +262,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   ) {
     if (stopId !== openStop) {
       for (const bubble of bubbles) bubble.classList.toggle("is-open", bubble.dataset.stop === stopId);
+      if (stopId === "intro" || stopId === wanderer.id) audio.sfx.bubble(stopId === "intro" ? "intro" : "wanderer");
       openStop = stopId;
     }
     const bubble = bubbles.find((item) => item.dataset.stop === stopId);
@@ -286,6 +320,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       stale,
     });
     stale = false;
+    let landedThisFrame = false;
     if (work === "play") {
       const advanced = advancePlayer(
         player,
@@ -298,6 +333,12 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       );
       player = advanced.player;
       stepRemainder = advanced.remainder;
+      if (advanced.events.dropped) audio.sfx.drop();
+      if (advanced.events.landedSpeed > 0) {
+        landedThisFrame = true;
+        audio.sfx.land(surfaceFor(level.id, player.supportId, player.x), landingIntensity(advanced.events.landedSpeed));
+      }
+      if (advanced.events.jumped) audio.sfx.jump();
       // A frame shorter than a step (screens over 120 Hz) runs none; the press waits for the next one.
       if (advanced.steps > 0) {
         jumpPressed = false;
@@ -323,7 +364,14 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     // The hint is out of the way during scene changes, the zoom and while the desktop is open.
     prompt?.classList.toggle("is-busy", sceneState.transition !== null || zoom !== null || desktopOpen);
     if (direction !== 0) facing = direction;
+    const prevWalked = walked;
     walked += Math.abs(player.x - previousX);
+    const step = footstepEvent(prevWalked, walked, player.grounded, player.vx);
+    if (step && !landedThisFrame) audio.sfx.step(surfaceFor(level.id, player.supportId, player.x), step.foot);
+    const nowCatAwake = level.id === "outside" && catSpotOutside !== undefined && catAwake(player, catSpotOutside);
+    if (!prevCatAwake && nowCatAwake) audio.sfx.catWake();
+    prevCatAwake = nowCatAwake;
+    if (radioPlaying) audio.updateRadioMix(radioMix(level.id, player.x, RADIO_X));
     if (Math.abs(player.x - startX) > 8 || !player.grounded) prompt?.classList.add("is-hidden");
 
     cameraX = cameraForPlayer(player.x, facing, layout.W, level.worldW, reducedMotion.matches, cameraX, delta);
@@ -336,7 +384,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     drawnOffsetX = offsetX;
     const { artY } = layout;
 
-    const view = { W: layout.W, H: layout.H, artY, offsetX, time, reducedMotion: reducedMotion.matches, player };
+    const view = { W: layout.W, H: layout.H, artY, offsetX, time, reducedMotion: reducedMotion.matches, player, radioPlaying };
     art[level.id].draw(ctx, view);
 
     const facingIndex = facing === 1 ? 0 : 1;
@@ -366,7 +414,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const promptStop = nearStop && promptVisible(interaction) && !changing ? nearStop : undefined;
     // A jump does not clear what was announced: only walking out of range does.
     announcedStop = changing ? undefined : keepAnnounced(announcedStop, promptStop, player.grounded, player.x, STOP_RANGE);
-    const heard = announcement(announcedStop);
+    const heard = announcement(announcedStop, radioPlaying);
     if (heard !== announced) {
       announced = heard;
       if (gameStatus) gameStatus.textContent = heard;
@@ -441,6 +489,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   function openDesktop() {
     clearKeys();
     touch?.clear();
+    audio.sfx.computerZoom("in", reducedMotion.matches);
     if (reducedMotion.matches) showDesktop();
     else zoom = startZoom("in");
   }
@@ -499,13 +548,17 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     desktop?.dispatchEvent(new CustomEvent("desktop:hide"));
     closedAt = performance.now();
     gameFocus.focus();
+    audio.sfx.computerZoom("out", reducedMotion.matches);
     zoom = reducedMotion.matches ? null : startZoom("out");
   }
 
   // Starts a door's scene change (at once with reduced motion).
   function goTo(to: SceneId) {
     const before = sceneState.scene;
-    sceneState = beginTransition(sceneState, to, reducedMotion.matches);
+    const next = beginTransition(sceneState, to, reducedMotion.matches);
+    if (next === sceneState) return;
+    sceneState = next;
+    audio.sfx.door(to, reducedMotion.matches);
     if (sceneState.scene !== before) enterScene(sceneState.scene, before);
   }
 
@@ -517,7 +570,9 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     player = createPlayer(arrivalX(from, to), level.groundY);
     facing = 1;
     interaction = idleInteraction;
+    prevCatAwake = false;
     cameraX = cameraForPlayer(player.x, facing, layout.W, level.worldW, true, 0, 0);
+    if (radioPlaying) audio.updateRadioMix(radioMix(to, player.x, RADIO_X));
   }
 
   function panelFor(id: string | null) {
@@ -529,6 +584,16 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     if (performance.now() - closedAt < REOPEN_GUARD_MS) return;
     if (!canOpen({ transition: sceneState.transition !== null, zooming: zoom !== null, desktopOpen })) return;
     const next = openPanel(interaction);
+    if (next.open === "radio") {
+      radioPlaying = audio.toggleRadio(radioMix(level.id, player.x, RADIO_X));
+      stale = true;
+      const heard = announcement(announcedStop, radioPlaying);
+      if (heard !== announced) {
+        announced = heard;
+        if (gameStatus) gameStatus.textContent = heard;
+      }
+      return;
+    }
     if (next.open === "computer") {
       openDesktop();
       return;
@@ -544,15 +609,19 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     stale = true;
     clearKeys();
     touch?.clear();
+    const openedStop = level.stops.find((stop) => stop.id === next.open);
     panel.classList.add("is-open");
+    audio.sfx.panelOpen(openedStop?.content.type === "talk" ? "talk" : next.open);
     panel.querySelector<HTMLElement>("[data-panel-title]")?.focus();
   }
 
   function close() {
     const panel = panelFor(interaction.open);
+    const wasOpen = interaction.open !== null;
     interaction = closePanel(interaction);
     closedAt = performance.now();
     panel?.classList.remove("is-open");
+    if (wasOpen) audio.sfx.panelClose();
     gameFocus.focus();
   }
 
@@ -580,6 +649,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         altKey: event.altKey,
         defaultPrevented: event.defaultPrevented,
         interactiveTarget: interactiveTarget(event.target),
+        textInput: isTextInput(event.target),
         held: keys.has(event.key.toLowerCase()),
       },
       {
@@ -605,6 +675,10 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         break;
       case "interact":
         open();
+        break;
+      case "mute":
+        event.preventDefault();
+        toggleMute(false);
         break;
       case "release-all":
         clearKeys();
@@ -640,6 +714,22 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   }
 
   desktop?.addEventListener("desktop:exit", closeDesktop);
+  desktop?.addEventListener("desktop:sfx", (event) => {
+    const detail = (event as CustomEvent<{ kind: string; open?: boolean; ok?: boolean }>).detail;
+    if (!detail) return;
+    if (detail.kind === "tick") audio.sfx.desktopTick();
+    else if (detail.kind === "window") audio.sfx.desktopWindow(Boolean(detail.open));
+    else if (detail.kind === "copy") audio.sfx.copyFeedback(Boolean(detail.ok));
+  });
+  muteButton?.addEventListener("click", (event) => toggleMute(event.detail > 0));
+  syncMuteButton();
+  const unlockAudio = () => {
+    audio.unlock();
+    window.removeEventListener("keydown", unlockAudio, true);
+    window.removeEventListener("pointerdown", unlockAudio, true);
+  };
+  window.addEventListener("keydown", unlockAudio, { capture: true });
+  window.addEventListener("pointerdown", unlockAudio, { capture: true });
   resize();
   // Later resizes wait for things to settle: a phone's URL bar fires one on every scroll, and each rebuilds the layers.
   let resizeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -683,6 +773,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) clearKeys();
+    audio.setHidden(document.hidden);
   });
   prompt?.classList.remove("is-hidden");
   requestAnimationFrame(frame);

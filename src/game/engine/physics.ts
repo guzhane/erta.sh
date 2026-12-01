@@ -30,6 +30,12 @@ export type PhysicsInput = {
   dropPressed: boolean;
 };
 
+export type PhysicsEvents = {
+  jumped: boolean;
+  dropped: boolean;
+  landedSpeed: number;
+};
+
 export const DEFAULT_PHYSICS = {
   groundY: 214,
   maxSpeed: 90,
@@ -85,15 +91,14 @@ function moveToward(value: number, target: number, amount: number): number {
   return value;
 }
 
-/** One simulation step. The game calls it through advancePlayer, always with FIXED_STEP. */
-export function stepPlayer(
+function stepWithEvents(
   state: PlayerState,
   input: PhysicsInput,
   deltaSeconds: number,
   platforms: readonly Platform[],
   bounds: { minX: number; maxX: number },
   groundY: number = DEFAULT_PHYSICS.groundY,
-): PlayerState {
+): { player: PlayerState; events: PhysicsEvents } {
   const dt = Math.min(Math.max(deltaSeconds, 0), 0.05);
   let grounded = state.grounded;
   let supportId = state.supportId;
@@ -103,6 +108,8 @@ export function stepPlayer(
   let dropThroughY = state.dropThroughY;
   let jumpCutApplied = state.jumpCutApplied;
   let vy = state.vy;
+  let dropped = false;
+  let landedSpeed = 0;
 
   if (input.dropPressed && grounded && supportId && supportId !== "ground") {
     // A drop falls through the whole stair stack, else it lands on a lower step and is walked straight back up.
@@ -114,6 +121,7 @@ export function stepPlayer(
     jumpBufferRemaining = 0;
     dropRemaining = DEFAULT_PHYSICS.dropTime;
     vy = Math.max(0, vy);
+    dropped = true;
   }
 
   const acceleration = grounded ? DEFAULT_PHYSICS.groundAcceleration : DEFAULT_PHYSICS.airAcceleration;
@@ -196,6 +204,7 @@ export function stepPlayer(
     const landingY = crossed?.y ?? (crossedGround ? groundY : null);
 
     if (landingY !== null) {
+      landedSpeed = Math.max(landedSpeed, vy);
       y = landingY;
       vy = 0;
       grounded = true;
@@ -216,6 +225,7 @@ export function stepPlayer(
   }
 
   if (!grounded && y > groundY) {
+    landedSpeed = Math.max(landedSpeed, Math.max(0, vy));
     y = groundY;
     vy = 0;
     grounded = true;
@@ -226,19 +236,34 @@ export function stepPlayer(
   }
 
   return {
-    ...state,
-    x,
-    y,
-    vx,
-    vy,
-    grounded,
-    supportId,
-    coyoteRemaining,
-    jumpBufferRemaining,
-    dropRemaining,
-    dropThroughY,
-    jumpCutApplied,
+    player: {
+      ...state,
+      x,
+      y,
+      vx,
+      vy,
+      grounded,
+      supportId,
+      coyoteRemaining,
+      jumpBufferRemaining,
+      dropRemaining,
+      dropThroughY,
+      jumpCutApplied,
+    },
+    events: { jumped, dropped, landedSpeed },
   };
+}
+
+/** One simulation step. The game calls it through advancePlayer, always with FIXED_STEP. */
+export function stepPlayer(
+  state: PlayerState,
+  input: PhysicsInput,
+  deltaSeconds: number,
+  platforms: readonly Platform[],
+  bounds: { minX: number; maxX: number },
+  groundY: number = DEFAULT_PHYSICS.groundY,
+): PlayerState {
+  return stepWithEvents(state, input, deltaSeconds, platforms, bounds, groundY).player;
 }
 
 /**
@@ -254,13 +279,21 @@ export function advancePlayer(
   platforms: readonly Platform[],
   bounds: { minX: number; maxX: number },
   groundY: number = DEFAULT_PHYSICS.groundY,
-): { player: PlayerState; remainder: number; steps: number } {
+): { player: PlayerState; remainder: number; steps: number; events: PhysicsEvents } {
   const tick = fixedSteps(remainder, deltaSeconds);
   const held = { ...input, jumpPressed: false, dropPressed: false };
   let player = state;
-  for (let i = 0; i < tick.steps; i++)
-    player = stepPlayer(player, i === 0 ? input : held, FIXED_STEP, platforms, bounds, groundY);
-  return { player, remainder: tick.remainder, steps: tick.steps };
+  let jumped = false;
+  let dropped = false;
+  let landedSpeed = 0;
+  for (let i = 0; i < tick.steps; i++) {
+    const step = stepWithEvents(player, i === 0 ? input : held, FIXED_STEP, platforms, bounds, groundY);
+    player = step.player;
+    jumped ||= step.events.jumped;
+    dropped ||= step.events.dropped;
+    landedSpeed = Math.max(landedSpeed, step.events.landedSpeed);
+  }
+  return { player, remainder: tick.remainder, steps: tick.steps, events: { jumped, dropped, landedSpeed } };
 }
 
 export function clearControlIntent(keys: Set<string>, state: PlayerState): PlayerState {

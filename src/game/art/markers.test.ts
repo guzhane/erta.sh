@@ -6,6 +6,7 @@ import { buildingSize, isBuildingId } from "./buildings.ts";
 import { markerHeight } from "./markers.ts";
 import { isObjectId, objectSize } from "./objects.ts";
 import { OFFICE_BUILDING_H } from "./office.ts";
+import { RADIO_H } from "./radio.ts";
 import { STAGE_H } from "./stage.ts";
 
 const stop = (id: string) => {
@@ -27,6 +28,7 @@ test("markerHeight is the height of the art drawn for the stop", () => {
     if (s.content.type === "talk") assert.equal(markerHeight(s), STAGE_H, s.id);
   }
   assert.equal(markerHeight(stop("office")), OFFICE_BUILDING_H);
+  assert.equal(markerHeight(stop("radio")), RADIO_H);
 });
 
 test("bubbles have no marker of their own", () => {

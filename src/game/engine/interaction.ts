@@ -22,8 +22,11 @@ export function canOpen(busy: { transition: boolean; zooming: boolean; desktopOp
 }
 
 /** What a screen reader hears when the prompt for a stop appears. Empty when nothing is near. */
-export function announcement(stop: { kind: string; label: string } | undefined): string {
-  return stop ? stopAnnouncement(stop.label, stop.kind === "door") : "";
+export function announcement(stop: { kind: string; label: string } | undefined, radioPlaying = false): string {
+  if (!stop) return "";
+  if (stop.kind === "door") return stopAnnouncement(stop.label, "go through");
+  if (stop.kind === "radio") return stopAnnouncement(stop.label, radioPlaying ? "turn off" : "turn on");
+  return stopAnnouncement(stop.label, "open");
 }
 
 /**
