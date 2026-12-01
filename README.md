@@ -40,24 +40,28 @@ pnpm check        # lint, typecheck, tests and build: what CI runs
 
 ```
 src/
-  pages/        routes: the game at /, /about, /blog, /blog/<slug>, /resume and /rss.xml
+  pages/        routes: the game at /, /about, /blog, /blog/<slug>, /resume, /rss.xml and the 404
   content/blog/ blog posts as MDX; the file name is the slug
   layouts/      Page.astro, the layout for normal (non-game) pages
   styles/       page.css, two-color styles for those pages; tokens.css, the two colors and the checker tile for every page
-  components/   Resume.astro (the /resume page and the desktop's Resume window), Desktop.astro and Window.astro (the retro desktop on the office computer)
-  lib/          small pure helpers (post dates and sorting, resume ordering)
+  components/   Resume.astro (the /resume page and the desktop's Resume window), Desktop.astro and Window.astro (the retro desktop on the office computer), Panel.astro and StopContent.astro (a stop's text)
+  lib/          small pure helpers (post dates and sorting, resume ordering, the CSP hash check, JSON-LD escaping)
   data/         the content: jobs, projects, talks, profile, resume extras, and the words shown in the game
   game/
     main.ts     start-up: canvas, input, the loop, speech bubbles
     engine/     physics, input (keys.ts routes key presses), camera
     render/     palette, dithering, sprites, pixel font, canvas helpers
-    art/        everything drawn: the character, scenery, signpost, logos
+    art/        everything drawn: the character, scenery, buildings, the office, the cat and the flying pig
     levels/     level definitions: where things are, and the scene state machine
     scenes/     how each scene (the street, the office) is drawn each frame
   desktop/      pure logic and icons for the retro desktop on the office computer
 docs/           architecture, art-style and deploy notes
 scripts/        tooling (screenshots, the apple-touch-icon)
 ```
+
+`pnpm shoot` needs a headless Chromium: it uses `$CHROMIUM` if set, else Playwright's `chrome-headless-shell` if installed
+(`pnpm dlx playwright install chromium-headless-shell`), else `chromium` on your PATH. Its flags are listed at the top of
+`scripts/shoot.mjs`.
 
 More detail is in [docs/architecture.md](docs/architecture.md), [docs/art-style.md](docs/art-style.md) and [docs/deploy.md](docs/deploy.md).
 

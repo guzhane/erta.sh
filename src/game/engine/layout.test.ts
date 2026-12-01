@@ -213,7 +213,7 @@ test("a settled resize rebuilds whenever the window or the canvas differs from w
   assert.deepEqual(resizeWork({ baked, canvas: grown }, baked, "settled"), rebuild);
 });
 
-test("the resolution query matches exactly the pixel ratio it was made for", () => {
+test("the resolution query names the pixel ratio it was made for, in dppx", () => {
   assert.equal(resolutionQuery(1), "(resolution: 1dppx)");
   assert.equal(resolutionQuery(2.625), "(resolution: 2.625dppx)");
 });

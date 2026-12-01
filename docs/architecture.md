@@ -3,8 +3,8 @@
 ## Two layers
 
 1. **The world** is a `<canvas>` drawn at low resolution and scaled up by a whole number, so pixels stay square
-   and crisp. `src/game/engine/layout.ts` sizes it so at least about 160×200 art pixels are visible on any screen, and
-   lifts the ground on tall phone screens.
+   and crisp. `src/game/engine/layout.ts` sizes it so at least about 160×200 art pixels are visible on any screen, lifts the
+   ground on tall phone screens, and centres the office room on the screen.
 2. **The content** is HTML rendered by Astro from `src/data/`. The game only shows, hides and positions it,
    for example the speech bubble over the character's head. Screen readers, search engines and visitors
    without JavaScript get the same text.
@@ -16,7 +16,10 @@ Each frame, `main.ts`:
 1. reads input (`engine/movement.ts`: keys to direction, jump and drop; `engine/keys.ts` decides what each key press
    means right now, as a pure function),
 2. steps the physics of the current level (`engine/physics.ts`: acceleration, gravity, coyote time, jump buffering,
-   one-way platforms, drop-through, the level's own ground line). The physics runs in fixed steps of 1/120 s
+   one-way platforms, drop-through, stairs, the level's own ground line). A platform up to `STEP_HEIGHT` (3) rows above or
+   below the one underfoot is walked onto like a stair, so a stack of nested ledges (the Yöneliş gable) walks like a slope;
+   a drop falls through the whole stack it started from (`stairStackBottom`, `dropThroughY` on the player), so it ends on
+   the ground and is never stepped back up. The physics runs in fixed steps of 1/120 s
    (`engine/fixed-step.ts`): a frame runs as many whole steps as its real time holds and carries the rest over, so a
    jump is the same at any screen refresh rate; positions are not interpolated between steps,
 3. advances a scene change or the computer zoom if one is running (see Scenes and the office),
@@ -24,8 +27,10 @@ Each frame, `main.ts`:
 5. draws the current scene back to front (`scenes/outside.ts` or `scenes/office.ts`). On the street that is the sky wash,
    sun, clouds, parallax layers (`art/scenery.ts`: bay and village only), the red pines and the signpost (world space, in
    the gaps between stops: `PINES` in `levels/outside.ts`), the ground, the static props (baked once into
-   world-sized layers and blitted), the cat, then the character, the note and the E prompt,
-6. opens or positions the speech bubble for the nearest stop, and updates the screen-reader announcement.
+   world-sized layers and blitted), the cat and Pinlet's flying pig (`art/mascot.ts`; it flaps and bobs, and holds still
+   with reduced motion), then the character, the note and the E prompt,
+6. opens or positions the speech bubble for the nearest stop (or the cat's, see Levels), and updates the screen-reader
+   announcement.
 
 With a panel or the desktop open the game is paused (`frameWork` in `engine/pause.ts`, pure and tested): once the hero
 has come to rest the loop steps no physics and draws nothing, and only keeps time, so nothing jumps on resume. A resize,
@@ -34,16 +39,24 @@ capped at 50 ms a frame (`clampFrame` in `engine/fixed-step.ts`), so a slow fram
 come from a `ResizeObserver`, never from a layout read inside a frame.
 
 Each scene picks its own integer scale (`layoutFor` in `engine/layout.ts`, pure and tested): the street shows at least
-160 art pixels, and the office is scaled down on narrow screens until the whole room fits. On a screen taller than the
+160 art pixels, and the office is scaled down on narrow screens until the whole room fits. The office is a closed box
+(`roomH` rows from the floor line to the ceiling top, `roomFloor` rows of floor and wall below it) centred on the screen,
+with as much backdrop above as below. On a screen taller than the
 world the ground line sits at 76% of the height, blending to 66% on portrait screens (height 1.4 to 1.6 times the width),
 so the world isn't squashed under an empty sky; a shorter screen keeps the world's bottom at its own bottom, and between
-the two the ground moves a row at a time, so resizing never makes the world jump. The character sprites carry a one pixel
+the two the ground moves a row at a time, so resizing never makes the world jump. With a coarse pointer the street keeps
+at least `TOUCH_BAND_MIN` (68 CSS px) under the ground line, so the touch buttons never cover the street on a landscape
+phone: the ground lifts just enough, at the cost of some sky. The character sprites carry a one pixel
 cream halo so they read over dithered scenery. Every string-grid sprite is rasterised by `render/sprite.ts`
 (`spriteToCanvas`, with an optional halo; `sprite` keeps one canvas per grid), and the procedural art draws with the
 helpers in `render/shapes.ts` and `render/dither.ts`. The HTML text uses Jersey 15 (`@fontsource/jersey-15`): unlike
 Pixelify Sans, its 5/S and C/O are distinct.
 
-A resize rebuilds the baked layers after a 100 ms pause; a window that grew is covered at once (the canvas takes the new size and the scenes draw with the layers they have), and a `matchMedia` resolution query catches a pixel-ratio change that comes without a resize.
+`main.ts` keeps two sizes: the window the baked layers were built for, and the window the canvas covers now. On a resize
+event a window that grew is covered at once (the canvas takes the new size, the scenes draw with the layers they have, and
+a paused loop draws that frame); 100 ms after the last event everything is rebuilt if either size differs from the
+baked one. `resizeWork` in `engine/layout.ts` makes that call (pure and tested). A `matchMedia` resolution query catches a
+pixel-ratio change that comes without a resize, and a change of pointer type re-lays out too.
 
 The physics and input code is pure and unit-tested. Drawing is checked with screenshots.
 
@@ -62,8 +75,12 @@ wall, the forest and the thicket carried on to the screen's edges (`art/beyond.t
 Platforms are generated, not measured: `levels/platforms.ts` builds them from ledge functions that sit next to the
 drawing code (`buildingLedges`, `objectLedge`, `stageLedges`, `pileLedges` in `art/`), so moving the art moves
 the platforms; `PILES` in `levels/outside.ts` places the stepping crates (`art/crates.ts`). A stop may have a `y`
-(the platform's surface): it is only in range while the player stands at that height, so it is reached by jumping
-only (the roof note, `src/data/secrets.ts`). `art/secrets.ts` draws the crates, the note and the Reyz roof cat.
+(the platform's surface) and a `platformId`: it is only in range while the player stands on that platform, so it is
+reached by jumping only (the roof note on the third Atölye15 tooth, `src/data/secrets.ts`). A ground stop can list
+platform heights it is also usable from (`alsoAt`: the talks stage's deck and podium), so its prompt stays when you jump
+up onto its art. `art/secrets.ts` draws the crates, the note and Miso, the cat on the Reyz roof: she wakes when you land
+beside her and says hello in a speech bubble (`cat` in `src/data/secrets.ts`, placed by `catSpeaking`). The Yöneliş gable
+is walkable: its ledges are nested steps derived from the roof's own shape (`buildingLedges` in `art/buildings.ts`).
 `?y=<height above ground>` (with `?x=`) starts the player on the platform at that x nearest the height, for screenshots.
 
 ## Scenes and the office
@@ -81,7 +98,10 @@ pure and tested in `levels/scenes.test.ts`): an ink iris (`render/iris.ts`) clos
 is fully closed, then it opens. It moves in six whole-pixel steps per half and uses ink only, so it never adds a color.
 While it runs, E, Esc, jump and drop are ignored (`routeKey`, tested in `engine/keys.test.ts`), and the player stands still. With `prefers-reduced-motion` the scene swaps at once. Leaving the office (the `exit` door,
 or Esc when no panel is open) puts you at the office door outside. The office interior (`art/office-interior.ts`, drawn once
-into a canvas) has a `computer` stop that opens the desktop (below); the exterior is `art/office.ts`.
+into a canvas) is sized to the 31-row hero: the desk at his waist, the monitor's top at his head. Its door, desk and
+computer are placed from one set of numbers in `levels/office.ts` (`EXIT_X`, `EXIT` with the door and sign heights,
+`DESK_TOP`, `COMPUTER`), which also give the stops, the prompt heights and `COMPUTER_SCREEN`. It has a `computer` stop that
+opens the desktop (below); the exterior is `art/office.ts`.
 
 `?at=office` starts inside the office (the blog and resume pages link to it) and `?x=` picks the position in whichever
 scene starts. Parsing is the pure `startFromSearch` in `levels/scenes.ts`. `scripts/shoot.mjs --delay MS` waits that long
@@ -96,9 +116,10 @@ keys are ignored and the touch buttons are hidden. "Shut down" or Esc with no wi
 `main.ts` hides it, zooms back out with the player still at the computer, and focuses `#game-focus`.
 
 `components/Desktop.astro` (in `index.astro`, shown by the `.is-open` class, readable as plain blocks without JS) holds the menu bar,
-the four icons (32x32 pixel grids in `desktop/icons.ts`, rendered as `<rect>`s), and the Resume and Contact windows, built on
+the four icons (32x32 pixel grids in `desktop/icons.ts`, rendered as `<rect>`s), a cream arrow that bobs under "Shut down" (hidden
+while a window is open, still with reduced motion), and the Resume and Contact windows, built on
 `components/Window.astro`. The Resume window embeds `Resume.astro`; the Contact window copy lives in `data/desk.ts`. The state and
-the DOM wiring live in the `<script>` of `Desktop.astro`: the roving tabindex, which window is open and which icon opened it (an open window is modal: the menu bar and the icons are inert until it closes), the
+the DOM wiring live in the `<script>` of `Desktop.astro`: the roving tabindex, which window is open and which icon opened it (an open window is modal: the menu bar and the icons are inert until it closes, and below 1176 px wide or 420 px tall, where the window would overlap the icons, they are hidden too), the
 clock timer, and the `desktop:show` / `desktop:hide` listeners. `desktop/desktop.ts` holds only the pure, tested helpers that script
 calls: `moveFocus` (the next icon index for an arrow key), `escapeAction` (close the window or shut down), `formatClock`, `copyText`
 (clipboard with a fallback), and `openWindow` / `closeWindow`, which just build the next `WindowState` and ignore the state passed in. `shoot.mjs` has `--click`,
@@ -124,21 +145,27 @@ opens on approach with no key.
 Panels are `src/components/Panel.astro`, rendered from `src/data/` for every non-bubble stop and keyed by
 `data-panel="<stop id>"`; the game only toggles `.is-open` and focus. Door stops have no panel: they change scene. While open, movement is paused and keys cleared, focus moves to the panel heading and Tab is trapped (`tabWrap` in `engine/focus.ts`, pure and tested, shared with the desktop). A panel taller than its box scrolls, with a dithered strip and a down arrow stuck to its bottom edge until the end is reached (CSS only: `.panel-more` and its cover in `Panel.astro`). On close
 focus returns to the hidden focusable `#game-focus` region (the canvas can't take focus). Without JS the panels are
-plain sections of the page. `scripts/shoot.mjs --press e` opens a panel for screenshots.
+plain sections of the page. A panel is centred by layout (`inset: 0; margin: auto`), not by a half-size translate, so it sits on
+whole device pixels. `scripts/shoot.mjs --press e` opens a panel for screenshots.
 
 ## Normal pages
 
-`/blog`, `/blog/<slug>` and `/resume` are ordinary pages, not part of the game. Posts are MDX files in
+`/about`, `/blog`, `/blog/<slug>`, `/resume` and the 404 are ordinary pages, not part of the game. Posts are MDX files in
 `src/content/blog/` (a content collection defined in `src/content.config.ts`: title, publishedAt, summary),
 rendered with `src/layouts/Page.astro` and `src/styles/page.css`. The layout sets the title, description,
 canonical URL and OG tags. The same two colors apply: code blocks are cream on ink
-(Shiki is off), images get an ink frame. `Page.astro` puts the same row of links above the content and in the footer (back to the game at `/?at=office`, Blog, Resume, About, RSS), with the current page marked by `aria-current`; printing drops both. The build also
+(Shiki is off), images get an ink frame. `Page.astro` puts the same row of links in a `<header class="site-header">` before
+`<main>` (so the skip link passes them) and again in the footer (back to the game at `/?at=office`, Blog, Resume, About,
+RSS), with the current page marked by `aria-current`. Printing drops both, prints in ink without backgrounds (status chips
+get an ink frame, `pre` and `th` print ink on white) and keeps headings with what follows. The build also
 writes `/rss.xml` and a sitemap.
 
 `/resume` renders `src/components/Resume.astro` (profile, jobs newest first, projects, talks, education, skills, and a CV
 download link). The component carries its own scoped two-color styles and takes a `headingLevel`, so the desktop window
 embeds it too (the desktop's Resume window). Education and skills come from `src/data/resume.ts`; the talks, education and skills sections are left out when they have no entries. A print stylesheet drops the nav and prints black on
-white with external link URLs shown.
+white with external link URLs shown; its bullets are drawn with borders, since printing drops backgrounds. The job title
+and employer shown everywhere come from `currentJob` in `src/data/jobs.ts` (the job still running), and the name from
+`profile.name`.
 
 ## Accessibility, no-JS and SEO
 
@@ -146,20 +173,32 @@ white with external link URLs shown.
   (`pages/about.astro`: intro, work, projects, talks and links on `Page.astro`). It is inert while the desktop is open.
 - **Without JS** (`html:not(.js)`): the page reads top to bottom as h1 (name), the intro, then Work, Projects and Talks (`h2`; each stop's
   panel is an `h3`, grouped in `index.astro`) and an Elsewhere list (`components/Elsewhere.astro`: blog, resume, CV, email, LinkedIn,
-  GitHub). The canvas, touch buttons, desktop (a second copy of the resume) and the secret roof note are hidden (`display: none`).
+  GitHub). Hidden (`display: none`): the canvas, the touch buttons, the desktop (a second copy of the resume) and its exit
+  arrow, the speech bubbles (`.stops`), the skip link, the panels' close buttons and scroll cue, the secret roof note, and the
+  three game-only screen-reader elements (the how-to-play paragraph `#game-help`, `#game-focus` and `#game-status`).
   `components/StopContent.astro` is the text of a stop, shared by the panels and `/about`.
 - **With JS** the group headings and the Elsewhere list are `display: none`, panels and windows are dialogs, and `#game-status`
   (a polite live region) says which stop you are next to (`announcement` in `engine/interaction.ts`).
-- **Reduced motion:** no camera easing, cloud drift, zoom, iris or prompt bob, and every CSS transition is `none`
+- **Reduced motion:** no camera easing, cloud drift, zoom, iris, prompt bob, flying-pig flap or desktop arrow bob, and every
+  CSS transition is `none`
   (`pnpm shoot ... --reduced-motion` emulates it).
 - **Meta:** `components/SeoHead.astro` (title, description, canonical, Open Graph, Twitter, theme color, icons) is used by `index.astro`
-  and `Page.astro`; `index.astro` adds the JSON-LD Person. `/og.png` is the default share image.
+  and `Page.astro`; `index.astro` adds the JSON-LD Person (serialised by `lib/jsonLd.ts`, which escapes `<`). Each page has
+  its own description (`profile.descriptions`). `robots.txt` points at the sitemap, every page links it and the RSS feed,
+  and the 404 is `noindex` with no canonical. `/og.png` is the default share image.
+- **Content Security Policy** (`public/_headers`): `script-src` allows only same-origin files and the hash of the one inline
+  script, the class toggle in `index.astro`. Astro is told never to inline bundled scripts, and a build step (`csp-check`
+  in `astro.config.mjs`, `src/lib/csp.ts`) fails the build if any page has an inline script the header does not cover.
 - **OG image** (1200x630, exactly ink and cream; the bubble and key hints are hidden because HTML text antialiases). With the dev
   server running:
 
   ```
-  CHROMIUM=... pnpm shoot public 1200x630 --url http://localhost:4321/ --name og --hide .bubble --hide .controls --hide astro-dev-toolbar --page-colors --exact
+  pnpm shoot public 1200x630 --url http://localhost:4321/ --name og --hide .bubble --hide .controls --page-colors --exact
   ```
 
   `--exact` fails on any pixel that is not ink or cream. The apple-touch-icon (180x180, the character's head from the sprite grid) is
-  `node scripts/apple-touch-icon.mjs`. `shoot.mjs` also has `--no-js`, `--full` and `--reduced-motion`.
+  `node scripts/apple-touch-icon.mjs`. `shoot.mjs` also has `--no-js` (which also fails if a page taller than the viewport
+  cannot be scrolled to its end), `--full` and `--reduced-motion`. It uses `$CHROMIUM`, else Playwright's
+  chrome-headless-shell if installed, else `chromium` on PATH, and always hides the Astro dev toolbar. On the first load
+  after a cold dev-server start Vite may reload the page while it optimises dependencies; a run caught by that reload fails
+  with a page-expression error and passes when rerun.
