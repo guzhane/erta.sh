@@ -52,8 +52,10 @@ const marked: Record<string, { base: string; above?: string; below?: string }> =
 
 export const GLYPH_H = 5;
 
+// The width textRows and drawText give the text: 3 per letter and 1 between, counted after upper-casing ("ß" draws "SS").
 export function textWidth(text: string): number {
-  return text.length * 4 - 1;
+  const letters = [...text.toUpperCase()].length;
+  return letters ? letters * 4 - 1 : 0;
 }
 
 // Text as pixel rows (one row for marks above, five letter rows, one row for marks below),
