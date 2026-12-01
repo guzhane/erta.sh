@@ -225,6 +225,13 @@ const orderedJobs = jobsNewestFirst(jobs);
     font-family: var(--r-pixel);
   }
 
+  /* The flex rows (contact and talk links): page.css spaces stacked list items with "li + li", which would push every
+     item after the first one down out of line. */
+  .contact li,
+  .links li {
+    margin-top: 0;
+  }
+
   .resume .button {
     display: inline-block;
     padding: 0.35rem 0.9rem;
