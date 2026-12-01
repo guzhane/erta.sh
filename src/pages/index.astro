@@ -65,6 +65,7 @@ const person = {
 				<span><kbd>W</kbd> jump</span>
 				<span><kbd>E</kbd> interact</span>
 			</div>
+			<div id="treat-counter" class="treat-counter" hidden></div>
 
 			<div id="touch" class="touch">
 				<div class="touch-group">
@@ -134,11 +135,12 @@ const person = {
 		--px: 4px;
 	}
 
-	/* The notched frame of the bubbles, the panels (components/Panel.astro) and the touch buttons: four hard shadows,
-	   one per side, so the corners stay empty. --frame picks its color, ink unless said otherwise. */
+	/* The notched frame of the bubbles, the panels (components/Panel.astro), the touch buttons and the treat counter:
+	   four hard shadows, one per side, so the corners stay empty. --frame picks its color, ink unless said otherwise. */
 	.bubble,
 	.panel,
-	.touch-button {
+	.touch-button,
+	.treat-counter {
 		box-shadow:
 			0 calc(var(--px) * -1) 0 0 var(--frame, var(--ink)),
 			0 var(--px) 0 0 var(--frame, var(--ink)),
@@ -170,6 +172,7 @@ const person = {
 	html:not(.js) #game-status,
 	html:not(.js) .controls,
 	html:not(.js) .touch,
+	html:not(.js) .treat-counter,
 	html:not(.js) .skip-link,
 	html:not(.js) .stops {
 		display: none;
@@ -283,6 +286,29 @@ const person = {
 
 	.scene-label.is-hidden,
 	.scene-label.is-busy {
+		pointer-events: none;
+		visibility: hidden;
+	}
+
+	/* Available daily cat treats: appears top-right once the first treat of the day is found. */
+	.treat-counter {
+		position: fixed;
+		top: 16px;
+		right: 16px;
+		z-index: 2;
+		padding: 4px 10px;
+		background: var(--cream);
+		color: var(--ink);
+		font-family: "Jersey 15", system-ui, sans-serif;
+		font-size: 20px;
+		line-height: 24px;
+	}
+
+	.treat-counter[hidden] {
+		display: none;
+	}
+
+	.treat-counter.is-busy {
 		pointer-events: none;
 		visibility: hidden;
 	}

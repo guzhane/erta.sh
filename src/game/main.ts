@@ -1,7 +1,7 @@
 // Starts the game: canvas, input, the loop, the speech bubbles over the character, the stop panels (E to open) and
 // the scenes (the street and the office, joined by doors).
 
-import { treatFoundAnnouncement } from "../data/labels.ts";
+import { treatCounterText, treatFoundAnnouncement } from "../data/labels.ts";
 import { cat } from "../data/secrets.ts";
 import { jumpFall, jumpRise, palette, side, walk } from "./art/character.ts";
 import { markerHeight } from "./art/markers.ts";
@@ -68,6 +68,7 @@ import { createOutsideArt } from "./scenes/outside.ts";
 import type { SceneArt } from "./scenes/types.ts";
 import { setupTouchControls } from "./touch-controls.ts";
 import {
+  available,
   findPickedTreats,
   loadTreats,
   localDay,
@@ -75,6 +76,7 @@ import {
   resetIfNewDay,
   type StorageLike,
   saveTreats,
+  shouldShowTreatCounter,
   TREAT_COUNT,
 } from "./treats.ts";
 
@@ -132,6 +134,7 @@ function trapTab(event: KeyboardEvent, container: HTMLElement, items: HTMLElemen
 export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], panels: HTMLElement[]) {
   const ctx = context2d(canvas);
   const prompt = document.getElementById("controls");
+  const treatCounter = document.getElementById("treat-counter");
   const touchRoot = document.getElementById("touch");
   // Where focus goes when a panel closes: the canvas is not focusable, so a hidden focusable region stands in for the game.
   const gameFocus = document.getElementById("game-focus") ?? document.body;
@@ -142,6 +145,13 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const storage = browserStorage();
   let treatState = loadTreats(storage, localDay());
   let foundSet = new Set(treatState.found);
+
+  function updateTreatCounter() {
+    if (!treatCounter) return;
+    treatCounter.hidden = !shouldShowTreatCounter(treatState);
+    treatCounter.textContent = treatCounterText(available(treatState));
+  }
+  updateTreatCounter();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const standing = bothWays(side);
@@ -303,6 +313,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       treatState = reset;
       foundSet = new Set();
       saveTreats(storage, treatState);
+      updateTreatCounter();
       stale = true;
     }
     const previousX = player.x;
@@ -358,12 +369,15 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         treatState = next.state;
         foundSet.add(spot.id);
         saveTreats(storage, treatState);
+        updateTreatCounter();
         if (gameStatus) gameStatus.textContent = treatFoundAnnouncement(treatState.found.length, TREAT_COUNT);
       }
     }
 
-    // The hint is out of the way during scene changes, the zoom and while the desktop is open.
-    prompt?.classList.toggle("is-busy", sceneState.transition !== null || zoom !== null || desktopOpen);
+    // The hint and counter stay out of the way during scene changes, the zoom and while the desktop is open.
+    const busy = sceneState.transition !== null || zoom !== null || desktopOpen;
+    prompt?.classList.toggle("is-busy", busy);
+    treatCounter?.classList.toggle("is-busy", busy);
     if (direction !== 0) facing = direction;
     walked += Math.abs(player.x - previousX);
     if (Math.abs(player.x - startX) > 8 || !player.grounded) prompt?.classList.add("is-hidden");

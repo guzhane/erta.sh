@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { intro } from "./intro.ts";
 import { currentJob, jobs } from "./jobs.ts";
+import { treatCounterLabel, treatCounterText, treatFoundAnnouncement } from "./labels.ts";
 import { profile } from "./profile.ts";
 import { projects } from "./projects.ts";
 import { education } from "./resume.ts";
@@ -70,4 +71,13 @@ test("each page has its own meta description, short enough not to be cut off in 
 test("robots.txt points to the sitemap index on the site's own origin", () => {
   const robots = readFileSync(new URL("../../public/robots.txt", import.meta.url), "utf8");
   assert.ok(robots.split("\n").includes(`Sitemap: ${profile.site}/sitemap-index.xml`));
+});
+
+test("treat counter text and screen-reader announcement format counts cleanly", () => {
+  assert.equal(treatCounterLabel, "TREATS");
+  assert.equal(treatCounterText(0), "TREATS 0");
+  assert.equal(treatCounterText(1), "TREATS 1");
+  assert.equal(treatCounterText(6), "TREATS 6");
+  assert.equal(treatFoundAnnouncement(1, 6), "Found a cat treat. 1 of 6.");
+  assert.equal(treatFoundAnnouncement(6, 6), "Found a cat treat. 6 of 6.");
 });

@@ -20,3 +20,10 @@ export function stopAnnouncement(label: string, door: boolean): string {
 export function treatFoundAnnouncement(found: number, total: number): string {
   return `Found a cat treat. ${found} of ${total}.`;
 }
+
+export const treatCounterLabel = "TREATS";
+
+/** HUD label showing how many cat treats the player currently has available. */
+export function treatCounterText(count: number): string {
+  return `${treatCounterLabel} ${count}`;
+}
