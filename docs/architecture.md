@@ -120,7 +120,7 @@ writes `/rss.xml` and a sitemap.
 
 `/resume` renders `src/components/Resume.astro` (profile, jobs newest first, projects, talks, education, skills, and a CV
 download link). The component carries its own scoped two-color styles and takes a `headingLevel`, so the desktop window
-embeds it too (the desktop's Resume window). Education and skills come from `src/data/resume.ts`; a section with no entries is not rendered. A print stylesheet drops the nav and prints black on
+embeds it too (the desktop's Resume window). Education and skills come from `src/data/resume.ts`; the talks, education and skills sections are left out when they have no entries. A print stylesheet drops the nav and prints black on
 white with external link URLs shown.
 
 ## Accessibility, no-JS and SEO
