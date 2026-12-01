@@ -115,3 +115,13 @@ test("E opens nothing while a scene change or the zoom runs, or behind the open 
   // With reduced motion there is no zoom: the desktop is open at once, and must not be shown twice.
   assert.equal(canOpen({ ...idle, desktopOpen: true }), false);
 });
+
+test("a ground stop that lists other heights can also be used from them (the stage's deck and podium)", () => {
+  const stage = [{ id: "talk", centerX: 500, kind: "object", alsoAt: [205, 184] }];
+  assert.equal(nearestInteractable(stage, 510, 40, 214, 214)?.id, "talk");
+  assert.equal(nearestInteractable(stage, 510, 40, 205, 214)?.id, "talk");
+  assert.equal(nearestInteractable(stage, 510, 40, 184, 214)?.id, "talk");
+  // Not from any other platform, and not in the air.
+  assert.equal(nearestInteractable(stage, 510, 40, 150, 214), undefined);
+  assert.equal(nearestInteractable(stage, 510, 40, null, 214), undefined);
+});

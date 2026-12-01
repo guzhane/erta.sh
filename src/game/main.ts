@@ -330,10 +330,12 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     }
     if (nearStop && promptVisible(interaction) && !changing) {
       const bob = reducedMotion.matches ? 0 : Math.floor(time * 2) % 2;
-      // On the ground the prompt clears the stop's art; on a platform it sits just above the hero's head.
+      // On the ground the prompt clears the stop's art; on a platform it sits just above the hero's head. A ground
+      // stop used from on top of its art (the stage's podium) gets whichever of the two is higher.
+      const overHead = player.y - spriteH - PROMPT_GAP;
       const tip =
         nearStop.y === undefined
-          ? level.groundY - Math.max(PROMPT_TIP, markerHeight(nearStop) + 6)
+          ? Math.min(level.groundY - Math.max(PROMPT_TIP, markerHeight(nearStop) + 6), overHead)
           : nearStop.y - spriteH - PROMPT_GAP;
       drawPrompt(ctx, offsetX + nearStop.centerX, artY + tip - bob);
     }
