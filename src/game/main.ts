@@ -10,6 +10,7 @@ import { signpostBounds } from "./art/signpost.ts";
 import { WANDERER_H, WANDERER_HEAD_DX } from "./art/wanderer.ts";
 import { bubbleAnchor, bubblePlacement } from "./engine/bubble.ts";
 import { clampFrame, START_REMAINDER } from "./engine/fixed-step.ts";
+import { tabWrap } from "./engine/focus.ts";
 import {
   announcement,
   canOpen,
@@ -23,14 +24,7 @@ import {
 } from "./engine/interaction.ts";
 import { type KeyAction, routeKey } from "./engine/keys.ts";
 import { type Layout, layoutFor, outgrows, resolutionQuery } from "./engine/layout.ts";
-import {
-  activeStop,
-  cameraForPlayer,
-  jumpHeld,
-  movementDirection,
-  pauseMovementForFocus,
-  updateMovementKeys,
-} from "./engine/movement.ts";
+import { activeStop, cameraForPlayer, jumpHeld, movementDirection, updateMovementKeys } from "./engine/movement.ts";
 import { frameWork } from "./engine/pause.ts";
 import { advancePlayer, clearControlIntent, createPlayer, type PlayerState } from "./engine/physics.ts";
 import { COMPUTER_SCREEN } from "./levels/office.ts";
@@ -92,8 +86,19 @@ function bothWays(rows: string[]) {
   return [right, mirrored(right)];
 }
 
+// A link, button, field or other control that wants its own keys: the game leaves the keyboard to it.
 function interactiveTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && Boolean(target.closest("a, button, input, textarea, select, [contenteditable='true']"));
+}
+
+// Keeps Tab inside `container`, whose focusable controls are `items` (engine/focus.ts decides where it goes).
+function trapTab(event: KeyboardEvent, container: HTMLElement, items: HTMLElement[]) {
+  const active = document.activeElement;
+  const index = active instanceof HTMLElement ? items.indexOf(active) : -1;
+  const target = tabWrap(items.length, index, event.shiftKey, container.contains(active));
+  if (target === null) return;
+  event.preventDefault();
+  items[target]?.focus();
 }
 
 export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], panels: HTMLElement[]) {
@@ -426,16 +431,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const items = [...desktop.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
       (item) => item.tabIndex >= 0 && !item.closest("[inert], [hidden]"),
     );
-    const active = document.activeElement;
-    const index = active instanceof HTMLElement ? items.indexOf(active) : -1;
-    const last = items.length - 1;
-    if (event.shiftKey && index <= 0) {
-      event.preventDefault();
-      items[last]?.focus();
-    } else if (!event.shiftKey && (index === last || !desktop.contains(active))) {
-      event.preventDefault();
-      items[0]?.focus();
-    }
+    trapTab(event, desktop, items);
   }
 
   // Shut down: hide the desktop and zoom back out to the office, player still at the computer, focus on the game.
@@ -517,18 +513,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       close();
       return;
     }
-    if (event.key !== "Tab") return;
-    const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)];
-    const active = document.activeElement;
-    const index = active instanceof HTMLElement ? items.indexOf(active) : -1;
-    const last = items.length - 1;
-    if (event.shiftKey && index <= 0) {
-      event.preventDefault();
-      items[last]?.focus();
-    } else if (!event.shiftKey && (index === last || !panel.contains(active))) {
-      event.preventDefault();
-      items[0]?.focus();
-    }
+    if (event.key === "Tab") trapTab(event, panel, [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)]);
   }
 
   function keyAction(event: KeyboardEvent, type: "down" | "up"): KeyAction {
@@ -645,7 +630,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   window.addEventListener("blur", clearKeys);
   document.addEventListener("focusin", (event) => {
     if (!(event.target instanceof HTMLElement) || touchRoot?.contains(event.target)) return;
-    if (pauseMovementForFocus(keys, event.target.tagName, event.target.isContentEditable)) clearKeys();
+    if (interactiveTarget(event.target)) clearKeys();
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) clearKeys();

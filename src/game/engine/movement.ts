@@ -26,12 +26,6 @@ export function updateMovementKeys(keys: Set<string>, key: string, pressed: bool
   else keys.delete(normalized);
 }
 
-export function pauseMovementForFocus(keys: Set<string>, tagName: string, contentEditable: boolean): boolean {
-  const interactive = ["A", "BUTTON", "INPUT", "TEXTAREA", "SELECT"].includes(tagName.toUpperCase()) || contentEditable;
-  if (interactive) keys.clear();
-  return interactive;
-}
-
 export function movementDirection(keys: ReadonlySet<string>): Direction {
   let left = false;
   let right = false;
