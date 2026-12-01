@@ -43,7 +43,7 @@ src/
   pages/        routes: the game at /, /about, /blog, /blog/<slug>, /resume and /rss.xml
   content/blog/ blog posts as MDX; the file name is the slug
   layouts/      Page.astro, the layout for normal (non-game) pages
-  styles/       page.css, two-color styles for those pages
+  styles/       page.css, two-color styles for those pages; tokens.css, the two colors and the checker tile for every page
   components/   Resume.astro (the /resume page and the desktop's Resume window), Desktop.astro and Window.astro (the retro desktop on the office computer)
   lib/          small pure helpers (post dates and sorting, resume ordering)
   data/         the content: jobs, projects, talks, profile, resume extras, and the words shown in the game

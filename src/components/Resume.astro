@@ -6,7 +6,7 @@ import { projects } from "../data/projects.ts";
 // Self-contained: its styles are scoped here and two-color only, so it works on a cream page and inside a framed window.
 import { education, skills } from "../data/resume.ts";
 import { talks } from "../data/talks.ts";
-import { newestFirst, splitDates } from "../lib/resume.ts";
+import { jobsNewestFirst, splitDates } from "../lib/resume.ts";
 
 interface Props {
   /** The level of the name heading. Sections go one level below it. */
@@ -18,7 +18,7 @@ const Name = `h${headingLevel}` as "h1" | "h2";
 const Section = `h${headingLevel + 1}` as "h2" | "h3";
 const Item = `h${headingLevel + 2}` as "h3" | "h4";
 
-const orderedJobs = newestFirst(jobs);
+const orderedJobs = jobsNewestFirst(jobs);
 ---
 
 <article class="resume">

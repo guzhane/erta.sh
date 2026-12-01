@@ -2,8 +2,12 @@
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** Jobs are stored newest last (the walk order); the resume lists them newest first. Returns a new array. */
-export function newestFirst<T>(jobs: readonly T[]): T[] {
+/**
+ * Jobs are stored newest last (the walk order); the resume lists them newest first. Returns a new array.
+ * It only reverses, so it also takes the job stops of the walk. Blog posts are sorted by date instead: `newestFirst`
+ * in lib/posts.ts.
+ */
+export function jobsNewestFirst<T>(jobs: readonly T[]): T[] {
   return [...jobs].reverse();
 }
 

@@ -13,7 +13,7 @@ import { cat } from "../data/secrets.ts";
 import { OFFICE_STOPS } from "../game/levels/office.ts";
 import { STOPS } from "../game/levels/outside.ts";
 import { jsonLd } from "../lib/jsonLd.ts";
-import { newestFirst } from "../lib/resume.ts";
+import { jobsNewestFirst } from "../lib/resume.ts";
 
 // Doors change scene, bubbles open by themselves and the computer opens the desktop: only the other stops have panels.
 const panelStops = [...STOPS, ...OFFICE_STOPS].filter(
@@ -21,7 +21,7 @@ const panelStops = [...STOPS, ...OFFICE_STOPS].filter(
 );
 // Without JS the panels are the page: grouped under a heading each, in the order you walk past them (Work newest first, like the resume).
 const groups = [
-  { id: "work", title: "Work", stops: newestFirst(panelStops.filter((stop) => stop.content.type === "job")) },
+  { id: "work", title: "Work", stops: jobsNewestFirst(panelStops.filter((stop) => stop.content.type === "job")) },
   { id: "projects", title: "Projects", stops: panelStops.filter((stop) => stop.content.type === "project") },
   { id: "talks", title: "Talks", stops: panelStops.filter((stop) => stop.content.type === "talk") },
 ];
