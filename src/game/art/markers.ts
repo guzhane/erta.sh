@@ -1,14 +1,12 @@
 // Picks the art for a street stop (a building, an object, the stage or the office front) and says how tall it is,
 // so the level only has to know the stop.
 
+import { COMPUTER } from "../levels/office.ts";
 import type { Stop } from "../levels/outside.ts";
 import { buildingSize, drawBuilding, isBuildingId } from "./buildings.ts";
 import { drawObject, isObjectId, objectSize } from "./objects.ts";
 import { drawOffice, OFFICE_BUILDING_H } from "./office.ts";
 import { drawStage, STAGE_H } from "./stage.ts";
-
-// Rows from the floor to the top of the office computer's monitor.
-const OFFICE_COMPUTER_H = 33;
 
 /** Height of the stop's art above the ground, so the prompt can sit above it. */
 export function markerHeight(stop: Stop): number {
@@ -16,8 +14,8 @@ export function markerHeight(stop: Stop): number {
   if (stop.kind === "object" && isObjectId(stop.id)) return objectSize(stop.id).h;
   if (stop.content.type === "talk") return STAGE_H;
   if (stop.kind === "door" && stop.id === "office") return OFFICE_BUILDING_H;
-  // The office computer: the top of its monitor (art/office-interior.ts), so the prompt floats above it.
-  if (stop.id === "computer") return OFFICE_COMPUTER_H;
+  // The office computer: the top of its monitor, so the prompt floats above it.
+  if (stop.id === "computer") return COMPUTER.top;
   return 0;
 }
 

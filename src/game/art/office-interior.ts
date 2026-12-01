@@ -3,7 +3,16 @@
 // to his waist, the monitor's top to his head, and the ceiling is a little under three of him. Drawn once into a canvas (rebuilt when the screen's floor depth changes).
 // Light comes from the left (the window), so the right sides of things are shaded.
 
-import { OFFICE_FLOOR_H, OFFICE_GROUND_Y, OFFICE_ROOM_H, OFFICE_W, OFFICE_WALL } from "../levels/office.ts";
+import {
+  COMPUTER,
+  DESK_TOP,
+  EXIT_X,
+  OFFICE_FLOOR_H,
+  OFFICE_GROUND_Y,
+  OFFICE_ROOM_H,
+  OFFICE_W,
+  OFFICE_WALL,
+} from "../levels/office.ts";
 import { createCanvas } from "../render/canvas.ts";
 import { fillTone, fillToneRows, inked } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
@@ -16,10 +25,9 @@ const G = OFFICE_GROUND_Y;
 const CEILING = G - OFFICE_ROOM_H;
 const WAINSCOT = 20;
 const WINDOW = { x: 54, y: G - 56, w: 30, h: 34 };
-// The desk's top edge, and the computer on it. levels/office.ts (COMPUTER_SCREEN) and art/markers.ts
-// (OFFICE_COMPUTER_H) repeat these numbers: the glass is 12 wide, centred on x 136, 26 rows above the floor, and the
-// monitor's top is 33 rows up.
-const DESK = { left: 118, right: 166, top: G - 14 };
+// The desk. Its height, and where the computer on it stands, come from levels/office.ts (DESK_TOP, COMPUTER), which
+// the stop, the prompt and the zoom read too.
+const DESK = { left: 118, right: 166, top: G - DESK_TOP };
 
 function shade(ctx: Ctx, x: number, y: number, w: number, h: number, tone: number) {
   fillTone(ctx, x, y, w, h, () => tone);
@@ -146,26 +154,28 @@ function desk(ctx: Ctx) {
 // A chunky beige-box computer: a desktop case with a floppy slot under a deep CRT monitor.
 function computer(ctx: Ctx) {
   const top = DESK.top;
+  const cx = COMPUTER.x;
+  const glass = { x: cx - COMPUTER.glass.w / 2, y: G - COMPUTER.glass.top, w: COMPUTER.glass.w, h: COMPUTER.glass.h };
   // The case.
-  box(ctx, 122, top - 4, 28, 4);
-  rect(ctx, INK, 125, top - 2, 9, 1);
-  rect(ctx, INK, 144, top - 3, 3, 2);
+  box(ctx, cx - 14, top - 4, 28, 4);
+  rect(ctx, INK, cx - 11, top - 2, 9, 1);
+  rect(ctx, INK, cx + 8, top - 3, 3, 2);
   // The monitor: body, dark glass and a shaded right side.
-  box(ctx, 126, top - 19, 20, 16);
-  shade(ctx, 142, top - 18, 3, 14, 4);
-  rect(ctx, INK, 129, top - 17, 14, 10);
-  shade(ctx, 130, top - 16, 12, 8, 13);
+  box(ctx, cx - 10, G - COMPUTER.top, 20, 16);
+  shade(ctx, cx + 6, top - 18, 3, 14, 4);
+  rect(ctx, INK, glass.x - 1, glass.y - 1, glass.w + 2, glass.h + 2);
+  shade(ctx, glass.x, glass.y, glass.w, glass.h, 13);
   // A glint on the glass, and a text cursor.
-  rect(ctx, CREAM, 131, top - 15, 3, 1);
-  rect(ctx, CREAM, 131, top - 14, 1, 2);
-  rect(ctx, CREAM, 134, top - 11, 4, 1);
+  rect(ctx, CREAM, glass.x + 1, glass.y + 1, 3, 1);
+  rect(ctx, CREAM, glass.x + 1, glass.y + 2, 1, 2);
+  rect(ctx, CREAM, glass.x + 4, glass.y + 5, 4, 1);
   // Chin: a vent slot and a power light.
-  for (let i = 0; i < 3; i++) rect(ctx, INK, 129 + i * 2, top - 6, 1, 2);
-  rect(ctx, INK, 140, top - 6, 2, 2);
+  for (let i = 0; i < 3; i++) rect(ctx, INK, cx - 7 + i * 2, top - 6, 1, 2);
+  rect(ctx, INK, cx + 4, top - 6, 2, 2);
   // Keyboard in front of the case, and a mug.
-  rect(ctx, INK, 127, top - 1, 18, 1);
-  box(ctx, 156, top - 5, 4, 5);
-  rect(ctx, INK, 160, top - 4, 1, 3);
+  rect(ctx, INK, cx - 9, top - 1, 18, 1);
+  box(ctx, cx + 20, top - 5, 4, 5);
+  rect(ctx, INK, cx + 24, top - 4, 1, 3);
 }
 
 function chair(ctx: Ctx) {
@@ -261,7 +271,7 @@ export function createOfficeRoom(exitLabel: string, floorDepth: number): HTMLCan
   const { canvas, ctx } = createCanvas(OFFICE_W, G + depth);
   shell(ctx, depth);
   if (depth === OFFICE_FLOOR_H) rect(ctx, INK, 0, G + depth - OFFICE_WALL, OFFICE_W, OFFICE_WALL);
-  exitDoor(ctx, 30, exitLabel);
+  exitDoor(ctx, EXIT_X, exitLabel);
   bayWindow(ctx);
   shelf(ctx);
   lamp(ctx, 106);
