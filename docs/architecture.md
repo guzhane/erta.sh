@@ -16,9 +16,11 @@ Each frame, `main.ts`:
 1. reads input (`engine/movement.ts`: keys to direction, jump and drop; `engine/keys.ts` decides what each key press
    means right now, as a pure function),
 2. steps the physics of the current level (`engine/physics.ts`: acceleration, gravity, coyote time, jump buffering,
-   one-way platforms, drop-through, the level's own ground line),
+   one-way platforms, drop-through, the level's own ground line). The physics runs in fixed steps of 1/120 s
+   (`engine/fixed-step.ts`): a frame runs as many whole steps as its real time holds and carries the rest over, so a
+   jump is the same at any screen refresh rate; positions are not interpolated between steps,
 3. advances a scene change or the computer zoom if one is running (see Scenes and the office),
-4. moves the camera toward the player,
+4. moves the camera toward the player, easing by elapsed time rather than per frame,
 5. draws the current scene back to front (`scenes/outside.ts` or `scenes/office.ts`). On the street that is the sky wash,
    sun, clouds, parallax layers (`art/scenery.ts`: bay and village only), the red pines and the signpost (world space, in
    the gaps between stops: `PINES` in `levels/outside.ts`), the ground, the static props (baked once into
