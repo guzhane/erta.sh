@@ -8,7 +8,15 @@ Everything on screen is **ink `#1b1b1b`** and **cream `#f2ead8`**. Shading comes
 
 ## Running it
 
-Needs Node 24+ and pnpm.
+Needs Node 24+ and pnpm. On an older Node, `pnpm check` fails. The version is pinned in `.nvmrc` (fnm, nvm, CI) and in `mise.toml` (mise, which does not read `.nvmrc` by default); keep the two in step.
+
+```sh
+node -v           # must print v24 or newer
+fnm use           # fnm: once per shell, or automatic with `fnm env --use-on-cd`
+mise install      # mise: once; its shims then pick Node 24 in this folder
+```
+
+Tools and agents that start a non-interactive shell skip fnm's cd hook, so they keep whatever Node the parent shell had. The mise shims do not have that problem; with fnm alone, prefix the command: `fnm exec -- pnpm check`.
 
 ```sh
 pnpm install
