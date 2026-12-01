@@ -13,6 +13,14 @@ export type InteractionState = {
 
 export const idleInteraction: InteractionState = { near: null, open: null };
 
+/**
+ * Whether E or the action button may open anything right now. The keyboard is already kept out by routeKey and the
+ * touch button hides on the next frame, but two taps can land inside one frame.
+ */
+export function canOpen(busy: { transition: boolean; zooming: boolean; desktopOpen: boolean }): boolean {
+  return !busy.transition && !busy.zooming && !busy.desktopOpen;
+}
+
 /** What a screen reader hears when the prompt for a stop appears. Empty when nothing is near. */
 export function announcement(stop: { kind: string; label: string } | undefined): string {
   return stop ? stopAnnouncement(stop.label, stop.kind === "door") : "";

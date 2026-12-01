@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   announcement,
+  canOpen,
   closePanel,
   enterRange,
   idleInteraction,
@@ -103,4 +104,14 @@ test("keepAnnounced holds a stop through a jump and drops it when the player lea
   assert.equal(keepAnnounced(stop, undefined, true, 100, 40), undefined);
   // A new reachable stop replaces the old one.
   assert.equal(keepAnnounced(stop, other, false, 120, 40), other);
+});
+
+test("E opens nothing while a scene change or the zoom runs, or behind the open desktop", () => {
+  const idle = { transition: false, zooming: false, desktopOpen: false };
+  assert.equal(canOpen(idle), true);
+  assert.equal(canOpen({ ...idle, transition: true }), false);
+  // A second tap in the frame the first one started the zoom must not start it again.
+  assert.equal(canOpen({ ...idle, zooming: true }), false);
+  // With reduced motion there is no zoom: the desktop is open at once, and must not be shown twice.
+  assert.equal(canOpen({ ...idle, desktopOpen: true }), false);
 });

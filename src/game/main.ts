@@ -11,6 +11,7 @@ import { bubbleAnchor, bubblePlacement } from "./engine/bubble.ts";
 import { START_REMAINDER } from "./engine/fixed-step.ts";
 import {
   announcement,
+  canOpen,
   closePanel,
   enterRange,
   idleInteraction,
@@ -418,7 +419,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   function open() {
     // The keypress that just closed a panel (Esc, or Enter on the close button) must not reopen it.
     if (performance.now() - closedAt < REOPEN_GUARD_MS) return;
-    if (sceneState.transition) return;
+    if (!canOpen({ transition: sceneState.transition !== null, zooming: zoom !== null, desktopOpen })) return;
     const next = openPanel(interaction);
     if (next.open === "computer") {
       openDesktop();
