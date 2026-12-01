@@ -9,6 +9,16 @@ export const GROUND_SCREEN_RATIO = 0.76;
 // The same on portrait phones, where the sky above the world is otherwise a huge empty band.
 export const GROUND_SCREEN_RATIO_TALL = 0.66;
 
+// The ratio goes from one to the other between these height / width shapes, so it has no step either.
+const TALL_FROM = 1.4;
+const TALL_TO = 1.6;
+
+/** Where the ground line sits on a W by H screen, as a fraction of its height: lower on wide screens, lifted on tall ones. */
+export function groundRatio(W: number, H: number): number {
+  const tall = Math.min(1, Math.max(0, (H / W - TALL_FROM) / (TALL_TO - TALL_FROM)));
+  return GROUND_SCREEN_RATIO + (GROUND_SCREEN_RATIO_TALL - GROUND_SCREEN_RATIO) * tall;
+}
+
 /** What the layout needs to know about a scene (a `Level` fits). */
 export type LayoutScene = { id: string; worldW: number; worldH: number; groundY: number };
 
@@ -31,9 +41,11 @@ export function layoutFor(scene: LayoutScene, deviceW: number, deviceH: number):
   if (scene.id === "office") scale = Math.max(1, Math.min(scale, Math.floor(deviceW / scene.worldW)));
   const W = Math.ceil(deviceW / scale);
   const H = Math.ceil(deviceH / scale);
-  // On tall screens (phones) lift the ground off the bottom so the scene isn't squashed under a huge sky.
-  const ratio = H > W * 1.5 ? GROUND_SCREEN_RATIO_TALL : GROUND_SCREEN_RATIO;
-  const artY = H > scene.worldH ? Math.min(H - scene.worldH, Math.round(H * ratio) - scene.groundY) : H - scene.worldH;
+  const ratio = groundRatio(W, H);
+  // The ground line sits at `ratio` of the height, but that may cut off only as many rows of the world's top as the
+  // screen is taller or shorter than the world. So a screen shorter than the world keeps the world's bottom at its own
+  // bottom, and as the height grows past the world's the ground rises to the ratio line a row at a time: it never jumps.
+  const artY = Math.max(Math.round(H * ratio) - scene.groundY, Math.min(H - scene.worldH, scene.worldH - H));
   return { scale, W, H, artY };
 }
 

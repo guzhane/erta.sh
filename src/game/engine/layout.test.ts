@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { LEVELS } from "../levels/scenes.ts";
-import { GROUND_SCREEN_RATIO, GROUND_SCREEN_RATIO_TALL, groundLine, layoutFor, MIN_VIEW_H, MIN_VIEW_W } from "./layout.ts";
+import {
+  GROUND_SCREEN_RATIO,
+  GROUND_SCREEN_RATIO_TALL,
+  groundLine,
+  groundRatio,
+  layoutFor,
+  MIN_VIEW_H,
+  MIN_VIEW_W,
+} from "./layout.ts";
 
 const street = LEVELS.outside;
 const office = LEVELS.office;
@@ -88,5 +96,53 @@ test("on a portrait phone the ground line sits at 66% of the height", () => {
     const layout = layoutFor(street, w, h);
     assert.ok(layout.H > layout.W * 1.6);
     assert.equal(groundLine(street, layout), Math.round(layout.H * GROUND_SCREEN_RATIO_TALL));
+  }
+});
+
+test("the ground ratio blends from 76% to 66% as the screen turns from wide to tall", () => {
+  assert.equal(groundRatio(360, 225), GROUND_SCREEN_RATIO);
+  assert.equal(groundRatio(200, 280), GROUND_SCREEN_RATIO);
+  assert.equal(groundRatio(200, 320), GROUND_SCREEN_RATIO_TALL);
+  assert.equal(groundRatio(168, 362), GROUND_SCREEN_RATIO_TALL);
+  const middle = groundRatio(200, 300);
+  assert.ok(middle < GROUND_SCREEN_RATIO && middle > GROUND_SCREEN_RATIO_TALL);
+});
+
+test("the world's top is cut off by no more rows than the screen and the world differ in height", () => {
+  // One row taller than the world: nothing may jump (it used to move the ground up 36 rows).
+  const at = layoutFor(street, 1440, 940);
+  const above = layoutFor(street, 1440, 944);
+  assert.deepEqual([at.H, at.artY], [street.worldH, 0]);
+  assert.deepEqual([above.H, above.artY], [street.worldH + 1, -1]);
+});
+
+test("growing the window a pixel at a time never moves the world by more than one row", () => {
+  for (const scene of [street, office])
+    for (const w of [320, 640, 800, 1170, 1280, 1440, 1920, 2560, 3440]) {
+      let before = layoutFor(scene, w, 200);
+      for (let h = 201; h <= 3000; h++) {
+        const after = layoutFor(scene, w, h);
+        // A new whole-number scale redraws everything at a new size; within one scale the world must not jump.
+        if (after.scale === before.scale) {
+          const moved = Math.abs(after.artY - before.artY);
+          const ground = Math.abs(groundLine(scene, after) - groundLine(scene, before));
+          assert.ok(moved <= 1 && ground <= 1, `${scene.id} ${w}x${h}: world moved ${moved}, ground ${ground}`);
+        }
+        before = after;
+      }
+    }
+});
+
+test("widening the window a pixel at a time never moves the world by more than two rows", () => {
+  for (const h of [568, 844, 900, 1136, 2532]) {
+    let before = layoutFor(street, 200, h);
+    for (let w = 201; w <= 4000; w++) {
+      const after = layoutFor(street, w, h);
+      if (after.scale === before.scale) {
+        const moved = Math.abs(after.artY - before.artY);
+        assert.ok(moved <= 2, `${w}x${h}: world moved ${moved}`);
+      }
+      before = after;
+    }
   }
 });
