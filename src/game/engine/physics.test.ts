@@ -320,6 +320,26 @@ test("stairs: platforms up to STEP_HEIGHT rows apart are walked up and down with
   assert.equal(player.y, 100 + 2 * STEP_HEIGHT);
 });
 
+test("stairs: a drop from any step falls through the whole stair stack to the next platform below it", () => {
+  const stairs: Platform[] = [
+    { id: "top", x1: 100, x2: 110, y: 100 },
+    { id: "mid", x1: 90, x2: 120, y: 100 + STEP_HEIGHT },
+    { id: "low", x1: 80, x2: 130, y: 100 + 2 * STEP_HEIGHT },
+    { id: "below", x1: 80, x2: 130, y: 140 },
+  ];
+  for (const start of ["top", "mid", "low"]) {
+    const from = stairs.find((p) => p.id === start) as Platform;
+    let player: PlayerState = { ...createPlayer(105, from.y), supportId: start };
+    player = stepPlayer(player, { ...idle, dropPressed: true }, FIXED_STEP, stairs, BOUNDS);
+    for (let i = 0; i < 240 && !player.grounded; i++) player = stepPlayer(player, idle, FIXED_STEP, stairs, BOUNDS);
+    assert.equal(player.supportId, "below", `drop from ${start}`);
+    assert.equal(player.dropThroughY, null);
+    // Standing still afterwards stays put: no stepping back up.
+    for (let i = 0; i < 30; i++) player = stepPlayer(player, idle, FIXED_STEP, stairs, BOUNDS);
+    assert.equal(player.supportId, "below");
+  }
+});
+
 test("stairs: a platform more than STEP_HEIGHT rows up is not stepped onto, and one further down is a fall", () => {
   const steep: Platform[] = [
     { id: "high", x1: 100, x2: 110, y: 100 },

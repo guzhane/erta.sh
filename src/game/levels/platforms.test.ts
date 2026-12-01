@@ -213,3 +213,26 @@ test("crate piles stay clear of every ground stop's footprint", () => {
     }
   }
 });
+
+test("the drop key from any Yöneliş roof step drops through the whole roof to the ground, as from any platform", () => {
+  const roof = PLATFORMS.filter((p) => p.id.startsWith("yonelis-") && p.id !== "yonelis-awning");
+  assert.ok(roof.length >= 5, "the eave and the nested steps");
+  const idle = { horizontal: 0 as const, jumpPressed: false, jumpHeld: false, dropPressed: false };
+  const bounds = { minX: PLAY_MIN, maxX: PLAY_MAX };
+  for (const hz of [30, 60, 144]) {
+    for (const step of roof) {
+      for (const x of [Math.round((step.x1 + step.x2) / 2), step.x1 + 4]) {
+        let player: PlayerState = { ...createPlayer(x, step.y), supportId: step.id };
+        let remainder = START_REMAINDER;
+        const landedOn = new Set<string>();
+        for (let frame = 0; frame < 2 * hz; frame++) {
+          const input = frame === 0 ? { ...idle, dropPressed: true } : idle;
+          ({ player, remainder } = advancePlayer(player, remainder, input, 1 / hz, PLATFORMS, bounds, GROUND_Y));
+          if (player.grounded && player.supportId) landedOn.add(player.supportId);
+        }
+        assert.deepEqual([...landedOn], ["ground"], `at ${hz} Hz, drop from ${step.id} at x=${x}`);
+        assert.equal(player.y, GROUND_Y);
+      }
+    }
+  }
+});
