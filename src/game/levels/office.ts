@@ -20,14 +20,14 @@ export const OFFICE_PLATFORMS: readonly Platform[] = [];
 
 // The glass of the computer's screen: its center in world x and in rows above the floor (see art/office-interior.ts).
 // The zoom (levels/zoom.ts) goes into this point.
-export const COMPUTER_SCREEN = { x: 139, above: 62, size: 22 } as const;
+export const COMPUTER_SCREEN = { x: 136, above: 26, size: 12 } as const;
 
 // Left to right. The computer opens the desktop (components/Desktop.astro) rather than a panel.
 export const OFFICE_STOPS: readonly Stop[] = [
   { id: "exit", centerX: 30, halfWidth: 14, kind: "door", content: { type: "office", id: "exit" }, label: stopLabels.exit },
   {
     id: "computer",
-    centerX: 148,
+    centerX: 136,
     halfWidth: 26,
     kind: "object",
     content: { type: "office", id: "computer" },

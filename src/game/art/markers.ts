@@ -10,7 +10,7 @@ import { drawOffice, OFFICE_BUILDING_H } from "./office.ts";
 import { drawStage, STAGE_H } from "./stage.ts";
 
 // Rows from the floor to the top of the office computer's monitor.
-const OFFICE_COMPUTER_H = 77;
+const OFFICE_COMPUTER_H = 33;
 
 type Marker = (ctx: CanvasRenderingContext2D, x: number, groundY: number, label: string) => void;
 
