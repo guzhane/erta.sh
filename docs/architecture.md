@@ -86,7 +86,7 @@ keys are ignored and the touch buttons are hidden. "Shut down" or Esc with no wi
 `components/Desktop.astro` (in `index.astro`, shown by the `.is-open` class, readable as plain blocks without JS) holds the menu bar,
 the four icons (32x32 pixel grids in `desktop/icons.ts`, rendered as `<rect>`s), and the Resume and Contact windows, built on
 `components/Window.astro`. The Resume window embeds `Resume.astro`; the Contact window copy lives in `data/desk.ts`. The state and
-the DOM wiring live in the `<script>` of `Desktop.astro`: the roving tabindex, which window is open and which icon opened it, the
+the DOM wiring live in the `<script>` of `Desktop.astro`: the roving tabindex, which window is open and which icon opened it (an open window is modal: the menu bar and the icons are inert until it closes), the
 clock timer, and the `desktop:show` / `desktop:hide` listeners. `desktop/desktop.ts` holds only the pure, tested helpers that script
 calls: `moveFocus` (the next icon index for an arrow key), `escapeAction` (close the window or shut down), `formatClock`, `copyText`
 (clipboard with a fallback), and `openWindow` / `closeWindow`, which just build the next `WindowState` and ignore the state passed in. `shoot.mjs` has `--click`,
@@ -110,7 +110,7 @@ while the player is still in range (a short guard stops the closing keypress fro
 opens on approach with no key.
 
 Panels are `src/components/Panel.astro`, rendered from `src/data/` for every non-bubble stop and keyed by
-`data-panel="<stop id>"`; the game only toggles `.is-open` and focus. Door stops have no panel: they change scene. While open, movement is paused and keys cleared, focus moves to the panel heading and Tab is trapped. On close
+`data-panel="<stop id>"`; the game only toggles `.is-open` and focus. Door stops have no panel: they change scene. While open, movement is paused and keys cleared, focus moves to the panel heading and Tab is trapped. A panel taller than its box scrolls, with a dithered strip and a down arrow stuck to its bottom edge until the end is reached (CSS only: `.panel-more` and its cover in `Panel.astro`). On close
 focus returns to the hidden focusable `#game-focus` region (the canvas can't take focus). Without JS the panels are
 plain sections of the page. `scripts/shoot.mjs --press e` opens a panel for screenshots.
 
@@ -120,7 +120,7 @@ plain sections of the page. `scripts/shoot.mjs --press e` opens a panel for scre
 `src/content/blog/` (a content collection defined in `src/content.config.ts`: title, publishedAt, summary),
 rendered with `src/layouts/Page.astro` and `src/styles/page.css`. The layout sets the title, description,
 canonical URL and OG tags. The same two colors apply: code blocks are cream on ink
-(Shiki is off), images get an ink frame. The pages link back to the game at `/?at=office`. The build also
+(Shiki is off), images get an ink frame. `Page.astro` puts the same row of links above the content and in the footer (back to the game at `/?at=office`, Blog, Resume, About, RSS), with the current page marked by `aria-current`; printing drops both. The build also
 writes `/rss.xml` and a sitemap.
 
 `/resume` renders `src/components/Resume.astro` (profile, jobs newest first, projects, talks, education, skills, and a CV
