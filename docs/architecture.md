@@ -38,7 +38,9 @@ Each scene picks its own integer scale (`layoutFor` in `engine/layout.ts`, pure 
 world the ground line sits at 76% of the height, blending to 66% on portrait screens (height 1.4 to 1.6 times the width),
 so the world isn't squashed under an empty sky; a shorter screen keeps the world's bottom at its own bottom, and between
 the two the ground moves a row at a time, so resizing never makes the world jump. The character sprites carry a one pixel
-cream halo so they read over dithered scenery. The HTML text uses Jersey 15 (`@fontsource/jersey-15`): unlike
+cream halo so they read over dithered scenery. Every string-grid sprite is rasterised by `render/sprite.ts`
+(`spriteToCanvas`, with an optional halo; `sprite` keeps one canvas per grid), and the procedural art draws with the
+helpers in `render/shapes.ts` and `render/dither.ts`. The HTML text uses Jersey 15 (`@fontsource/jersey-15`): unlike
 Pixelify Sans, its 5/S and C/O are distinct.
 
 A resize rebuilds the baked layers after a 100 ms pause; a window that grew is covered at once (the canvas takes the new size and the scenes draw with the layers they have), and a `matchMedia` resolution query catches a pixel-ratio change that comes without a resize.
@@ -52,7 +54,7 @@ The physics and input code is pure and unit-tested. Drawing is checked with scre
 x 300, then work, projects and the talks stage, then a red-pine forest (from `FOREST_START`: a path with roots and needles, rows of pines, a darker shade). The walk ends at a fallen log and a bramble thicket (`END_START`, `art/boundaries.ts`). An old warrior sits on that log (`WANDERER_X`, drawn by `art/wanderer.ts`): a `bubble` stop whose copy is in `src/data/forest.ts`, a game joke kept out of /about and the no-JS page. Each stop has an id, `centerX`,
 `halfWidth` (footprint), a kind (`bubble`, `building`, `object`, `door`), the content it opens and a label.
 Adding a stop means adding an entry there, plus a drawing: `art/markers.ts` picks the art for a stop (the buildings,
-objects, stage and office front, with a plain post-and-board marker for anything without art yet) and gives the prompt's height.
+objects, stage and office front; `art/markers.test.ts` checks every street stop has some) and gives the prompt's height.
 The words shown (signpost boards, stop labels, the screen-reader announcement) live in `src/data/labels.ts`. Parallax layers in `art/scenery.ts` are sized from `WORLD_W` and the screen width (`layerWidth`, `layerLead`; rebuilt when a
 window is wider than 720 art px) and place scenery by world x (`layerX`). A screen wider than the world shows it centered, with the
 wall, the forest and the thicket carried on to the screen's edges (`art/beyond.ts`). `?x=<number>` starts the walk at that world x (for screenshots).
@@ -120,7 +122,7 @@ while the player is still in range (a short guard stops the closing keypress fro
 opens on approach with no key.
 
 Panels are `src/components/Panel.astro`, rendered from `src/data/` for every non-bubble stop and keyed by
-`data-panel="<stop id>"`; the game only toggles `.is-open` and focus. Door stops have no panel: they change scene. While open, movement is paused and keys cleared, focus moves to the panel heading and Tab is trapped. A panel taller than its box scrolls, with a dithered strip and a down arrow stuck to its bottom edge until the end is reached (CSS only: `.panel-more` and its cover in `Panel.astro`). On close
+`data-panel="<stop id>"`; the game only toggles `.is-open` and focus. Door stops have no panel: they change scene. While open, movement is paused and keys cleared, focus moves to the panel heading and Tab is trapped (`tabWrap` in `engine/focus.ts`, pure and tested, shared with the desktop). A panel taller than its box scrolls, with a dithered strip and a down arrow stuck to its bottom edge until the end is reached (CSS only: `.panel-more` and its cover in `Panel.astro`). On close
 focus returns to the hidden focusable `#game-focus` region (the canvas can't take focus). Without JS the panels are
 plain sections of the page. `scripts/shoot.mjs --press e` opens a panel for screenshots.
 

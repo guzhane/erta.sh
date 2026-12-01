@@ -5,7 +5,7 @@ import { CREAM, INK } from "../render/palette.ts";
 import { drawText, pixelLabel, textWidth } from "../render/pixel-font.ts";
 import { type Ledge, pen } from "./buildings.ts";
 
-export const STAGE_W = 90;
+const STAGE_W = 90;
 export const STAGE_H = 58;
 
 const DECK = 9;

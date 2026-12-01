@@ -2,7 +2,7 @@
 // The picture is scaled by whole numbers only (nearest neighbor), in a few steps, so pixels stay crisp.
 
 export const ZOOM_MS = 420;
-export const ZOOM_STEPS = 7;
+const ZOOM_STEPS = 7;
 
 export type Zoom = { dir: "in" | "out"; elapsed: number };
 

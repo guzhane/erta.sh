@@ -2,6 +2,7 @@
 
 import { CREAM, INK } from "../render/palette.ts";
 import { drawText, textWidth } from "../render/pixel-font.ts";
+import { box } from "../render/shapes.ts";
 
 const BOARD_H = 9;
 const TIP = 4;
@@ -29,10 +30,7 @@ export function signpostBounds(x: number, groundY: number, right: string, left: 
 function board(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, dir: 1 | -1) {
   const w = textWidth(text) + PAD;
   // Body: ink frame, cream face.
-  ctx.fillStyle = INK;
-  ctx.fillRect(x, y, w, BOARD_H);
-  ctx.fillStyle = CREAM;
-  ctx.fillRect(x + 1, y + 1, w - 2, BOARD_H - 2);
+  box(ctx, x, y, w, BOARD_H);
   // Arrow tip on the pointing side, same frame and face.
   for (let dy = 0; dy < BOARD_H; dy++) {
     const len = TIP - Math.abs(dy - TIP);
@@ -45,7 +43,6 @@ function board(ctx: CanvasRenderingContext2D, x: number, y: number, text: string
     }
   }
   drawText(ctx, text, x + 3, y + 2, INK);
-  return w;
 }
 
 // x is the center of the post, groundY where it stands.

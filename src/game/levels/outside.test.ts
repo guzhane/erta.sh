@@ -5,6 +5,7 @@ import { jobs } from "../../data/jobs.ts";
 import { projects } from "../../data/projects.ts";
 import { roofNote } from "../../data/secrets.ts";
 import { talks } from "../../data/talks.ts";
+import { pileWidth } from "../art/crates.ts";
 import { signpostBounds } from "../art/signpost.ts";
 import { WANDERER_W } from "../art/wanderer.ts";
 import {
@@ -150,9 +151,8 @@ test("pines stand clear of every stop footprint, the signpost and the ends", () 
     }
     assert.ok(span.right + margin <= board.left || span.left - margin >= board.right, `pine at ${pine.x} overlaps the signpost`);
     for (const pile of PILES) {
-      const width = pile.items.reduce((most, item) => Math.max(most, item.w), 0);
       assert.ok(
-        span.right + margin <= pile.left || span.left - margin >= pile.left + width,
+        span.right + margin <= pile.left || span.left - margin >= pile.left + pileWidth(pile),
         `pine at ${pine.x} overlaps ${pile.id}`,
       );
     }

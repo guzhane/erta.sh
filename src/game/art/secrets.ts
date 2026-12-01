@@ -4,7 +4,7 @@
 import type { Platform } from "../engine/physics.ts";
 import { PILES, PLATFORMS } from "../levels/outside.ts";
 import { CREAM, INK } from "../render/palette.ts";
-import { spriteToCanvas } from "../render/sprite.ts";
+import { sprite } from "../render/sprite.ts";
 import { drawPile } from "./crates.ts";
 
 const palette = { K: INK, e: CREAM };
@@ -59,7 +59,7 @@ const NOTE_TOOTH = PLATFORMS.find((p) => p.id === "atolye15-tooth-3");
 export function drawNote(ctx: CanvasRenderingContext2D, offsetX: number, artY: number) {
   const tooth = NOTE_TOOTH;
   if (!tooth) return;
-  const img = sprite("note", NOTE);
+  const img = sprite(NOTE, palette);
   ctx.drawImage(img, Math.round(offsetX + (tooth.x1 + tooth.x2) / 2 - img.width / 2), artY + tooth.y - img.height);
 }
 
@@ -71,7 +71,7 @@ export function catFrame(time: number, awake: boolean): CatFrame {
   return Math.floor(time / 1.2) % 2 === 0 ? "asleep" : "asleep-z";
 }
 
-export const CAT_W = 15;
+const CAT_W = 15;
 /** From the Reyz roof's left end to the cat's centre. */
 export const CAT_OFFSET = 50;
 const WAKE_DISTANCE = 40;
@@ -98,16 +98,6 @@ export function catSpeaking(player: { x: number; supportId: string | null }): { 
   return spot && catAwake(player, spot) ? { x: Math.round(spot.x - CAT_W / 2) + 4, y: spot.y - BUBBLE_CLEARANCE } : undefined;
 }
 
-const cache = new Map<string, HTMLCanvasElement>();
-function sprite(key: string, rows: string[]): HTMLCanvasElement {
-  let canvas = cache.get(key);
-  if (!canvas) {
-    canvas = spriteToCanvas(rows, palette);
-    cache.set(key, canvas);
-  }
-  return canvas;
-}
-
 const CAT_FRAMES: Record<CatFrame, string[]> = {
   asleep: CAT_ASLEEP,
   "asleep-z": CAT_ASLEEP,
@@ -131,11 +121,11 @@ export function drawCat(
   const spot = CAT_SPOT;
   if (spot) {
     const frame = catFrame(time, catAwake(player, spot));
-    const img = sprite(frame === "asleep-z" ? "asleep" : frame, CAT_FRAMES[frame]);
+    const img = sprite(CAT_FRAMES[frame], palette);
     const left = Math.round(offsetX + spot.x - CAT_W / 2);
     const top = artY + spot.y - img.height;
     ctx.drawImage(img, left, top);
     // On the far side from the Reyz prompt (centred over the door, left of the cat) so the two never overlap.
-    if (frame === "asleep-z") ctx.drawImage(sprite("z", Z), left + CAT_W - 3, top - 6);
+    if (frame === "asleep-z") ctx.drawImage(sprite(Z, palette), left + CAT_W - 3, top - 6);
   }
 }

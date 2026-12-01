@@ -4,13 +4,7 @@
 import { END_START, WALL_END } from "../levels/outside.ts";
 import { inked } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
-
-export function stone(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
-  ctx.fillStyle = INK;
-  ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = CREAM;
-  ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
-}
+import { box, outlined } from "../render/shapes.ts";
 
 // The stones are 13 wide and overlap by their outlines, so the courses that start on a whole stone run past WALL_END
 // to x = WALL_W (the office building stands in front of that end).
@@ -23,7 +17,7 @@ export function drawLeftWall(ctx: CanvasRenderingContext2D, x: number, groundY: 
   for (let r = 0; r < 6; r++) {
     const y = groundY - (r + 1) * 7;
     const shift = r % 2 ? 0 : 6;
-    for (let sx = x - STONE_STEP + shift; sx < x + WALL_END; sx += STONE_STEP) stone(ctx, sx, y, STONE_STEP + 1, 8);
+    for (let sx = x - STONE_STEP + shift; sx < x + WALL_END; sx += STONE_STEP) box(ctx, sx, y, STONE_STEP + 1, 8);
   }
   ctx.fillStyle = INK;
   ctx.fillRect(x, groundY - 45, WALL_W, 3);
@@ -32,14 +26,7 @@ export function drawLeftWall(ctx: CanvasRenderingContext2D, x: number, groundY: 
 // A bramble clump: an ink outline round a dithered inside, darker on the right (light comes from the left).
 export function clump(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number) {
   const inside = (x: number, y: number) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
-  for (let y = cy - ry; y <= cy + ry; y++)
-    for (let x = cx - rx; x <= cx + rx; x++) {
-      if (!inside(x, y)) continue;
-      const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
-      const tone = x > cx + rx / 4 ? 14 : 12;
-      ctx.fillStyle = edge || inked(x, y, tone) ? INK : CREAM;
-      ctx.fillRect(x, y, 1, 1);
-    }
+  outlined(ctx, cx - rx, cy - ry, cx + rx, cy + ry, inside, (x, y) => inked(x, y, x > cx + rx / 4 ? 14 : 12));
 }
 
 // A fern frond leaning to one side: a curved stem with leaflets in pairs.

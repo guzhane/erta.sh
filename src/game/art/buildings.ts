@@ -2,9 +2,10 @@
 // that point right (light comes from the left). Each is drawn in local coordinates (x from the left edge,
 // y from the top) so its dither pattern stays put when the camera moves.
 
-import { inked } from "../render/dither.ts";
+import { fillTone } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
-import { spriteToCanvas } from "../render/sprite.ts";
+import { rect } from "../render/shapes.ts";
+import { sprite } from "../render/sprite.ts";
 import { logos } from "./logos.ts";
 
 export type BuildingId = "yonelis" | "atolye15" | "reyz";
@@ -25,13 +26,11 @@ export type Pen = {
 };
 
 export function pen(ctx: CanvasRenderingContext2D, left: number, top: number): Pen {
-  const fill: Pen["fill"] = (x, y, w, h, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(left + x, top + y, w, h);
-  };
+  const fill: Pen["fill"] = (x, y, w, h, color) => rect(ctx, color, left + x, top + y, w, h);
+  // The pattern is anchored to the pen's origin, so it stays put on the thing drawn wherever that stands.
   const tone: Pen["tone"] = (x, y, w, h, t) => {
-    for (let j = y; j < y + h; j++)
-      for (let i = x; i < x + w; i++) fill(i, j, 1, 1, inked(i, j, typeof t === "number" ? t : t(i, j)) ? INK : CREAM);
+    const at = typeof t === "number" ? () => t : t;
+    fillTone(ctx, left + x, top + y, w, h, (px, py) => at(px - left, py - top), -left, -top);
   };
   return {
     fill,
@@ -44,18 +43,7 @@ export function pen(ctx: CanvasRenderingContext2D, left: number, top: number): P
   };
 }
 
-// Logo signs: ink on a cream board with an ink frame.
-const signCache = new Map<BuildingId, HTMLCanvasElement>();
-function logoCanvas(id: BuildingId): HTMLCanvasElement {
-  let canvas = signCache.get(id);
-  if (!canvas) {
-    canvas = spriteToCanvas(logos[id].rows, logos[id].palette);
-    signCache.set(id, canvas);
-  }
-  return canvas;
-}
-
-// The logo is measured from its rows so sizes can be used without a canvas (tests, layout).
+// Logo signs: ink on a cream board with an ink frame. The logo is measured from its rows so sizes can be used without a canvas (tests, layout).
 function signSize(id: BuildingId) {
   const rows = logos[id].rows;
   return { w: Math.max(...rows.map((r) => r.length)) + 6, h: rows.length + 6 };
@@ -66,7 +54,7 @@ function sign(ctx: CanvasRenderingContext2D, p: Pen, left: number, top: number, 
   const { w, h } = signSize(id);
   p.fill(x, y, w, h, INK);
   p.fill(x + 1, y + 1, w - 2, h - 2, CREAM);
-  ctx.drawImage(logoCanvas(id), left + x + 3, top + y + 3);
+  ctx.drawImage(sprite(logos[id].rows, logos[id].palette), left + x + 3, top + y + 3);
 }
 
 const centered = (outer: number, id: BuildingId) => Math.round((outer - signSize(id).w) / 2);

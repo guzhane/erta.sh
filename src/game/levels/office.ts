@@ -21,16 +21,31 @@ export const OFFICE_START_X = 78;
 
 export const OFFICE_PLATFORMS: readonly Platform[] = [];
 
-// The glass of the computer's screen: its center in world x and in rows above the floor (see art/office-interior.ts).
+// Where the furniture you can use stands. The drawing (art/office-interior.ts), the stops below, the prompt's height
+// (art/markers.ts) and the zoom all read these, so moving the door or the computer moves everything that follows it.
+export const EXIT_X = 30;
+/** Rows from the floor up to the desk's top edge. */
+export const DESK_TOP = 14;
+/**
+ * The computer on the desk: `x` is the middle of its screen, `top` the rows from the floor up to the top of the
+ * monitor, and `glass` the lit part of the screen (`top` again counted up from the floor, to its first row).
+ */
+export const COMPUTER = { x: 136, top: DESK_TOP + 19, glass: { w: 12, h: 8, top: DESK_TOP + 16 } } as const;
+
+// The glass of the computer's screen: its center in world x and in rows above the floor, and its width.
 // The zoom (levels/zoom.ts) goes into this point.
-export const COMPUTER_SCREEN = { x: 136, above: 26, size: 12 } as const;
+export const COMPUTER_SCREEN = {
+  x: COMPUTER.x,
+  above: COMPUTER.glass.top - COMPUTER.glass.h / 2,
+  size: COMPUTER.glass.w,
+} as const;
 
 // Left to right. The computer opens the desktop (components/Desktop.astro) rather than a panel.
 export const OFFICE_STOPS: readonly Stop[] = [
-  { id: "exit", centerX: 30, halfWidth: 14, kind: "door", content: { type: "office", id: "exit" }, label: stopLabels.exit },
+  { id: "exit", centerX: EXIT_X, halfWidth: 14, kind: "door", content: { type: "office", id: "exit" }, label: stopLabels.exit },
   {
     id: "computer",
-    centerX: 136,
+    centerX: COMPUTER.x,
     halfWidth: 26,
     kind: "object",
     content: { type: "office", id: "computer" },

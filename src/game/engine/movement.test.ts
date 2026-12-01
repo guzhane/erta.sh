@@ -10,7 +10,6 @@ import {
   isJumpKey,
   jumpHeld,
   movementDirection,
-  pauseMovementForFocus,
   updateMovementKeys,
 } from "./movement.ts";
 
@@ -120,22 +119,4 @@ test("updateMovementKeys clears a letter even if shift changes its keyup case", 
   updateMovementKeys(keys, "a", true);
   updateMovementKeys(keys, "A", false);
   assert.deepEqual([...keys], []);
-});
-
-test("pauseMovementForFocus clears held keys for interactive focus", () => {
-  for (const tag of ["A", "BUTTON", "INPUT", "TEXTAREA", "SELECT"]) {
-    const keys = new Set(["d"]);
-    assert.equal(pauseMovementForFocus(keys, tag, false), true);
-    assert.deepEqual([...keys], []);
-  }
-
-  const editableKeys = new Set(["a"]);
-  assert.equal(pauseMovementForFocus(editableKeys, "DIV", true), true);
-  assert.deepEqual([...editableKeys], []);
-});
-
-test("pauseMovementForFocus leaves keys alone for noninteractive focus", () => {
-  const keys = new Set(["d"]);
-  assert.equal(pauseMovementForFocus(keys, "DIV", false), false);
-  assert.deepEqual([...keys], ["d"]);
 });

@@ -5,6 +5,7 @@
 import { FOREST_START, GROUND_Y, WANDERER_X, WORLD_W } from "../levels/outside.ts";
 import { fillTone, fillToneRows, inked } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
+import { ridgePixel } from "../render/shapes.ts";
 
 /** The backdrop starts rising this far left of FOREST_START and is full height after RAMP more pixels. */
 const WALL_LEAD = 40;
@@ -59,9 +60,7 @@ export function drawCanopy(ctx: CanvasRenderingContext2D, left: number, to = WOR
     }
     // The scalloped ink edge, joined up where it steps.
     ctx.fillStyle = INK;
-    const next = GROUND_Y - canopyHeight(wx + 1);
-    ctx.fillRect(left + wx, top, 1, 1);
-    if (Math.abs(next - top) > 1) ctx.fillRect(left + wx, Math.min(top, next), 1, Math.abs(next - top));
+    ridgePixel(ctx, left + wx, top, GROUND_Y - canopyHeight(wx + 1));
   }
   for (const wx of TRUNKS) {
     if (wx >= to || clearing(wx) > 0) continue;

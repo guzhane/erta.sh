@@ -73,7 +73,7 @@ export function stepPlayer(
   state: PlayerState,
   input: PhysicsInput,
   deltaSeconds: number,
-  _platforms: readonly Platform[],
+  platforms: readonly Platform[],
   bounds: { minX: number; maxX: number },
   groundY: number = DEFAULT_PHYSICS.groundY,
 ): PlayerState {
@@ -111,7 +111,7 @@ export function stepPlayer(
   const underFoot = (platform: Platform) =>
     x + DEFAULT_PHYSICS.footHalfWidth > platform.x1 && x - DEFAULT_PHYSICS.footHalfWidth < platform.x2;
   if (grounded && supportId) {
-    const stepUp = _platforms
+    const stepUp = platforms
       .filter((p) => p.id !== supportId && p.y < standY && standY - p.y <= STEP_HEIGHT && underFoot(p))
       .sort((a, b) => a.y - b.y)[0];
     if (stepUp) {
@@ -121,10 +121,10 @@ export function stepPlayer(
   }
 
   if (grounded && supportId && supportId !== "ground") {
-    const support = _platforms.find((platform) => platform.id === supportId);
+    const support = platforms.find((platform) => platform.id === supportId);
     if (!(support && underFoot(support))) {
       // Walking off a stair lands on the next one down without falling.
-      const stepDown = _platforms
+      const stepDown = platforms
         .filter((p) => p.y > standY && p.y - standY <= STEP_HEIGHT && underFoot(p))
         .sort((a, b) => a.y - b.y)[0];
       if (stepDown) {
@@ -161,7 +161,7 @@ export function stepPlayer(
     const crossed =
       dropRemaining > 0
         ? undefined
-        : _platforms
+        : platforms
             .filter(
               (platform) =>
                 previousY <= platform.y &&

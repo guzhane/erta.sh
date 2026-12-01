@@ -5,6 +5,7 @@ import { GROUND_Y, WORLD_H, WORLD_W } from "../levels/outside.ts";
 import { createCanvas, seededRandom } from "../render/canvas.ts";
 import { fillToneRows, inked } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
+import { ellipse, outlined, ridgePixel } from "../render/shapes.ts";
 import { drawForestFloor, forestFloorStart } from "./forest.ts";
 
 // Layers start this far left of world x = 0, so a centered world on a wide screen is still covered.
@@ -27,13 +28,13 @@ const REF_VIEW_W = 400;
 export const layerX = (worldX: number, speed: number) =>
   Math.round(LAYER_MARGIN + worldX * speed + (REF_VIEW_W / 2) * (1 - speed));
 // The inverse: which world x a layer x stands for.
-const worldXOf = (lx: number, speed: number) => (lx - LAYER_MARGIN - (REF_VIEW_W / 2) * (1 - speed)) / speed;
+export const worldXOf = (lx: number, speed: number) => (lx - LAYER_MARGIN - (REF_VIEW_W / 2) * (1 - speed)) / speed;
 
 const SHORE = GROUND_Y - 32;
 const SEA_END = GROUND_Y - 14;
 
 /** `lead`: columns in the canvas left of layer x = 0 (see `layerLead`). */
-export type Layer = { canvas: HTMLCanvasElement; speed: number; lead: number };
+type Layer = { canvas: HTMLCanvasElement; speed: number; lead: number };
 
 function blank(w: number, h: number) {
   const { canvas, ctx } = createCanvas(w, h);
@@ -52,13 +53,6 @@ function blankLayer(speed: number, viewW: number) {
 
 // A seed of its own for stretch k of something scattered along x (k = 0 keeps `seed`; k may be negative).
 const stretchSeed = (seed: number, k: number) => seed + (k >= 0 ? 2 * k : -2 * k - 1) * 101;
-
-function ellipse(fill: (x: number, y: number) => void, cx: number, cy: number, rx: number, ry: number) {
-  for (let y = -ry; y <= ry; y++) {
-    const half = Math.round(rx * Math.sqrt(1 - (y / ry) ** 2));
-    for (let x = -half; x <= half; x++) fill(cx + x, cy + y);
-  }
-}
 
 // --- Mountains and bay ---------------------------------------------------------------------
 
@@ -84,9 +78,7 @@ function bay(viewW: number): Layer {
     // Far range: the faintest tone, no outline. Near range: light shading under an ink ridge line.
     for (let y = far; y < near; y++) if (inked(x, y, 1)) ctx.fillRect(x, y, 1, 1);
     for (let y = near + 1; y < SHORE; y++) if (inked(x, y, mountainTone(x, y))) ctx.fillRect(x, y, 1, 1);
-    ctx.fillRect(x, near, 1, 1);
-    const next = nearRidge(x + 1);
-    if (Math.abs(next - near) > 1) ctx.fillRect(x, Math.min(near, next), 1, Math.abs(next - near));
+    ridgePixel(ctx, x, near, nearRidge(x + 1));
   }
   ctx.fillRect(-lead, SHORE, lead + LAYER_W, 1);
 
@@ -125,21 +117,15 @@ export function pine(ctx: CanvasRenderingContext2D, x: number, height: number, l
     [cx + 2, topY - 4, 9, 3],
   ];
   for (const [ex, ey, rx, ry] of crown) {
-    ellipse(
-      (px, py) => {
-        const highlight = py <= ey - ry + 1 && px < ex + rx / 3;
-        if (!highlight || inked(px, py, 13)) ctx.fillRect(px, py, 1, 1);
-        else if (lit) {
-          ctx.fillStyle = CREAM;
-          ctx.fillRect(px, py, 1, 1);
-          ctx.fillStyle = INK;
-        } else ctx.clearRect(px, py, 1, 1);
-      },
-      ex,
-      ey,
-      rx,
-      ry,
-    );
+    ellipse(ex, ey, rx, ry, (px, py) => {
+      const highlight = py <= ey - ry + 1 && px < ex + rx / 3;
+      if (!highlight || inked(px, py, 13)) ctx.fillRect(px, py, 1, 1);
+      else if (lit) {
+        ctx.fillStyle = CREAM;
+        ctx.fillRect(px, py, 1, 1);
+        ctx.fillStyle = INK;
+      } else ctx.clearRect(px, py, 1, 1);
+    });
   }
 }
 
@@ -199,9 +185,7 @@ function village(viewW: number): Layer {
     ctx.fillRect(x, y0 + 1, 1, SHORE - 1 - y0);
     ctx.fillStyle = INK;
     for (let y = y0 + 1; y < SHORE; y++) if (inked(x, y, 2)) ctx.fillRect(x, y, 1, 1);
-    ctx.fillRect(x, y0, 1, 1);
-    const next = Math.min(top(x + 1), SHORE - 1);
-    if (Math.abs(next - y0) > 1) ctx.fillRect(x, Math.min(y0, next), 1, Math.abs(next - y0));
+    ridgePixel(ctx, x, y0, Math.min(top(x + 1), SHORE - 1));
   }
   return { canvas, speed: VILLAGE_SPEED, lead };
 }
@@ -218,14 +202,8 @@ function cloud(): HTMLCanvasElement {
     [cx - 2, cy - 4, 8, 4],
   ];
   const inside = (x: number, y: number) => blobs.some(([bx, by, rx, ry]) => ((x - bx) / rx) ** 2 + ((y - by) / ry) ** 2 <= 1);
-  for (let y = 0; y < canvas.height; y++)
-    for (let x = 0; x < canvas.width; x++) {
-      if (!inside(x, y)) continue;
-      const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
-      // Cream inside (so the sky's dots don't show through), light shading underneath.
-      ctx.fillStyle = edge || (y > cy + 3 && inked(x, y, 2)) ? INK : CREAM;
-      ctx.fillRect(x, y, 1, 1);
-    }
+  // Cream inside (so the sky's dots don't show through), light shading underneath.
+  outlined(ctx, 0, 0, canvas.width - 1, canvas.height - 1, inside, (x, y) => y > cy + 3 && inked(x, y, 2));
   return canvas;
 }
 

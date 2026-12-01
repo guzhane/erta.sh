@@ -3,7 +3,7 @@
 
 import { GROUND_Y } from "../levels/outside.ts";
 import { CREAM, INK } from "../render/palette.ts";
-import { spriteToCanvas } from "../render/sprite.ts";
+import { sprite } from "../render/sprite.ts";
 
 const palette = { K: INK, e: CREAM };
 
@@ -51,8 +51,6 @@ export function pigPose(time: number, still: boolean): PigPose {
   return { wingUp: Math.floor(time * 4) % 2 === 0, rise: Math.round(1.5 + 1.5 * Math.sin(time * 2.2)) };
 }
 
-let frames: { up: HTMLCanvasElement; down: HTMLCanvasElement } | undefined;
-
 /** Draws the pig above the board centred on world x `boardX`. `offsetX` is the screen x of world x = 0, `artY` of world y = 0. */
 export function drawPig(
   ctx: CanvasRenderingContext2D,
@@ -62,10 +60,9 @@ export function drawPig(
   time: number,
   still: boolean,
 ) {
-  frames ??= { up: spriteToCanvas(WING_UP, palette), down: spriteToCanvas(WING_DOWN, palette) };
   const pose = pigPose(time, still);
   ctx.drawImage(
-    pose.wingUp ? frames.up : frames.down,
+    sprite(pose.wingUp ? WING_UP : WING_DOWN, palette),
     Math.round(offsetX + boardX + PIG_DX),
     artY + GROUND_Y - PIG_HOVER - pose.rise - PIG_H,
   );
