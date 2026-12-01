@@ -2,10 +2,23 @@
 // never changes (signpost, walls, the forest wall and end, buildings and objects, the stage, the crate piles, the office front) is drawn
 // once into two world-sized layers and blitted each frame; only the wanderer (he blinks), the cat, the prompts and the note stay per-frame.
 
+import { drawThicketBeyond, drawWallBeyond } from "../art/beyond.ts";
 import { drawForestEnd, drawLeftWall } from "../art/boundaries.ts";
 import { drawCanopy } from "../art/forest.ts";
 import { drawMarker } from "../art/markers.ts";
-import { CLOUD_BAND, CLOUDS, createGround, type createScenery, GROUND_LIP, LAYER_MARGIN, pine, skyWash } from "../art/scenery.ts";
+import {
+  CLOUD_BAND,
+  CLOUDS,
+  createGround,
+  createLayers,
+  type createScenery,
+  GROUND_LIP,
+  groundMargin,
+  LAYER_MARGIN,
+  MAX_VIEW_W,
+  pine,
+  skyWash,
+} from "../art/scenery.ts";
 import { drawCat, drawNote, drawPiles } from "../art/secrets.ts";
 import { drawSignpost } from "../art/signpost.ts";
 import { drawWanderer } from "../art/wanderer.ts";
@@ -14,8 +27,12 @@ import { createCanvas } from "../render/canvas.ts";
 import { CREAM, INK } from "../render/palette.ts";
 import type { SceneArt } from "./types.ts";
 
-// Room left of world x = 0 in the layers (a multiple of the 8 px dither cell): the wall's first stones start left of it.
+// Room either side of the world in the layers (a multiple of the 8 px dither cell): the wall's first stones start left
+// of world x = 0.
 const LAYER_PAD = 16;
+// The same for a screen W wide: one wider than the world shows the world centered, with the wall, the forest and the
+// thicket carried on to the screen's edges (art/beyond.ts).
+export const layerPad = (W: number) => LAYER_PAD + 8 * Math.ceil(Math.max(0, W - WORLD_W) / 16);
 
 // Draws the visible columns of a layer whose left edge is at screen x `left` and top at `top`.
 function blit(ctx: CanvasRenderingContext2D, layer: HTMLCanvasElement, left: number, top: number, W: number) {
@@ -24,30 +41,32 @@ function blit(ctx: CanvasRenderingContext2D, layer: HTMLCanvasElement, left: num
   if (sw > 0) ctx.drawImage(layer, sx, 0, sw, layer.height, left + sx, top, sw, layer.height);
 }
 
-function createLayer() {
-  const { canvas, ctx } = createCanvas(WORLD_W + LAYER_PAD * 2, WORLD_H);
+function createLayer(pad: number) {
+  const { canvas, ctx } = createCanvas(WORLD_W + pad * 2, WORLD_H);
   return { canvas, ctx };
 }
 
 // The forest wall, the pines and the signpost stand behind the ground's lip (and behind the buildings and objects).
-function createSignLayer(): HTMLCanvasElement {
-  const { canvas, ctx } = createLayer();
+function createSignLayer(pad: number): HTMLCanvasElement {
+  const { canvas, ctx } = createLayer(pad);
   ctx.fillStyle = INK;
-  drawCanopy(ctx, LAYER_PAD);
+  drawCanopy(ctx, pad, WORLD_W + pad);
   ctx.fillStyle = INK;
   // In the forest the crown's highlights are painted over the dark wall; on the street they cut through to the sky.
-  for (const tree of PINES) pine(ctx, LAYER_PAD + tree.x, tree.height, tree.lean, tree.x > FOREST_START);
-  drawSignpost(ctx, LAYER_PAD + SIGNPOST_X, GROUND_Y, SIGN_RIGHT, SIGN_LEFT);
+  for (const tree of PINES) pine(ctx, pad + tree.x, tree.height, tree.lean, tree.x > FOREST_START);
+  drawSignpost(ctx, pad + SIGNPOST_X, GROUND_Y, SIGN_RIGHT, SIGN_LEFT);
   return canvas;
 }
 
 // Everything that stands on the ground, in the order it was drawn before: walls, the forest end, markers, crate piles.
-function createStandingLayer(): HTMLCanvasElement {
-  const { canvas, ctx } = createLayer();
-  drawLeftWall(ctx, LAYER_PAD, GROUND_Y);
-  drawForestEnd(ctx, LAYER_PAD, GROUND_Y);
-  for (const stop of STOPS) drawMarker(ctx, stop, LAYER_PAD + stop.centerX, GROUND_Y);
-  drawPiles(ctx, LAYER_PAD, GROUND_Y);
+function createStandingLayer(pad: number): HTMLCanvasElement {
+  const { canvas, ctx } = createLayer(pad);
+  drawWallBeyond(ctx, pad, GROUND_Y, pad);
+  drawLeftWall(ctx, pad, GROUND_Y);
+  drawThicketBeyond(ctx, pad, GROUND_Y, WORLD_W + pad);
+  drawForestEnd(ctx, pad, GROUND_Y);
+  for (const stop of STOPS) drawMarker(ctx, stop, pad + stop.centerX, GROUND_Y);
+  drawPiles(ctx, pad, GROUND_Y);
   return canvas;
 }
 
@@ -55,13 +74,29 @@ export function createOutsideArt(scenery: ReturnType<typeof createScenery>): Sce
   // Sized to the screen, so rebuilt on resize.
   let sky = skyWash(1);
   let ground = createGround(1);
-  const signLayer = createSignLayer();
-  const standingLayer = createStandingLayer();
+  let margin = LAYER_MARGIN;
+  // The parallax layers are built for a screen MAX_VIEW_W wide and rebuilt (a step wider) only for a wider one.
+  let layers = scenery.layers;
+  let layersFor = MAX_VIEW_W;
+  let pad = LAYER_PAD;
+  let signLayer = createSignLayer(pad);
+  let standingLayer = createStandingLayer(pad);
 
   return {
     resize(W, _H, groundBand) {
       sky = skyWash(W);
-      ground = createGround(Math.max(8, groundBand));
+      margin = groundMargin(W);
+      ground = createGround(Math.max(8, groundBand), margin);
+      // The world layers only change on a screen wider than the world.
+      if (layerPad(W) !== pad) {
+        pad = layerPad(W);
+        signLayer = createSignLayer(pad);
+        standingLayer = createStandingLayer(pad);
+      }
+      if (W > layersFor) {
+        layersFor = Math.ceil(W / 256) * 256;
+        layers = createLayers(layersFor);
+      }
     },
     draw(ctx, { W, H, artY, offsetX, time, reducedMotion, player }) {
       ctx.fillStyle = CREAM;
@@ -74,15 +109,16 @@ export function createOutsideArt(scenery: ReturnType<typeof createScenery>): Sce
       for (const [x, y, speed] of CLOUDS) {
         const drift = reducedMotion ? 0 : time * speed;
         const cx = ((((x + drift - viewX * 0.1) % CLOUD_BAND) + CLOUD_BAND) % CLOUD_BAND) - LAYER_MARGIN;
-        ctx.drawImage(scenery.cloud, Math.round(cx), artY + y);
+        // On a screen wider than what is left of the band, the band starts again beside itself.
+        for (let sx = Math.round(cx); sx < W; sx += CLOUD_BAND) ctx.drawImage(scenery.cloud, sx, artY + y);
       }
-      for (const layer of scenery.layers) {
-        ctx.drawImage(layer.canvas, Math.round(-LAYER_MARGIN - viewX * layer.speed), artY);
+      for (const layer of layers) {
+        blit(ctx, layer.canvas, Math.round(-LAYER_MARGIN - viewX * layer.speed) - layer.lead, artY, W);
       }
 
-      blit(ctx, signLayer, offsetX - LAYER_PAD, artY, W);
-      ctx.drawImage(ground, offsetX - LAYER_MARGIN, artY + GROUND_Y - GROUND_LIP);
-      blit(ctx, standingLayer, offsetX - LAYER_PAD, artY, W);
+      blit(ctx, signLayer, offsetX - pad, artY, W);
+      ctx.drawImage(ground, offsetX - margin, artY + GROUND_Y - GROUND_LIP);
+      blit(ctx, standingLayer, offsetX - pad, artY, W);
       drawWanderer(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
       drawCat(ctx, offsetX, artY, reducedMotion ? 0 : time, player);
     },

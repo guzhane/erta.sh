@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { LEVELS } from "../levels/scenes.ts";
+import {
+  GROUND_SCREEN_RATIO,
+  GROUND_SCREEN_RATIO_TALL,
+  groundLine,
+  groundRatio,
+  layoutFor,
+  MIN_VIEW_H,
+  MIN_VIEW_W,
+} from "./layout.ts";
+
+const street = LEVELS.outside;
+const office = LEVELS.office;
+
+// Window sizes in device pixels (CSS size times the pixel ratio).
+const SCREENS: [name: string, w: number, h: number][] = [
+  ["small phone", 640, 1136],
+  ["phone", 1170, 2532],
+  ["phone landscape", 2532, 1170],
+  ["tablet", 1536, 2048],
+  ["laptop", 1440, 900],
+  ["short wide window", 1280, 390],
+  ["full HD", 1920, 1080],
+  ["QHD", 2560, 1440],
+  ["ultrawide", 3440, 1440],
+];
+
+test("the scale is a whole number and the canvas covers the window", () => {
+  for (const [name, w, h] of SCREENS)
+    for (const scene of [street, office]) {
+      const { scale, W, H } = layoutFor(scene, w, h);
+      assert.ok(Number.isInteger(scale) && scale >= 1, name);
+      assert.ok(W * scale >= w && (W - 1) * scale < w, name);
+      assert.ok(H * scale >= h && (H - 1) * scale < h, name);
+    }
+});
+
+test("the street shows at least 160 by 200 art pixels on every screen that has them", () => {
+  for (const [name, w, h] of SCREENS) {
+    const { W, H } = layoutFor(street, w, h);
+    assert.ok(W >= MIN_VIEW_W, `${name}: ${W} wide`);
+    assert.ok(H >= MIN_VIEW_H, `${name}: ${H} tall`);
+  }
+  // The scale is the largest that keeps both: one more would cut into the minimum view.
+  const { scale } = layoutFor(street, 1170, 2532);
+  assert.equal(scale, 7);
+  assert.ok(1170 / (scale + 1) < MIN_VIEW_W);
+});
+
+test("a window smaller than the minimum view is drawn at scale 1", () => {
+  assert.deepEqual(layoutFor(street, 120, 150), { scale: 1, W: 120, H: 150, artY: 150 - street.worldH });
+});
+
+test("the office is scaled down until the whole room fits across", () => {
+  for (const [name, w, h] of SCREENS) {
+    const { W, scale } = layoutFor(office, w, h);
+    assert.ok(W >= office.worldW, `${name}: ${W} wide`);
+    assert.ok(scale <= layoutFor(street, w, h).scale, name);
+  }
+  // A phone in portrait: the street is at 7, the 220 px room needs 5.
+  assert.equal(layoutFor(office, 1170, 2532).scale, 5);
+});
+
+test("on a screen shorter than the world the bottom of the world sits at the bottom of the screen", () => {
+  for (const [w, h] of [
+    [1440, 900],
+    [2532, 1170],
+    [1920, 1080],
+    [3440, 1440],
+  ]) {
+    const layout = layoutFor(street, w, h);
+    assert.ok(layout.H <= street.worldH);
+    assert.equal(layout.artY, layout.H - street.worldH);
+  }
+});
+
+test("on a tall landscape screen the ground line sits at 76% of the height", () => {
+  for (const [w, h] of [
+    [1280, 390],
+    [1366, 768],
+    [1440, 790],
+  ]) {
+    const layout = layoutFor(street, w, h);
+    assert.equal(groundLine(street, layout), Math.round(layout.H * GROUND_SCREEN_RATIO));
+  }
+});
+
+test("on a portrait phone the ground line sits at 66% of the height", () => {
+  for (const [w, h] of [
+    [640, 1136],
+    [1170, 2532],
+  ]) {
+    const layout = layoutFor(street, w, h);
+    assert.ok(layout.H > layout.W * 1.6);
+    assert.equal(groundLine(street, layout), Math.round(layout.H * GROUND_SCREEN_RATIO_TALL));
+  }
+});
+
+test("the ground ratio blends from 76% to 66% as the screen turns from wide to tall", () => {
+  assert.equal(groundRatio(360, 225), GROUND_SCREEN_RATIO);
+  assert.equal(groundRatio(200, 280), GROUND_SCREEN_RATIO);
+  assert.equal(groundRatio(200, 320), GROUND_SCREEN_RATIO_TALL);
+  assert.equal(groundRatio(168, 362), GROUND_SCREEN_RATIO_TALL);
+  const middle = groundRatio(200, 300);
+  assert.ok(middle < GROUND_SCREEN_RATIO && middle > GROUND_SCREEN_RATIO_TALL);
+});
+
+test("the world's top is cut off by no more rows than the screen and the world differ in height", () => {
+  // One row taller than the world: nothing may jump (it used to move the ground up 36 rows).
+  const at = layoutFor(street, 1440, 940);
+  const above = layoutFor(street, 1440, 944);
+  assert.deepEqual([at.H, at.artY], [street.worldH, 0]);
+  assert.deepEqual([above.H, above.artY], [street.worldH + 1, -1]);
+});
+
+test("growing the window a pixel at a time never moves the world by more than one row", () => {
+  for (const scene of [street, office])
+    for (const w of [320, 640, 800, 1170, 1280, 1440, 1920, 2560, 3440]) {
+      let before = layoutFor(scene, w, 200);
+      for (let h = 201; h <= 3000; h++) {
+        const after = layoutFor(scene, w, h);
+        // A new whole-number scale redraws everything at a new size; within one scale the world must not jump.
+        if (after.scale === before.scale) {
+          const moved = Math.abs(after.artY - before.artY);
+          const ground = Math.abs(groundLine(scene, after) - groundLine(scene, before));
+          assert.ok(moved <= 1 && ground <= 1, `${scene.id} ${w}x${h}: world moved ${moved}, ground ${ground}`);
+        }
+        before = after;
+      }
+    }
+});
+
+test("widening the window a pixel at a time never moves the world by more than two rows", () => {
+  for (const h of [568, 844, 900, 1136, 2532]) {
+    let before = layoutFor(street, 200, h);
+    for (let w = 201; w <= 4000; w++) {
+      const after = layoutFor(street, w, h);
+      if (after.scale === before.scale) {
+        const moved = Math.abs(after.artY - before.artY);
+        assert.ok(moved <= 2, `${w}x${h}: world moved ${moved}`);
+      }
+      before = after;
+    }
+  }
+});

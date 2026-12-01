@@ -20,6 +20,7 @@ import {
   promptVisible,
 } from "./engine/interaction.ts";
 import { type KeyAction, routeKey } from "./engine/keys.ts";
+import { type Layout, layoutFor } from "./engine/layout.ts";
 import {
   activeStop,
   cameraForPlayer,
@@ -45,7 +46,6 @@ import {
   beginTransition,
   irisOpenness,
   LEVELS,
-  type Level,
   type SceneId,
   sceneAt,
   startFromSearch,
@@ -64,13 +64,6 @@ import { setupTouchControls } from "./touch-controls.ts";
 const HERO_HALF_W = 9;
 const STRIDE = 5;
 const BUBBLE_GUTTER = 16;
-// Art pixels the screen should show at least, so the scene reads on phones and desktops alike.
-const MIN_VIEW_W = 160;
-const MIN_VIEW_H = 200;
-// Highest the ground line may sit on screen, as a fraction of screen height.
-const GROUND_SCREEN_RATIO = 0.76;
-// The same on portrait phones, where the sky above the world is otherwise a huge empty band.
-const GROUND_SCREEN_RATIO_TALL = 0.66;
 // Rows between the ground and the tip of the "E" prompt's pointer.
 const PROMPT_TIP = 58;
 // Rows between the hero's head and the prompt's pointer when the stop is on a platform.
@@ -121,7 +114,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const art: Record<SceneId, SceneArt> = { outside: createOutsideArt(scenery), office: createOfficeArt() };
   const keys = new Set<string>();
 
-  let layout = { scale: 1, W: 0, H: 0, artY: 0 };
+  let layout: Layout = { scale: 1, W: 0, H: 0, artY: 0 };
   const start = startFromSearch(window.location.search);
   let level = LEVELS[start.scene];
   let sceneState = sceneAt(start.scene);
@@ -151,26 +144,11 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
 
   let sized = { w: 0, h: 0, dpr: 0 };
 
-  // The street is scaled so at least MIN_VIEW_W art pixels show; the office is scaled down further on narrow screens
-  // so the whole room (door to plant) fits.
-  function layoutFor(scene: Level, dpr: number) {
-    const deviceW = window.innerWidth * dpr;
-    const deviceH = window.innerHeight * dpr;
-    let scale = Math.max(1, Math.floor(Math.min(deviceW / MIN_VIEW_W, deviceH / MIN_VIEW_H)));
-    if (scene.id === "office") scale = Math.max(1, Math.min(scale, Math.floor(deviceW / scene.worldW)));
-    const W = Math.ceil(deviceW / scale);
-    const H = Math.ceil(deviceH / scale);
-    // On tall screens (phones) lift the ground off the bottom so the scene isn't squashed under a huge sky.
-    const ratio = H > W * 1.5 ? GROUND_SCREEN_RATIO_TALL : GROUND_SCREEN_RATIO;
-    const artY = H > scene.worldH ? Math.min(H - scene.worldH, Math.round(H * ratio) - scene.groundY) : H - scene.worldH;
-    return { scale, W, H, artY };
-  }
-
   function resize(force = false) {
     const dpr = window.devicePixelRatio || 1;
     if (!force && sized.w === window.innerWidth && sized.h === window.innerHeight && sized.dpr === dpr) return;
     sized = { w: window.innerWidth, h: window.innerHeight, dpr };
-    layout = layoutFor(level, dpr);
+    layout = layoutFor(level, window.innerWidth * dpr, window.innerHeight * dpr);
     const { scale, W, H, artY } = layout;
 
     canvas.width = W;

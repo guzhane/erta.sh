@@ -5,7 +5,7 @@ import { END_START, WALL_END } from "../levels/outside.ts";
 import { inked } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
 
-function stone(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+export function stone(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   ctx.fillStyle = INK;
   ctx.fillRect(x, y, w, h);
   ctx.fillStyle = CREAM;
@@ -30,7 +30,7 @@ export function drawLeftWall(ctx: CanvasRenderingContext2D, x: number, groundY: 
 }
 
 // A bramble clump: an ink outline round a dithered inside, darker on the right (light comes from the left).
-function clump(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number) {
+export function clump(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number) {
   const inside = (x: number, y: number) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
   for (let y = cy - ry; y <= cy + ry; y++)
     for (let x = cx - rx; x <= cx + rx; x++) {
