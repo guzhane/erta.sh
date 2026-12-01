@@ -37,7 +37,7 @@ export type KeyAction =
   /** Every held game key is let go (see the Meta note in routeKey). */
   | { kind: "release-all" }
   /** A game key goes down or up (the page's default is prevented). `jump` and `drop` are fresh presses. */
-  | { kind: "move"; down: boolean; jump: boolean; drop: boolean };
+  | { kind: "move"; jump: boolean; drop: boolean };
 
 const NONE: KeyAction = { kind: "none" };
 
@@ -52,7 +52,7 @@ export function routeKey(input: KeyInput, state: KeyState): KeyAction {
   if (input.type === "up") {
     // Only a key the game saw go down is released (so Space on a button keeps its default), and never behind a panel.
     if (state.panelOpen || !isGameKey(input.key) || input.interactiveTarget || !input.held) return NONE;
-    return { kind: "move", down: false, jump: false, drop: false };
+    return { kind: "move", jump: false, drop: false };
   }
 
   if (input.defaultPrevented) return NONE;
@@ -70,5 +70,5 @@ export function routeKey(input: KeyInput, state: KeyState): KeyAction {
   if (!isGameKey(input.key) || input.interactiveTarget) return NONE;
   // During a scene change the player stands still: the key still counts as held, but a jump or drop is not queued.
   const fresh = !input.repeat && !input.held && !state.transition;
-  return { kind: "move", down: true, jump: fresh && isJumpKey(input.key), drop: fresh && isDropKey(input.key) };
+  return { kind: "move", jump: fresh && isJumpKey(input.key), drop: fresh && isDropKey(input.key) };
 }

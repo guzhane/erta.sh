@@ -33,7 +33,7 @@ import type { SceneArt } from "./types.ts";
 const LAYER_PAD = 16;
 // The same for a screen W wide: one wider than the world shows the world centered, with the wall, the forest and the
 // thicket carried on to the screen's edges (art/beyond.ts).
-export const layerPad = (W: number) => LAYER_PAD + 8 * Math.ceil(Math.max(0, W - WORLD_W) / 16);
+const layerPad = (W: number) => LAYER_PAD + 8 * Math.ceil(Math.max(0, W - WORLD_W) / 16);
 
 const PINLET_X = STOPS.find((stop) => stop.id === "pinlet")?.centerX;
 
@@ -44,10 +44,8 @@ function blit(ctx: CanvasRenderingContext2D, layer: HTMLCanvasElement, left: num
   if (sw > 0) ctx.drawImage(layer, sx, 0, sw, layer.height, left + sx, top, sw, layer.height);
 }
 
-function createLayer(pad: number) {
-  const { canvas, ctx } = createCanvas(WORLD_W + pad * 2, WORLD_H);
-  return { canvas, ctx };
-}
+// A world-sized canvas with `pad` columns either side of the world.
+const createLayer = (pad: number) => createCanvas(WORLD_W + pad * 2, WORLD_H);
 
 // The forest wall, the pines and the signpost stand behind the ground's lip (and behind the buildings and objects).
 function createSignLayer(pad: number): HTMLCanvasElement {

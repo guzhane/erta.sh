@@ -48,11 +48,11 @@ test("Esc goes to the panel while one is open, and the office is not left", () =
 });
 
 test("game keys move; jump and drop are fresh presses only", () => {
-  assert.deepEqual(routeKey(down("d"), state()), { kind: "move", down: true, jump: false, drop: false });
-  assert.deepEqual(routeKey(down(" "), state()), { kind: "move", down: true, jump: true, drop: false });
-  assert.deepEqual(routeKey(down("ArrowDown"), state()), { kind: "move", down: true, jump: false, drop: true });
-  assert.deepEqual(routeKey(down("w", { repeat: true }), state()), { kind: "move", down: true, jump: false, drop: false });
-  assert.deepEqual(routeKey(down("w", { held: true }), state()), { kind: "move", down: true, jump: false, drop: false });
+  assert.deepEqual(routeKey(down("d"), state()), { kind: "move", jump: false, drop: false });
+  assert.deepEqual(routeKey(down(" "), state()), { kind: "move", jump: true, drop: false });
+  assert.deepEqual(routeKey(down("ArrowDown"), state()), { kind: "move", jump: false, drop: true });
+  assert.deepEqual(routeKey(down("w", { repeat: true }), state()), { kind: "move", jump: false, drop: false });
+  assert.deepEqual(routeKey(down("w", { held: true }), state()), { kind: "move", jump: false, drop: false });
   assert.equal(routeKey(down("x"), state()).kind, "none");
   assert.equal(routeKey(down("d", { interactiveTarget: true }), state()).kind, "none");
 });
@@ -82,7 +82,7 @@ test("finding 2: Space released on a desktop button is left to the browser", () 
 });
 
 test("releasing a held game key moves; behind a panel it does not", () => {
-  assert.deepEqual(routeKey(up("d"), state()), { kind: "move", down: false, jump: false, drop: false });
+  assert.deepEqual(routeKey(up("d"), state()), { kind: "move", jump: false, drop: false });
   assert.equal(routeKey(up("d"), state({ panelOpen: true })).kind, "none");
   assert.equal(routeKey(up("x"), state()).kind, "none");
   // A key held when ctrl joined in can still be released.
@@ -94,9 +94,9 @@ test("finding 5: during a scene change E, Esc, jump and drop do nothing, but key
   assert.equal(routeKey(down("e"), busy).kind, "none");
   assert.equal(routeKey(down("Enter"), busy).kind, "none");
   assert.equal(routeKey(down("Escape"), busy).kind, "none");
-  assert.deepEqual(routeKey(down(" "), busy), { kind: "move", down: true, jump: false, drop: false });
-  assert.deepEqual(routeKey(down("s"), busy), { kind: "move", down: true, jump: false, drop: false });
-  assert.deepEqual(routeKey(down("d"), busy), { kind: "move", down: true, jump: false, drop: false });
+  assert.deepEqual(routeKey(down(" "), busy), { kind: "move", jump: false, drop: false });
+  assert.deepEqual(routeKey(down("s"), busy), { kind: "move", jump: false, drop: false });
+  assert.deepEqual(routeKey(down("d"), busy), { kind: "move", jump: false, drop: false });
 });
 
 test("Meta going down or up releases every held key (macOS sends no keyup for a key let go while Cmd is down)", () => {
@@ -108,7 +108,6 @@ test("Meta going down or up releases every held key (macOS sends no keyup for a 
   // A key still down after Cmd is let go comes back with its next repeat, without a fresh jump.
   assert.deepEqual(routeKey(down("w", { repeat: true, held: false }), state()), {
     kind: "move",
-    down: true,
     jump: false,
     drop: false,
   });

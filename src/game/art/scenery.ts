@@ -34,7 +34,7 @@ const SHORE = GROUND_Y - 32;
 const SEA_END = GROUND_Y - 14;
 
 /** `lead`: columns in the canvas left of layer x = 0 (see `layerLead`). */
-export type Layer = { canvas: HTMLCanvasElement; speed: number; lead: number };
+type Layer = { canvas: HTMLCanvasElement; speed: number; lead: number };
 
 function blank(w: number, h: number) {
   const { canvas, ctx } = createCanvas(w, h);
