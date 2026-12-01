@@ -37,7 +37,7 @@ export const logos = {
     palette: { k: INK },
   },
   atolye15: {
-    rows: hcat([ink(atolyeIcon, "p"), textRows("ATOLYE15", "t")]),
+    rows: hcat([ink(atolyeIcon, "p"), textRows("ATÖLYE15", "t")]),
     palette: { p: INK, t: INK },
   },
   yonelis: {
