@@ -174,6 +174,20 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     return layout.W >= level.worldW ? Math.round((layout.W - level.worldW) / 2) : -Math.round(cameraX);
   }
 
+  // The bubbles' sizes, read when the browser has just laid them out (first layout, a resize, the web font arriving)
+  // and never inside a frame, where a read after a style write would force a layout.
+  const bubbleSizes = new Map<Element, { w: number; h: number }>();
+  if (typeof ResizeObserver === "function") {
+    const observer = new ResizeObserver((entries) => {
+      for (const { target } of entries) {
+        if (target instanceof HTMLElement) bubbleSizes.set(target, { w: target.offsetWidth, h: target.offsetHeight });
+      }
+    });
+    for (const bubble of bubbles) observer.observe(bubble);
+  }
+  // The last position written, so a bubble that has not moved costs no style work.
+  let placed = "";
+
   function updateBubbles(stopId: string | null, headX: number, headY: number) {
     if (stopId !== openStop) {
       for (const bubble of bubbles) bubble.classList.toggle("is-open", bubble.dataset.stop === stopId);
@@ -185,18 +199,23 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const dpr = window.devicePixelRatio || 1;
     const css = (art: number) => (art * layout.scale) / dpr;
     // The signpost's boards in screen CSS pixels (only the street has one).
-    const board = signpostBounds(worldOffsetX() + SIGNPOST_X, layout.artY + level.groundY, SIGN_RIGHT, SIGN_LEFT);
-    const sign =
-      level.id === "outside"
-        ? { left: css(board.left), right: css(board.right), top: css(board.top), bottom: css(board.bottom) }
-        : null;
+    let sign = null;
+    if (level.id === "outside") {
+      const board = signpostBounds(worldOffsetX() + SIGNPOST_X, layout.artY + level.groundY, SIGN_RIGHT, SIGN_LEFT);
+      sign = { left: css(board.left), right: css(board.right), top: css(board.top), bottom: css(board.bottom) };
+    }
+    // Measured here only until the observer's first report (or in a browser without one).
+    const size = bubbleSizes.get(bubble) ?? { w: bubble.offsetWidth, h: bubble.offsetHeight };
     const place = bubblePlacement(
       { w: window.innerWidth, h: window.innerHeight },
       { x: css(headX), y: css(headY) },
       sign,
-      { w: bubble.offsetWidth, h: bubble.offsetHeight },
+      size,
       BUBBLE_GUTTER,
     );
+    const key = `${stopId} ${place.left} ${place.top} ${place.tail}`;
+    if (key === placed) return;
+    placed = key;
     bubble.style.left = `${place.left}px`;
     bubble.style.top = `${place.top}px`;
     bubble.style.setProperty("--tail", `${place.tail}px`);
