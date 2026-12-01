@@ -1,5 +1,6 @@
 ---
 import "@fontsource/jersey-15/400.css";
+import "../styles/tokens.css";
 import Desktop from "../components/Desktop.astro";
 import Elsewhere from "../components/Elsewhere.astro";
 import Panel from "../components/Panel.astro";
@@ -12,7 +13,7 @@ import { cat } from "../data/secrets.ts";
 import { OFFICE_STOPS } from "../game/levels/office.ts";
 import { STOPS } from "../game/levels/outside.ts";
 import { jsonLd } from "../lib/jsonLd.ts";
-import { newestFirst } from "../lib/resume.ts";
+import { jobsNewestFirst } from "../lib/resume.ts";
 
 // Doors change scene, bubbles open by themselves and the computer opens the desktop: only the other stops have panels.
 const panelStops = [...STOPS, ...OFFICE_STOPS].filter(
@@ -20,7 +21,7 @@ const panelStops = [...STOPS, ...OFFICE_STOPS].filter(
 );
 // Without JS the panels are the page: grouped under a heading each, in the order you walk past them (Work newest first, like the resume).
 const groups = [
-  { id: "work", title: "Work", stops: newestFirst(panelStops.filter((stop) => stop.content.type === "job")) },
+  { id: "work", title: "Work", stops: jobsNewestFirst(panelStops.filter((stop) => stop.content.type === "job")) },
   { id: "projects", title: "Projects", stops: panelStops.filter((stop) => stop.content.type === "project") },
   { id: "talks", title: "Talks", stops: panelStops.filter((stop) => stop.content.type === "talk") },
 ];
@@ -130,12 +131,21 @@ const person = {
 </html>
 
 <style is:global>
+	/* The colors come from styles/tokens.css. --px is one pixel of the notched frames. */
 	:root {
-		--ink: #1b1b1b;
-		--cream: #f2ead8;
 		--px: 4px;
-		/* Jersey 15 ships one weight, 400, and it is asked for by that number (see styles/page.css). */
-		font-synthesis-weight: none;
+	}
+
+	/* The notched frame of the bubbles, the panels (components/Panel.astro) and the touch buttons: four hard shadows,
+	   one per side, so the corners stay empty. --frame picks its color, ink unless said otherwise. */
+	.bubble,
+	.panel,
+	.touch-button {
+		box-shadow:
+			0 calc(var(--px) * -1) 0 0 var(--frame, var(--ink)),
+			0 var(--px) 0 0 var(--frame, var(--ink)),
+			calc(var(--px) * -1) 0 0 0 var(--frame, var(--ink)),
+			var(--px) 0 0 0 var(--frame, var(--ink));
 	}
 
 	/* Without JS the page scrolls and reads top to bottom: the name, the intro, Work, Projects, Talks and the links.
@@ -352,11 +362,7 @@ const person = {
 		font: 35px/1 "Jersey 15", system-ui, sans-serif;
 		touch-action: none;
 		-webkit-tap-highlight-color: transparent;
-		box-shadow:
-			0 calc(var(--px) * -1) 0 0 var(--cream),
-			0 var(--px) 0 0 var(--cream),
-			calc(var(--px) * -1) 0 0 0 var(--cream),
-			var(--px) 0 0 0 var(--cream);
+		--frame: var(--cream);
 	}
 
 	/* A keyboard that reaches a button (a tablet with one attached) gets an ink ring outside the cream frame, not the
@@ -382,11 +388,7 @@ const person = {
 	.touch-button.is-down {
 		background: var(--cream);
 		color: var(--ink);
-		box-shadow:
-			0 calc(var(--px) * -1) 0 0 var(--ink),
-			0 var(--px) 0 0 var(--ink),
-			calc(var(--px) * -1) 0 0 0 var(--ink),
-			var(--px) 0 0 0 var(--ink);
+		--frame: var(--ink);
 	}
 
 	.sr-only {
@@ -409,11 +411,6 @@ const person = {
 		font-family: "Jersey 15", system-ui, sans-serif;
 		font-size: 18.75px;
 		line-height: 1.2;
-		box-shadow:
-			0 calc(var(--px) * -1) 0 0 var(--ink),
-			0 var(--px) 0 0 var(--ink),
-			calc(var(--px) * -1) 0 0 0 var(--ink),
-			var(--px) 0 0 0 var(--ink);
 	}
 
 	.js .bubble {

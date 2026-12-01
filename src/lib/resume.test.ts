@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { monthToIso, newestFirst, splitDates } from "./resume.ts";
+import { jobsNewestFirst, monthToIso, splitDates } from "./resume.ts";
 
-test("newestFirst reverses without changing the input", () => {
+test("jobsNewestFirst reverses without changing the input", () => {
   const jobs = ["old", "middle", "new"];
-  assert.deepEqual(newestFirst(jobs), ["new", "middle", "old"]);
+  assert.deepEqual(jobsNewestFirst(jobs), ["new", "middle", "old"]);
   assert.deepEqual(jobs, ["old", "middle", "new"]);
 });
 

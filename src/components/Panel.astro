@@ -31,7 +31,7 @@ const secret = type === "note";
 </section>
 
 <style is:global>
-	/* A cream card in the same notched ink frame as the speech bubbles. */
+	/* A cream card in the same notched ink frame as the speech bubbles (the frame itself is in pages/index.astro). */
 	.panel {
 		position: relative;
 		box-sizing: border-box;
@@ -42,11 +42,6 @@ const secret = type === "note";
 		font-family: "Jersey 15", system-ui, sans-serif;
 		font-size: 20px;
 		line-height: 1.25;
-		box-shadow:
-			0 calc(var(--px) * -1) 0 0 var(--ink),
-			0 var(--px) 0 0 var(--ink),
-			calc(var(--px) * -1) 0 0 0 var(--ink),
-			var(--px) 0 0 0 var(--ink);
 	}
 
 	.panel-body {
@@ -74,11 +69,9 @@ const secret = type === "note";
 		font-size: 18.75px;
 	}
 
+	/* The chip itself (cream on ink) is styled in StopContent.astro. */
 	.panel-status {
-		display: inline-block;
 		padding: 0 6px;
-		background: var(--ink);
-		color: var(--cream);
 		font-size: 17.5px;
 	}
 
@@ -190,7 +183,7 @@ const secret = type === "note";
 		background-color: var(--cream);
 		background-image:
 			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' shape-rendering='crispEdges'%3E%3Cpath fill='%231b1b1b' d='M0 0h14v2H0zM2 2h10v2H2zM4 4h6v2H4zM6 6h2v2H6z'/%3E%3C/svg%3E"),
-			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='2' height='2' fill='%231b1b1b'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%231b1b1b'/%3E%3C/svg%3E");
+			var(--checker);
 		background-repeat: no-repeat, repeat-x;
 		background-position:
 			center 8px,

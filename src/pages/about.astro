@@ -9,7 +9,7 @@ import { profile } from "../data/profile.ts";
 import { projects } from "../data/projects.ts";
 import { talks } from "../data/talks.ts";
 import Page from "../layouts/Page.astro";
-import { newestFirst } from "../lib/resume.ts";
+import { jobsNewestFirst } from "../lib/resume.ts";
 ---
 
 <Page title={`About · ${profile.name}`} description={profile.descriptions.about}>
@@ -21,7 +21,7 @@ import { newestFirst } from "../lib/resume.ts";
   <section aria-labelledby="about-work">
     <h2 id="about-work">Work</h2>
     {
-      newestFirst(jobs).map((job) => (
+      jobsNewestFirst(jobs).map((job) => (
         <article class="item">
           <StopContent type="job" id={job.id} titleId={`about-job-${job.id}`} level={3} />
         </article>
@@ -74,12 +74,10 @@ import { newestFirst } from "../lib/resume.ts";
     font-family: var(--pixel);
   }
 
+  /* The chip itself (cream on ink) is styled in StopContent.astro. */
   .item :global(.panel-status) {
-    display: inline-block;
     margin: 0.25em 0 0.75em;
     padding: 0 0.5em;
-    background: var(--ink);
-    color: var(--cream);
     font-family: var(--pixel);
     font-size: 1.125rem;
   }
