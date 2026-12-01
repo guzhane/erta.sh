@@ -507,6 +507,9 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       case "interact":
         open();
         break;
+      case "release-all":
+        clearKeys();
+        break;
       case "move":
         event.preventDefault();
         if (action.jump) jumpPressed = true;
@@ -517,7 +520,9 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   }
 
   function release(event: KeyboardEvent) {
-    if (keyAction(event, "up").kind !== "move") return;
+    const action = keyAction(event, "up");
+    if (action.kind === "release-all") clearKeys();
+    if (action.kind !== "move") return;
     event.preventDefault();
     updateMovementKeys(keys, event.key, false);
   }

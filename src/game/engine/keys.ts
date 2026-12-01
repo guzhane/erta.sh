@@ -34,6 +34,8 @@ export type KeyAction =
   | { kind: "panel" }
   | { kind: "leave-office" }
   | { kind: "interact" }
+  /** Every held game key is let go (see the Meta note in routeKey). */
+  | { kind: "release-all" }
   /** A game key goes down or up (the page's default is prevented). `jump` and `drop` are fresh presses. */
   | { kind: "move"; down: boolean; jump: boolean; drop: boolean };
 
@@ -42,6 +44,10 @@ const NONE: KeyAction = { kind: "none" };
 export function routeKey(input: KeyInput, state: KeyState): KeyAction {
   // The desktop handles its own keys, and the zoom ignores input.
   if (state.desktopOpen || state.zooming) return NONE;
+
+  // macOS sends no keyup for a key released while Cmd is down, so a key held when Cmd joins in could stay held until
+  // blur. Cmd going down or up lets go of everything; a key that is really still down returns with its next repeat.
+  if (input.key === "Meta") return { kind: "release-all" };
 
   if (input.type === "up") {
     // Only a key the game saw go down is released (so Space on a button keeps its default), and never behind a panel.
