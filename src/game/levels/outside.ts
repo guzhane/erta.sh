@@ -149,7 +149,7 @@ export const PINES: readonly Pine[] = [
   { x: 1490, height: 76, lean: 0 },
   { x: 1518, height: 90, lean: -0.5 },
 ];
-/** The widest the crown reaches either side of the trunk's top (see pine() in art/scenery.ts), plus a little air. */
+/** How far the crown reaches either side of the trunk's top (pine() in art/scenery.ts; scenery.test.ts measures it). */
 export const PINE_CROWN = { left: 19, right: 21 };
 /** World x range a pine's crown covers. */
 export function pineSpan(pine: Pine): { left: number; right: number } {

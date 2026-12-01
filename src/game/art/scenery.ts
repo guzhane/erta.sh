@@ -28,7 +28,7 @@ const REF_VIEW_W = 400;
 export const layerX = (worldX: number, speed: number) =>
   Math.round(LAYER_MARGIN + worldX * speed + (REF_VIEW_W / 2) * (1 - speed));
 // The inverse: which world x a layer x stands for.
-const worldXOf = (lx: number, speed: number) => (lx - LAYER_MARGIN - (REF_VIEW_W / 2) * (1 - speed)) / speed;
+export const worldXOf = (lx: number, speed: number) => (lx - LAYER_MARGIN - (REF_VIEW_W / 2) * (1 - speed)) / speed;
 
 const SHORE = GROUND_Y - 32;
 const SEA_END = GROUND_Y - 14;
