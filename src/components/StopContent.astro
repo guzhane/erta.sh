@@ -73,3 +73,13 @@ const talk = type === "talk" ? talks.find((item) => item.id === id) : undefined;
     </>
   )
 }
+
+<style is:global>
+  /* The status chip of a project: cream on ink. Its size and spacing are set where the text is shown, in px on the
+     game page (Panel.astro) and in rem on /about (pages/about.astro), which also size .panel-meta their own way. */
+  .panel-status {
+    display: inline-block;
+    background: var(--ink);
+    color: var(--cream);
+  }
+</style>
