@@ -1,4 +1,4 @@
-// The speech bubble at the signpost, where the walk starts. DRAFT copy: Oguzhan still has to sign off (ticket 14).
+// The speech bubble at the signpost, where the walk starts.
 // The first line names the current job from jobs.ts.
 import { currentJob } from "./jobs.ts";
 
@@ -13,7 +13,7 @@ export const intro = {
   ],
 };
 
-// The same welcome for the plain pages (/about and the no-JS view of /), with no game directions. DRAFT for Oguzhan.
+// The same welcome for the plain pages (/about and the no-JS view of /), with no game directions.
 export const pageIntro = {
   lines: ["Here's my work, projects and talks, plus links to my writing and contact details."],
 };

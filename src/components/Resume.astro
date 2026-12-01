@@ -1,4 +1,6 @@
 ---
+// Inter, self-hosted (the CSP allows fonts from this site only), for the body text. One weight: nothing here is bold.
+import "@fontsource/inter/400.css";
 import { jobs } from "../data/jobs.ts";
 import { profile } from "../data/profile.ts";
 import { projects } from "../data/projects.ts";
@@ -149,9 +151,11 @@ const orderedJobs = jobsNewestFirst(jobs);
     --r-ink: var(--ink, #1b1b1b);
     --r-cream: var(--cream, #f2ead8);
     --r-pixel: var(--pixel, "Jersey 15", ui-monospace, monospace);
+    /* Body text: Inter, on screen and on paper. Headings, dates and labels stay in the pixel font. */
+    --r-sans: "Inter", system-ui, sans-serif;
     color: var(--r-ink);
     background: var(--r-cream);
-    font-family: var(--serif, Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif);
+    font-family: var(--r-sans);
     font-size: 1rem;
     line-height: 1.55;
     overflow-wrap: break-word;

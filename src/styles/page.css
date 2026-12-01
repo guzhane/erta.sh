@@ -233,7 +233,8 @@ pre ::selection {
   color: var(--ink);
 }
 
-/* Images: framed in ink. No filters, which would bring in other colors. */
+/* Images: framed in ink. Images in blog posts are exempt from the two-color rule (docs/art-style.md): they keep their
+   own colors, so no filter here; the frame is what keeps them part of the page. */
 
 img,
 video {

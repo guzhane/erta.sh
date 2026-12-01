@@ -5,6 +5,7 @@ import { jobs } from "../data/jobs.ts";
 import { projects } from "../data/projects.ts";
 import { roofNote } from "../data/secrets.ts";
 import { talks } from "../data/talks.ts";
+import ExternalLink from "./ExternalLink.astro";
 
 interface Props {
   type: "job" | "project" | "talk" | "note";
@@ -36,7 +37,7 @@ const talk = type === "talk" ? talks.find((item) => item.id === id) : undefined;
       </p>
       <p class="panel-meta">{job.dates}</p>
       <ul>{job.points.map((point) => <li>{point}</li>)}</ul>
-      {job.url && <p><a href={job.url} target="_blank" rel="noopener">{job.url.replace(/^https?:\/\/(www\.)?/, "")}</a></p>}
+      {job.url && <p><ExternalLink href={job.url}>{job.url.replace(/^https?:\/\/(www\.)?/, "")}</ExternalLink></p>}
     </>
   )
 }
@@ -49,7 +50,7 @@ const talk = type === "talk" ? talks.find((item) => item.id === id) : undefined;
       <p>{project.summary}</p>
       <ul>{project.points.map((point) => <li>{point}</li>)}</ul>
       <p class="panel-meta">Built with {project.stack.join(", ")}.</p>
-      {project.url && <p><a href={project.url} target="_blank" rel="noopener">{project.linkLabel ?? project.url}</a></p>}
+      {project.url && <p><ExternalLink href={project.url}>{project.linkLabel ?? project.url}</ExternalLink></p>}
     </>
   )
 }
@@ -60,7 +61,7 @@ const talk = type === "talk" ? talks.find((item) => item.id === id) : undefined;
       <p class="panel-meta">{talk.event}, {talk.year}</p>
       <p>{talk.summary}</p>
       <ul class="panel-links">
-        {talk.links.map((link) => <li><a href={link.url} target="_blank" rel="noopener">{link.label}</a></li>)}
+        {talk.links.map((link) => <li><ExternalLink href={link.url}>{link.label}</ExternalLink></li>)}
       </ul>
     </>
   )

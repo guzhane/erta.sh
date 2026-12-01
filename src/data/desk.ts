@@ -1,4 +1,4 @@
-// Copy for the desktop windows. DRAFT for Oguzhan to rewrite (ticket 13).
+// Copy for the desktop windows.
 
 export const contactNote = {
   heading: "Say hi",
