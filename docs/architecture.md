@@ -3,7 +3,7 @@
 ## Two layers
 
 1. **The world** is a `<canvas>` drawn at low resolution and scaled up by a whole number, so pixels stay square
-   and crisp. `src/game/engine/layout.ts` sizes it so at least about 160×200 art pixels are visible on any screen, lifts the
+   and crisp. `src/game/engine/layout.ts` sizes it so at least about 140×140 art pixels are visible on any screen, lifts the
    ground on tall phone screens, and centres the office room on the screen.
 2. **The content** is HTML rendered by Astro from `src/data/`. The game only shows, hides and positions it,
    for example the speech bubble over the character's head. Screen readers, search engines and visitors
@@ -28,7 +28,7 @@ Each frame, `main.ts`:
    sun, clouds, parallax layers (`art/scenery.ts`: bay and village only), the red pines and the signpost (world space, in
    the gaps between stops: `PINES` in `levels/outside.ts`), the ground, the static props (baked once into
    world-sized layers and blitted), the cat and Pinlet's flying pig (`art/mascot.ts`; it flaps and bobs, and holds still
-   with reduced motion), then the character, the note and the E prompt,
+   with reduced motion), then the character and the E prompt,
 6. opens or positions the speech bubble for the nearest stop (or the cat's, see Levels), and updates the screen-reader
    announcement.
 
@@ -39,7 +39,7 @@ capped at 50 ms a frame (`clampFrame` in `engine/fixed-step.ts`), so a slow fram
 come from a `ResizeObserver`, never from a layout read inside a frame.
 
 Each scene picks its own integer scale (`layoutFor` in `engine/layout.ts`, pure and tested): the street shows at least
-160 art pixels, and the office is scaled down on narrow screens until the whole room fits. The office is a closed box
+140×140 art pixels (`MIN_VIEW_W`, `MIN_VIEW_H`; raised from 160×200 on 2026-12-01 so the art reads bigger), and the office is scaled down on narrow screens until the whole room fits. The office is a closed box
 (`roomH` rows from the floor line to the ceiling top, `roomFloor` rows of floor and wall below it) centred on the screen,
 with as much backdrop above as below. On a screen taller than the
 world the ground line sits at 76% of the height, blending to 66% on portrait screens (height 1.4 to 1.6 times the width),
@@ -78,10 +78,11 @@ wall, the forest and the thicket carried on to the screen's edges (`art/beyond.t
 Platforms are generated, not measured: `levels/platforms.ts` builds them from ledge functions that sit next to the
 drawing code (`buildingLedges`, `objectLedge`, `stageLedges`, `pileLedges` in `art/`), so moving the art moves
 the platforms; `PILES` in `levels/outside.ts` places the stepping crates (`art/crates.ts`). A stop may have a `y`
-(the platform's surface) and a `platformId`: it is only in range while the player stands on that platform, so it is
-reached by jumping only (the roof note on the third Atölye15 tooth, `src/data/secrets.ts`). A ground stop can list
+(the platform's surface) and a `platformId`: it is then only in range while the player stands on that platform, so it is
+reached by jumping only. No stop uses this today (the roof note that did was removed); the engine keeps it, tested. A
+stop can also set `promptX` to draw its prompt somewhere other than its centre (the office computer). A ground stop can list
 platform heights it is also usable from (`alsoAt`: the talks stage's deck and podium), so its prompt stays when you jump
-up onto its art. `art/secrets.ts` draws the crates, the note and Miso, the cat on the Reyz roof: she wakes when you land
+up onto its art. `art/secrets.ts` draws the crates and Miso, the cat on the Reyz roof: she wakes when you land
 beside her and says hello in a speech bubble (`cat` in `src/data/secrets.ts`, placed by `catSpeaking`). The Yöneliş gable
 is walkable: its ledges are nested steps derived from the roof's own shape (`buildingLedges` in `art/buildings.ts`).
 `?y=<height above ground>` (with `?x=`) starts the player on the platform at that x nearest the height, for screenshots.
@@ -104,7 +105,8 @@ or Esc when no panel is open) puts you at the office door outside. The office in
 into a canvas) is sized to the 31-row hero: the desk at his waist, the monitor's top at his head. Its door, desk and
 computer are placed from one set of numbers in `levels/office.ts` (`EXIT_X`, `EXIT` with the door and sign heights,
 `DESK_TOP`, `COMPUTER`), which also give the stops, the prompt heights and `COMPUTER_SCREEN`. It has a `computer` stop that
-opens the desktop (below); the exterior is `art/office.ts`.
+opens the desktop (below): you use it standing beside the chair (`COMPUTER_STAND_X`), so the monitor stays in view, and its
+prompt floats over the monitor. You walk in at `OFFICE_START_X`, out of range of both stops. The exterior is `art/office.ts`.
 
 `?at=office` starts inside the office (the blog and resume pages link to it) and `?x=` picks the position in whichever
 scene starts. Parsing is the pure `startFromSearch` in `levels/scenes.ts`. `scripts/shoot.mjs --delay MS` waits that long
@@ -179,7 +181,7 @@ and employer shown everywhere come from `currentJob` in `src/data/jobs.ts` (the 
 - **Without JS** (`html:not(.js)`): the page reads top to bottom as h1 (name), the intro, then Work, Projects and Talks (`h2`; each stop's
   panel is an `h3`, grouped in `index.astro`) and an Elsewhere list (`components/Elsewhere.astro`: blog, resume, CV, email, LinkedIn,
   GitHub). Hidden (`display: none`): the canvas, the touch buttons, the desktop (a second copy of the resume) and its exit
-  arrow, the speech bubbles (`.stops`), the skip link, the panels' close buttons and scroll cue, the secret roof note, and the
+  arrow, the speech bubbles (`.stops`), the skip link, the panels' close buttons and scroll cue, and the
   three game-only screen-reader elements (the how-to-play paragraph `#game-help`, `#game-focus` and `#game-status`).
   `components/StopContent.astro` is the text of a stop, shared by the panels and `/about`.
 - **Outside links in the stop panels** (a job's site, a project, the talk's event page) open in a new tab through
