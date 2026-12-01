@@ -18,15 +18,21 @@
 //       --no-js loads the page with JavaScript off (Emulation.setScriptExecutionDisabled) and fails if a page taller
 //       than the viewport cannot be scrolled to its bottom with the mouse wheel, --full captures the whole page
 //       (not just the viewport), --reduced-motion emulates prefers-reduced-motion: reduce, --hide SELECTOR (repeatable)
-//       hides elements, for example the speech bubble or the dev toolbar, and --exact makes any viewport pixel that is not
-//       ink or cream fail (use it with --page-colors; text antialiasing would fail it, so hide the HTML text first).
-//   node scripts/shoot.mjs public 1200x630 --url http://localhost:4321/ --name og --hide .bubble --hide .controls --hide astro-dev-toolbar --page-colors --exact
+//       hides elements, for example the speech bubble (the Astro dev toolbar is always hidden), and --exact makes any
+//       viewport pixel that is not ink or cream fail (use it with --page-colors; text antialiasing would fail it, so hide
+//       the HTML text first).
+//   node scripts/shoot.mjs public 1200x630 --url http://localhost:4321/ --name og --hide .bubble --hide .controls --page-colors --exact
+//
+// The browser: $CHROMIUM if set, else Playwright's chrome-headless-shell if installed (~/Library/Caches/ms-playwright,
+// `pnpm dlx playwright install chromium-headless-shell`), else `chromium` on PATH. It picks a free DevTools port
+// itself, so several runs can go at once.
 //
 // Exit codes: 0 fine; 1 a check failed (a color besides ink and cream, or a --tap / --click selector that matches
 // nothing); 2 bad arguments; 3 the tool itself failed (no browser, the page did not load, a DevTools call got no reply
 // or an error, or the run passed its time limit). The browser is killed on every one of these paths.
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { countColors } from "./png.mjs";
 
@@ -48,7 +54,8 @@ const delay = Number(flag("--delay") ?? 600);
 const clicks = [];
 for (let c = flag("--click"); c; c = flag("--click")) clicks.push(c);
 const name = flag("--name");
-const hides = [];
+// The Astro dev toolbar is never part of the site, and its colors would fail --page-colors on the dev server.
+const hides = ["astro-dev-toolbar"];
 for (let hide = flag("--hide"); hide; hide = flag("--hide")) hides.push(hide);
 const bools = ["--mobile", "--page-colors", "--no-js", "--full", "--reduced-motion", "--exact"];
 const pageColors = args.includes("--page-colors");
@@ -77,12 +84,31 @@ const RUN_TIMEOUT =
   60_000 + holds.reduce((sum, [, ms]) => sum + Number(ms) + 600, 0) + presses.length * 900 + 2 * delay + clicks.length * 600;
 
 mkdirSync(outDir, { recursive: true });
-const port = 9300 + Math.floor(Math.random() * 500);
+/** CHROMIUM if set; else Playwright's headless shell if one is installed (macOS cache); else `chromium` on PATH. */
+function browserPath() {
+  if (process.env.CHROMIUM) return process.env.CHROMIUM;
+  const cache = join(homedir(), "Library", "Caches", "ms-playwright");
+  const shells = existsSync(cache) ? readdirSync(cache).filter((d) => d.startsWith("chromium_headless_shell-")) : [];
+  for (const dir of shells.sort().reverse()) {
+    const bin = join(cache, dir, "chrome-headless-shell-mac-arm64", "chrome-headless-shell");
+    if (existsSync(bin)) return bin;
+  }
+  return "chromium";
+}
+// Port 0: the browser picks a free port and prints it, so runs in parallel never share (and drive) one browser.
 const chrome = spawn(
-  process.env.CHROMIUM ?? "chromium",
-  ["--headless=new", "--disable-gpu", "--hide-scrollbars", `--remote-debugging-port=${port}`, "about:blank"],
-  { stdio: "ignore" },
+  browserPath(),
+  ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--remote-debugging-port=0", "about:blank"],
+  { stdio: ["ignore", "ignore", "pipe"] },
 );
+let port;
+let stderr = "";
+chrome.stderr.on("data", (chunk) => {
+  if (port) return;
+  stderr += chunk;
+  const listening = stderr.match(/DevTools listening on ws:\/\/[^:]+:(\d+)\//);
+  if (listening) port = Number(listening[1]);
+});
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // The one place the browser is killed: every way out of this script (the end, a failed check, a thrown error, the
@@ -148,13 +174,17 @@ async function connect() {
   let target;
   for (let i = 0; i < 50 && !target && !browserExited; i++) {
     await sleep(100);
+    if (!port) continue;
     target = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(2000) })
       .then((r) => r.json())
       .then((list) => list.find((t) => t.type === "page"))
       .catch(() => null);
   }
   if (browserError) throw new Error(`could not start the browser (set CHROMIUM to its path): ${browserError.message}`);
-  if (!target) throw new Error(`the browser ${browserExited ? "exited" : "did not open a page"} within 5 s of starting`);
+  if (!target) {
+    const what = browserExited ? "exited" : port ? "did not open a page" : "did not say which DevTools port it took";
+    throw new Error(`the browser ${what} within 5 s of starting`);
+  }
   ws = new WebSocket(target.webSocketDebuggerUrl);
   let timer;
   await new Promise((resolve, reject) => {
