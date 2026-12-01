@@ -39,6 +39,13 @@ export function movementDirection(keys: ReadonlySet<string>): Direction {
   return (Number(right) - Number(left)) as Direction;
 }
 
+/**
+ * How fast the camera closes on its target, per second: the gap shrinks by exp(-CAMERA_RATE * t). Chosen so a 60 Hz
+ * frame closes 12% of it, as the per-frame easing did; 90% of a gap closes in ln(10) / CAMERA_RATE, about 0.3 s.
+ */
+export const CAMERA_RATE = -60 * Math.log(1 - 0.12);
+
+/** deltaSeconds is the real time since the last call, so the easing is the same at any frame rate. */
 export function cameraForPlayer(
   playerCenter: number,
   facing: -1 | 1,
@@ -46,10 +53,12 @@ export function cameraForPlayer(
   worldWidth: number,
   reducedMotion: boolean,
   previousCamera: number,
+  deltaSeconds: number,
 ): number {
   const maxCamera = Math.max(0, worldWidth - viewportWidth);
   const target = Math.min(maxCamera, Math.max(0, playerCenter + facing * 24 - viewportWidth / 2));
-  return reducedMotion ? target : previousCamera + (target - previousCamera) * 0.12;
+  if (reducedMotion) return target;
+  return previousCamera + (target - previousCamera) * (1 - Math.exp(-CAMERA_RATE * Math.max(0, deltaSeconds)));
 }
 
 export function activeStop<T extends { centerX: number }>(stops: readonly T[], playerX: number, range: number): T | undefined {

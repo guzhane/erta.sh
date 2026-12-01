@@ -179,7 +179,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     for (const scene of Object.values(art)) scene.resize(W, H, groundBand);
     // The touch buttons live in this band below the ground line (CSS pixels).
     document.documentElement.style.setProperty("--ground-band", `${Math.round((groundBand * scale) / dpr)}px`);
-    cameraX = cameraForPlayer(player.x, facing, W, level.worldW, true, cameraX);
+    cameraX = cameraForPlayer(player.x, facing, W, level.worldW, true, cameraX, 0);
   }
 
   // Screen x of world x = 0.
@@ -251,7 +251,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     walked += Math.abs(player.x - previousX);
     if (Math.abs(player.x - startX) > 8 || !player.grounded) prompt?.classList.add("is-hidden");
 
-    cameraX = cameraForPlayer(player.x, facing, layout.W, level.worldW, reducedMotion.matches, cameraX);
+    cameraX = cameraForPlayer(player.x, facing, layout.W, level.worldW, reducedMotion.matches, cameraX, delta);
     const offsetX = worldOffsetX();
     const { artY } = layout;
 
@@ -421,7 +421,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     player = createPlayer(arrivalX(from, to), level.groundY);
     facing = 1;
     interaction = idleInteraction;
-    cameraX = cameraForPlayer(player.x, facing, layout.W, level.worldW, true, 0);
+    cameraX = cameraForPlayer(player.x, facing, layout.W, level.worldW, true, 0, 0);
   }
 
   function panelFor(id: string | null) {
