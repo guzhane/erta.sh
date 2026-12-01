@@ -1,6 +1,6 @@
 # erta.sh
 
-The portfolio of Oguzhan Ertas, built as a small two-color pixel-art platformer. You walk right through his work, projects and talks (and on into the forest, where someone is sitting on a stump), or left into his office, where the computer holds the blog, resume and contact details.
+The portfolio of Oguzhan Ertas, built as a small two-color pixel-art platformer. You walk right through his work, projects and talks (and on into the forest, where an old warrior sits on a fallen log), or left into his office, where the computer holds the blog, resume and contact details.
 
 Everything on screen is **ink `#1b1b1b`** and **cream `#f2ead8`**. Shading comes from ordered dithering, never from a third color.
 
