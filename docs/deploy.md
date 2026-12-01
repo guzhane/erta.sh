@@ -44,7 +44,11 @@ Dashboard: Worker, Deployments, pick an earlier version, **Rollback**. CLI: `pnp
 
 ## Headers
 
-`public/_headers` ships with every deploy: `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a CSP, `no-cache`-style revalidation for HTML, and a one-year `immutable` cache for `/_astro/*` (hashed file names). The CSP allows only same-origin resources, plus inline scripts and styles because Astro emits a small inline script and per-page `<style>` blocks. It was checked against `dist/` with the same header on `/`, `/blog/`, `/resume/` and the 404 page: no violations and the game still draws. If a new feature loads something from another origin (analytics, embeds), extend the CSP in the same change.
+`public/_headers` ships with every deploy: `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a CSP, `no-cache`-style revalidation for HTML, and a one-year `immutable` cache for `/_astro/*` (hashed file names). The CSP allows only same-origin resources, plus inline styles because Astro emits per-page `<style>` blocks. It was checked with `pnpm preview:cf` on every page and the 404: no violations and the game still draws. If a new feature loads something from another origin (analytics, embeds), extend the CSP in the same change.
+
+Scripts have no `'unsafe-inline'`. The one inline script (the `js` class toggle in `src/pages/index.astro`) is allowed by its SHA-256 hash in `script-src`; bundled scripts are kept out of the HTML by `vite.build.assetsInlineLimit` in `astro.config.mjs`, so they load from `/_astro/` under `'self'`. `pnpm build` fails if a built page has an inline script whose hash is not in `_headers`, and prints the hash to add (`src/lib/csp.ts`).
+
+A file under `/_astro/` matches both the `/*` and the `/_astro/*` rule, and Cloudflare joins a header set by two rules with a comma. The `! Cache-Control` line in the `/_astro/*` block detaches the `/*` value first. After a deploy, check it: `curl -I https://erta.sh/_astro/<file>` must show only `Cache-Control: public, max-age=31536000, immutable`.
 
 ## Deliberately not done
 

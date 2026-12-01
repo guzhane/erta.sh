@@ -1,15 +1,51 @@
 // @ts-check
 
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
 import { defineConfig } from "astro/config";
+import { checkCsp } from "./src/lib/csp.ts";
+
+/**
+ * Fails the build if a built page has an inline script that the CSP in _headers does not list by hash (see src/lib/csp.ts).
+ * A missing hash would not show up until the browser blocked the script on the live site.
+ * @returns {import("astro").AstroIntegration}
+ */
+function cspCheck() {
+  return {
+    name: "csp-check",
+    hooks: {
+      "astro:build:done": ({ dir, logger }) => {
+        const root = fileURLToPath(dir);
+        const pages = readdirSync(root, { recursive: true, encoding: "utf8" })
+          .filter((file) => file.endsWith(".html"))
+          .map((file) => ({ path: file, html: readFileSync(`${root}/${file}`, "utf8") }));
+        const problems = checkCsp(readFileSync(`${root}/_headers`, "utf8"), pages);
+        if (problems.length > 0) {
+          for (const problem of problems) logger.error(problem);
+          throw new Error("The CSP in public/_headers does not match the built pages, see the csp-check lines above.");
+        }
+        logger.info(`script-src in _headers covers the inline scripts of ${pages.length} pages`);
+      },
+    },
+  };
+}
 
 // https://astro.build/config
 export default defineConfig({
   site: "https://erta.sh",
-  integrations: [mdx(), sitemap()],
+  integrations: [mdx(), sitemap(), cspCheck()],
   markdown: {
     // Shiki would paint code in many colors. Code blocks are styled in ink and cream by src/styles/page.css.
     syntaxHighlight: false,
+  },
+  vite: {
+    build: {
+      // Astro inlines small bundled scripts into the HTML. Their bytes change with every edit, so a CSP hash for them
+      // would keep going stale: keep bundled scripts in /_astro/ files, which script-src 'self' allows.
+      // Returning undefined leaves other assets (small stylesheets) on the default limit.
+      assetsInlineLimit: (file) => (file.endsWith(".js") ? false : undefined),
+    },
   },
 });
