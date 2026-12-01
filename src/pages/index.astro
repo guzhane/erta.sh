@@ -136,6 +136,18 @@ const person = {
 		--px: 4px;
 	}
 
+	/* The notched frame of the bubbles, the panels (components/Panel.astro) and the touch buttons: four hard shadows,
+	   one per side, so the corners stay empty. --frame picks its color, ink unless said otherwise. */
+	.bubble,
+	.panel,
+	.touch-button {
+		box-shadow:
+			0 calc(var(--px) * -1) 0 0 var(--frame, var(--ink)),
+			0 var(--px) 0 0 var(--frame, var(--ink)),
+			calc(var(--px) * -1) 0 0 0 var(--frame, var(--ink)),
+			var(--px) 0 0 0 var(--frame, var(--ink));
+	}
+
 	/* Without JS the page scrolls and reads top to bottom: the name, the intro, Work, Projects, Talks and the links.
 	   The canvas, touch buttons, desktop, the speech bubbles (the wanderer is a game joke) and the secret roof note are not part of it,
 	   and neither is what only a screen reader gets from the game: how to play, the focus target and the live status. */
@@ -350,11 +362,7 @@ const person = {
 		font: 35px/1 "Jersey 15", system-ui, sans-serif;
 		touch-action: none;
 		-webkit-tap-highlight-color: transparent;
-		box-shadow:
-			0 calc(var(--px) * -1) 0 0 var(--cream),
-			0 var(--px) 0 0 var(--cream),
-			calc(var(--px) * -1) 0 0 0 var(--cream),
-			var(--px) 0 0 0 var(--cream);
+		--frame: var(--cream);
 	}
 
 	/* A keyboard that reaches a button (a tablet with one attached) gets an ink ring outside the cream frame, not the
@@ -380,11 +388,7 @@ const person = {
 	.touch-button.is-down {
 		background: var(--cream);
 		color: var(--ink);
-		box-shadow:
-			0 calc(var(--px) * -1) 0 0 var(--ink),
-			0 var(--px) 0 0 var(--ink),
-			calc(var(--px) * -1) 0 0 0 var(--ink),
-			var(--px) 0 0 0 var(--ink);
+		--frame: var(--ink);
 	}
 
 	.sr-only {
@@ -407,11 +411,6 @@ const person = {
 		font-family: "Jersey 15", system-ui, sans-serif;
 		font-size: 18.75px;
 		line-height: 1.2;
-		box-shadow:
-			0 calc(var(--px) * -1) 0 0 var(--ink),
-			0 var(--px) 0 0 var(--ink),
-			calc(var(--px) * -1) 0 0 0 var(--ink),
-			var(--px) 0 0 0 var(--ink);
 	}
 
 	.js .bubble {

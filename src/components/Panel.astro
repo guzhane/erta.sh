@@ -31,7 +31,7 @@ const secret = type === "note";
 </section>
 
 <style is:global>
-	/* A cream card in the same notched ink frame as the speech bubbles. */
+	/* A cream card in the same notched ink frame as the speech bubbles (the frame itself is in pages/index.astro). */
 	.panel {
 		position: relative;
 		box-sizing: border-box;
@@ -42,11 +42,6 @@ const secret = type === "note";
 		font-family: "Jersey 15", system-ui, sans-serif;
 		font-size: 20px;
 		line-height: 1.25;
-		box-shadow:
-			0 calc(var(--px) * -1) 0 0 var(--ink),
-			0 var(--px) 0 0 var(--ink),
-			calc(var(--px) * -1) 0 0 0 var(--ink),
-			var(--px) 0 0 0 var(--ink);
 	}
 
 	.panel-body {
