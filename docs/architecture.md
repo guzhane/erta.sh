@@ -50,7 +50,10 @@ phone: the ground lifts just enough, at the cost of some sky. The character spri
 cream halo so they read over dithered scenery. Every string-grid sprite is rasterised by `render/sprite.ts`
 (`spriteToCanvas`, with an optional halo; `sprite` keeps one canvas per grid), and the procedural art draws with the
 helpers in `render/shapes.ts` and `render/dither.ts`. The HTML text uses Jersey 15 (`@fontsource/jersey-15`): unlike
-Pixelify Sans, its 5/S and C/O are distinct.
+Pixelify Sans, its 5/S and C/O are distinct. Two exceptions: the body text of the normal pages (blog, about, 404) is the
+system serif stack in `--serif` (`styles/page.css`), and the resume's body text is Inter (`@fontsource/inter`, weight 400
+only, imported by `Resume.astro`). Both fonts are self-hosted from `/_astro/`, as the CSP (`font-src 'self' data:`)
+requires.
 
 `main.ts` keeps two sizes: the window the baked layers were built for, and the window the canvas covers now. On a resize
 event a window that grew is covered at once (the canvas takes the new size, the scenes draw with the layers they have, and
@@ -162,7 +165,8 @@ get an ink frame, `pre` and `th` print ink on white) and keeps headings with wha
 writes `/rss.xml` and a sitemap.
 
 `/resume` renders `src/components/Resume.astro` (profile, jobs newest first, projects, talks, education, skills, and a CV
-download link). The component carries its own scoped two-color styles and takes a `headingLevel`, so the desktop window
+download link). Its body text is Inter, on screen and in print; headings, dates, labels and the contact row stay in
+the pixel font. The component carries its own scoped two-color styles and takes a `headingLevel`, so the desktop window
 embeds it too (the desktop's Resume window). Education and skills come from `src/data/resume.ts`; the talks, education and skills sections are left out when they have no entries. A print stylesheet drops the nav and prints black on
 white with external link URLs shown; its bullets are drawn with borders, since printing drops backgrounds. The job title
 and employer shown everywhere come from `currentJob` in `src/data/jobs.ts` (the job still running), and the name from
@@ -178,6 +182,10 @@ and employer shown everywhere come from `currentJob` in `src/data/jobs.ts` (the 
   arrow, the speech bubbles (`.stops`), the skip link, the panels' close buttons and scroll cue, the secret roof note, and the
   three game-only screen-reader elements (the how-to-play paragraph `#game-help`, `#game-focus` and `#game-status`).
   `components/StopContent.astro` is the text of a stop, shared by the panels and `/about`.
+- **Outside links in the stop panels** (a job's site, a project, the talk's event page) open in a new tab through
+  `components/ExternalLink.astro`: `target="_blank" rel="noopener"`, a 7×7 pixel arrow after the text (an inline SVG in
+  `currentColor`, hidden from screen readers and from print) and a visually hidden "(opens in a new tab)". Every other
+  link (the resume, the Elsewhere list, the Contact window) opens in place.
 - **With JS** the group headings and the Elsewhere list are `display: none`, panels and windows are dialogs, and `#game-status`
   (a polite live region) says which stop you are next to (`announcement` in `engine/interaction.ts`).
 - **Reduced motion:** no camera easing, cloud drift, zoom, iris, prompt bob, flying-pig flap or desktop arrow bob, and every

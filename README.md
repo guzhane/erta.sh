@@ -44,7 +44,7 @@ src/
   content/blog/ blog posts as MDX; the file name is the slug
   layouts/      Page.astro, the layout for normal (non-game) pages
   styles/       page.css, two-color styles for those pages; tokens.css, the two colors and the checker tile for every page
-  components/   Resume.astro (the /resume page and the desktop's Resume window), Desktop.astro and Window.astro (the retro desktop on the office computer), Panel.astro and StopContent.astro (a stop's text)
+  components/   Resume.astro (the /resume page and the desktop's Resume window), Desktop.astro and Window.astro (the retro desktop on the office computer), Panel.astro and StopContent.astro (a stop's text), ExternalLink.astro (a new-tab link with its arrow cue)
   lib/          small pure helpers (post dates and sorting, resume ordering, the CSP hash check, JSON-LD escaping)
   data/         the content: jobs, projects, talks, profile, resume extras, and the words shown in the game
   game/
