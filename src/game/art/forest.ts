@@ -3,16 +3,19 @@
 // World space, drawn once.
 
 import { FOREST_START, GROUND_Y, WANDERER_X, WORLD_W } from "../levels/outside.ts";
-import { fillTone, inked } from "../render/dither.ts";
+import { fillTone, fillToneRows, inked } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
 
 /** The backdrop starts rising this far left of FOREST_START and is full height after RAMP more pixels. */
 const WALL_LEAD = 40;
 const WALL_RAMP = 90;
 
+// The street turns into the forest over this many px, starting FOREST_START - 20.
+const FLOOR_BLEND = 40;
+
 /** How far into the forest world x is, from 0 (street) to 1 (all forest). */
 export function forestness(worldX: number): number {
-  return Math.min(1, Math.max(0, (worldX - (FOREST_START - 20)) / 40));
+  return Math.min(1, Math.max(0, (worldX - (FOREST_START - 20)) / FLOOR_BLEND));
 }
 
 /** 0 at the start of the backdrop to 1 once it is full height. */
@@ -88,20 +91,26 @@ function root(ctx: CanvasRenderingContext2D, x: number, y: number, mirror: boole
   }
 }
 
+/** The canvas x where the forest floor starts. It repaints the whole ground from there to the right. */
+export const forestFloorStart = (x0: number) => x0 + FOREST_START - 20;
+
 /**
  * The forest floor, on the ground canvas: `x0` is the canvas x of world x = 0, `top` the row of the ground line.
  * Under the trees the soil is darker (tone 6 to 4) with a lighter worn path along the top, needles on the lip and
  * roots that cross the line.
  */
 export function drawForestFloor(ctx: CanvasRenderingContext2D, x0: number, top: number, width: number, depth: number) {
-  const from = x0 + FOREST_START - 20;
-  fillTone(ctx, from, top + 2, width - from, depth - 2, (x, y) => {
-    const t = forestness(x - x0);
+  const from = forestFloorStart(x0);
+  const soil = (t: number, y: number) => {
     const street = y < top + 5 ? 6 : y < top + 30 ? 4 : 3;
     // The path: a lighter strip just under the line, shaded by the trees on either side of it.
     const forest = y < top + 8 ? 3 : y < top + 14 ? 5.5 : y < top + 34 ? 6 : 4.5;
     return street + (forest - street) * t;
-  });
+  };
+  // The street's soil blends into the forest's over FLOOR_BLEND px; from there on it is all forest, row by row.
+  const blendEnd = Math.min(width, from + FLOOR_BLEND);
+  fillTone(ctx, from, top + 2, blendEnd - from, depth - 2, (x, y) => soil(forestness(x - x0), y));
+  fillToneRows(ctx, blendEnd, top + 2, width - blendEnd, depth - 2, (y) => soil(1, y));
   ctx.fillStyle = INK;
   ctx.fillRect(from, top, width - from, 2);
   ctx.clearRect(from, 0, width - from, top);

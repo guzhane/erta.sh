@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { clampFrame } from "../engine/fixed-step.ts";
 import { OFFICE_PLAY_MAX, OFFICE_PLAY_MIN, OFFICE_START_X, OFFICE_STOPS, OFFICE_W, OFFICE_WALL } from "./office.ts";
 import { PLAY_MIN, START_X, STOPS } from "./outside.ts";
 import {
@@ -121,4 +122,41 @@ test("the iris closes to nothing, then opens, in whole steps", () => {
   for (let i = 1; i <= bottom; i++) assert.ok(seen[i] <= seen[i - 1]);
   for (let i = seen.lastIndexOf(0) + 1; i < seen.length; i++) assert.ok(seen[i] >= seen[i - 1]);
   assert.ok(TRANSITION_MS >= 300 && TRANSITION_MS <= 400);
+});
+
+// The game loop feeds stepTransition the frame time through clampFrame. Returns the iris of every frame drawn.
+function irisFrames(frameMs: (swapped: boolean) => number): { closing: number[]; opening: number[] } {
+  let state = beginTransition(sceneAt("outside"), "office", false);
+  const closing: number[] = [];
+  const opening: number[] = [];
+  while (state.transition) {
+    const swapped = state.scene === "office";
+    state = stepTransition(state, clampFrame(frameMs(swapped) / 1000) * 1000);
+    if (state.transition) (state.scene === "office" ? opening : closing).push(irisOpenness(state));
+  }
+  return { closing, opening };
+}
+
+test("a slow frame after the swap does not skip the iris opening", () => {
+  // 60 Hz until the scene swaps; building the new scene then takes 400 ms, which the next frame reports.
+  let stalled = false;
+  const { closing, opening } = irisFrames((swapped) => {
+    if (!swapped || stalled) return 1000 / 60;
+    stalled = true;
+    return 400;
+  });
+  assert.ok(closing.length >= 8, `closing frames ${closing.length}`);
+  assert.ok(opening.length >= 8, `opening frames ${opening.length}`);
+  // It opens from nearly shut: the stall did not jump it ahead.
+  assert.ok(opening[1] <= 0.5, `iris after the stall ${opening[1]}`);
+  assert.equal(opening.at(-1), 1);
+});
+
+test("at any frame rate, however slow, both halves of the iris are drawn", () => {
+  for (const ms of [8, 16, 33, 100, 1000]) {
+    const { closing, opening } = irisFrames(() => ms);
+    assert.ok(closing.length >= 3, `${ms} ms frames: closing ${closing.length}`);
+    assert.ok(opening.length >= 3, `${ms} ms frames: opening ${opening.length}`);
+    assert.ok(Math.min(...closing) < 0.5 && Math.max(...opening) > 0.5, `${ms} ms frames`);
+  }
 });

@@ -4,11 +4,10 @@
 import { jumpFall, jumpRise, palette, side, walk } from "./art/character.ts";
 import { markerHeight } from "./art/markers.ts";
 import { drawPrompt } from "./art/prompt.ts";
-import { createScenery } from "./art/scenery.ts";
 import { signpostBounds } from "./art/signpost.ts";
 import { WANDERER_H, WANDERER_HEAD_DX } from "./art/wanderer.ts";
 import { bubbleAnchor, bubblePlacement } from "./engine/bubble.ts";
-import { START_REMAINDER } from "./engine/fixed-step.ts";
+import { clampFrame, START_REMAINDER } from "./engine/fixed-step.ts";
 import {
   announcement,
   canOpen,
@@ -30,6 +29,7 @@ import {
   pauseMovementForFocus,
   updateMovementKeys,
 } from "./engine/movement.ts";
+import { frameWork } from "./engine/pause.ts";
 import { advancePlayer, clearControlIntent, createPlayer, type PlayerState } from "./engine/physics.ts";
 import { COMPUTER_SCREEN } from "./levels/office.ts";
 import {
@@ -111,8 +111,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const walking = [walkingRight, walkingRight.map(mirrored)];
   const rising = bothWays(jumpRise);
   const falling = bothWays(jumpFall);
-  const scenery = createScenery();
-  const art: Record<SceneId, SceneArt> = { outside: createOutsideArt(scenery), office: createOfficeArt() };
+  const art: Record<SceneId, SceneArt> = { outside: createOutsideArt(), office: createOfficeArt() };
   const keys = new Set<string>();
 
   let layout: Layout = { scale: 1, W: 0, H: 0, artY: 0 };
@@ -144,6 +143,9 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const touch = touchRoot ? setupTouchControls(touchRoot, open) : undefined;
 
   let sized = { w: 0, h: 0, dpr: 0 };
+  // While the game is paused (engine/pause.ts) a frame is drawn only when this is set, or when the camera moved.
+  let stale = true;
+  let drawnOffsetX = Number.NaN;
 
   function resize(force = false) {
     const dpr = window.devicePixelRatio || 1;
@@ -158,16 +160,32 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     canvas.style.height = `${(H * scale) / dpr}px`;
     ctx.imageSmoothingEnabled = false;
     const groundBand = H - (artY + level.groundY);
-    for (const scene of Object.values(art)) scene.resize(W, H, groundBand);
+    // Only the scene on screen: the layout is this level's, and the other scene is resized when its door is used.
+    art[level.id].resize(W, H, groundBand);
     // The touch buttons live in this band below the ground line (CSS pixels).
     document.documentElement.style.setProperty("--ground-band", `${Math.round((groundBand * scale) / dpr)}px`);
     cameraX = cameraForPlayer(player.x, facing, W, level.worldW, true, cameraX, 0);
+    stale = true;
   }
 
   // Screen x of world x = 0.
   function worldOffsetX() {
     return layout.W >= level.worldW ? Math.round((layout.W - level.worldW) / 2) : -Math.round(cameraX);
   }
+
+  // The bubbles' sizes, read when the browser has just laid them out (first layout, a resize, the web font arriving)
+  // and never inside a frame, where a read after a style write would force a layout.
+  const bubbleSizes = new Map<Element, { w: number; h: number }>();
+  if (typeof ResizeObserver === "function") {
+    const observer = new ResizeObserver((entries) => {
+      for (const { target } of entries) {
+        if (target instanceof HTMLElement) bubbleSizes.set(target, { w: target.offsetWidth, h: target.offsetHeight });
+      }
+    });
+    for (const bubble of bubbles) observer.observe(bubble);
+  }
+  // The last position written, so a bubble that has not moved costs no style work.
+  let placed = "";
 
   function updateBubbles(stopId: string | null, headX: number, headY: number) {
     if (stopId !== openStop) {
@@ -180,18 +198,23 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const dpr = window.devicePixelRatio || 1;
     const css = (art: number) => (art * layout.scale) / dpr;
     // The signpost's boards in screen CSS pixels (only the street has one).
-    const board = signpostBounds(worldOffsetX() + SIGNPOST_X, layout.artY + level.groundY, SIGN_RIGHT, SIGN_LEFT);
-    const sign =
-      level.id === "outside"
-        ? { left: css(board.left), right: css(board.right), top: css(board.top), bottom: css(board.bottom) }
-        : null;
+    let sign = null;
+    if (level.id === "outside") {
+      const board = signpostBounds(worldOffsetX() + SIGNPOST_X, layout.artY + level.groundY, SIGN_RIGHT, SIGN_LEFT);
+      sign = { left: css(board.left), right: css(board.right), top: css(board.top), bottom: css(board.bottom) };
+    }
+    // Measured here only until the observer's first report (or in a browser without one).
+    const size = bubbleSizes.get(bubble) ?? { w: bubble.offsetWidth, h: bubble.offsetHeight };
     const place = bubblePlacement(
       { w: window.innerWidth, h: window.innerHeight },
       { x: css(headX), y: css(headY) },
       sign,
-      { w: bubble.offsetWidth, h: bubble.offsetHeight },
+      size,
       BUBBLE_GUTTER,
     );
+    const key = `${stopId} ${place.left} ${place.top} ${place.tail}`;
+    if (key === placed) return;
+    placed = key;
     bubble.style.left = `${place.left}px`;
     bubble.style.top = `${place.top}px`;
     bubble.style.setProperty("--tail", `${place.tail}px`);
@@ -208,29 +231,48 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const direction = keyboardDirection || (touch?.direction() ?? 0);
     if (touch?.consumeJump() && !changing) jumpPressed = true;
     const previousX = player.x;
-    const advanced = advancePlayer(
-      player,
-      stepRemainder,
-      { horizontal: direction, jumpPressed, jumpHeld: jumpHeld(keys) || (touch?.jumpHeld() ?? false), dropPressed },
-      delta,
-      level.platforms,
-      { minX: level.playMin, maxX: level.playMax },
-      level.groundY,
-    );
-    player = advanced.player;
-    stepRemainder = advanced.remainder;
-    // A frame shorter than a step (screens over 120 Hz) runs none; the press waits for the next one.
-    if (advanced.steps > 0) {
+    // Behind an open panel or the desktop the game is paused: no physics, and a frame only when something changed.
+    const work = frameWork({
+      panelOpen: interaction.open !== null,
+      desktopOpen,
+      zooming: zoom !== null,
+      changingScene: sceneState.transition !== null,
+      atRest: player.grounded && player.vx === 0,
+      stale,
+    });
+    stale = false;
+    if (work === "play") {
+      const advanced = advancePlayer(
+        player,
+        stepRemainder,
+        { horizontal: direction, jumpPressed, jumpHeld: jumpHeld(keys) || (touch?.jumpHeld() ?? false), dropPressed },
+        delta,
+        level.platforms,
+        { minX: level.playMin, maxX: level.playMax },
+        level.groundY,
+      );
+      player = advanced.player;
+      stepRemainder = advanced.remainder;
+      // A frame shorter than a step (screens over 120 Hz) runs none; the press waits for the next one.
+      if (advanced.steps > 0) {
+        jumpPressed = false;
+        dropPressed = false;
+      }
+    } else {
+      // Nothing pressed while paused may fire on resume, and the steps start over from a clean phase.
       jumpPressed = false;
       dropPressed = false;
+      stepRemainder = START_REMAINDER;
     }
+    // A slow frame (the one that builds a scene, say) must not carry the iris or the zoom past frames nobody saw.
+    const animationMs = clampFrame(delta) * 1000;
     if (zoom) {
       const wasIn = zoom.dir === "in";
-      zoom = stepZoom(zoom, delta * 1000);
+      zoom = stepZoom(zoom, animationMs);
       if (!zoom && wasIn) showDesktop();
     }
     const previousScene = sceneState.scene;
-    sceneState = stepTransition(sceneState, delta * 1000);
+    sceneState = stepTransition(sceneState, animationMs);
     if (sceneState.scene !== previousScene) enterScene(sceneState.scene, previousScene);
 
     // The hint is out of the way during scene changes, the zoom and while the desktop is open.
@@ -241,6 +283,12 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
 
     cameraX = cameraForPlayer(player.x, facing, layout.W, level.worldW, reducedMotion.matches, cameraX, delta);
     const offsetX = worldOffsetX();
+    // Paused and nothing to show: the camera has settled and the last frame drawn still stands.
+    if (work === "idle" && offsetX === drawnOffsetX) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    drawnOffsetX = offsetX;
     const { artY } = layout;
 
     const view = { W: layout.W, H: layout.H, artY, offsetX, time, reducedMotion: reducedMotion.matches, player };
@@ -309,8 +357,11 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const factors = zoomFactors(max);
     const k = zoomFactor(active, factors);
     if (k === 1) return;
-    snapshot.width = W;
-    snapshot.height = H;
+    // Setting a canvas's size reallocates it, so only when the screen changed; the frame is opaque and covers the last.
+    if (snapshot.width !== W || snapshot.height !== H) {
+      snapshot.width = W;
+      snapshot.height = H;
+    }
     snapshotCtx.drawImage(canvas, 0, 0);
     const px = offsetX + COMPUTER_SCREEN.x;
     const py = artY + level.groundY - COMPUTER_SCREEN.above;
@@ -351,6 +402,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
 
   function showDesktop() {
     desktopOpen = true;
+    stale = true;
     if (desktop) {
       desktop.setAttribute("role", "dialog");
       desktop.setAttribute("aria-modal", "true");
@@ -433,6 +485,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const panel = panelFor(next.open);
     if (!panel) return;
     interaction = next;
+    stale = true;
     clearKeys();
     touch?.clear();
     panel.classList.add("is-open");

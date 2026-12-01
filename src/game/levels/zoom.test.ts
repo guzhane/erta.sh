@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { clampFrame } from "../engine/fixed-step.ts";
 import { startZoom, stepZoom, ZOOM_MS, zoomFactor, zoomFactors, zoomOrigin } from "./zoom.ts";
 
 test("zoomFactors rise by whole numbers from 1 to the top", () => {
@@ -54,4 +55,13 @@ test("zoomOrigin stays finite and whole on tiny screens and with a single step",
       }
     }
   }
+});
+
+test("slow frames, clamped as the game loop does, still show the zoom's steps", () => {
+  const factors = zoomFactors(21);
+  const seen = new Set<number>();
+  for (let zoom: ReturnType<typeof stepZoom> = startZoom("in"); zoom; zoom = stepZoom(zoom, clampFrame(1) * 1000)) {
+    seen.add(zoomFactor(zoom, factors));
+  }
+  assert.ok(seen.size >= factors.length - 1, `saw ${[...seen].join(", ")} of ${factors.join(", ")}`);
 });

@@ -33,9 +33,13 @@ export function pauseMovementForFocus(keys: Set<string>, tagName: string, conten
 }
 
 export function movementDirection(keys: ReadonlySet<string>): Direction {
-  const normalized = new Set([...keys].map((key) => key.toLowerCase()));
-  const left = normalized.has("a") || normalized.has("arrowleft");
-  const right = normalized.has("d") || normalized.has("arrowright");
+  let left = false;
+  let right = false;
+  for (const held of keys) {
+    const key = held.toLowerCase();
+    if (key === "a" || key === "arrowleft") left = true;
+    else if (key === "d" || key === "arrowright") right = true;
+  }
   return (Number(right) - Number(left)) as Direction;
 }
 

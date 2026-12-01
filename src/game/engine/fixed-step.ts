@@ -24,3 +24,11 @@ export function fixedSteps(remainder: number, deltaSeconds: number): { steps: nu
   const steps = Math.floor(time / FIXED_STEP);
   return { steps, remainder: Math.max(0, time - steps * FIXED_STEP) };
 }
+
+/**
+ * The frame time the timed animations (the door's iris, the computer zoom) may advance by: at most MAX_FRAME. A slow
+ * frame, such as the one that builds a scene behind the closed iris, then moves them one step on instead of to the end.
+ */
+export function clampFrame(deltaSeconds: number): number {
+  return Math.min(MAX_FRAME, Math.max(0, deltaSeconds));
+}

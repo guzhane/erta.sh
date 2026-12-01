@@ -11,7 +11,7 @@ import {
   CLOUDS,
   createGround,
   createLayers,
-  type createScenery,
+  createScenery,
   GROUND_LIP,
   groundMargin,
   LAYER_MARGIN,
@@ -70,38 +70,41 @@ function createStandingLayer(pad: number): HTMLCanvasElement {
   return canvas;
 }
 
-export function createOutsideArt(scenery: ReturnType<typeof createScenery>): SceneArt {
-  // Sized to the screen, so rebuilt on resize.
-  let sky = skyWash(1);
-  let ground = createGround(1);
-  let margin = LAYER_MARGIN;
+export function createOutsideArt(): SceneArt {
+  // Nothing is drawn until the first resize, so a visit that starts in the office builds the street when its door is
+  // used. After that each piece is rebuilt only when its own inputs change: coming back through the door, or a resize
+  // that keeps the width, rebuilds nothing.
+  let scenery: ReturnType<typeof createScenery> | undefined;
+  let sky: { canvas: HTMLCanvasElement; W: number } | undefined;
+  let ground: { canvas: HTMLCanvasElement; depth: number; margin: number } | undefined;
   // The parallax layers are built for a screen MAX_VIEW_W wide and rebuilt (a step wider) only for a wider one.
-  let layers = scenery.layers;
+  let layers: ReturnType<typeof createLayers> = [];
   let layersFor = MAX_VIEW_W;
-  let pad = LAYER_PAD;
-  let signLayer = createSignLayer(pad);
-  let standingLayer = createStandingLayer(pad);
+  // The world layers only change on a screen wider than the world.
+  let world: { sign: HTMLCanvasElement; standing: HTMLCanvasElement; pad: number } | undefined;
 
   return {
     resize(W, _H, groundBand) {
-      sky = skyWash(W);
-      margin = groundMargin(W);
-      ground = createGround(Math.max(8, groundBand), margin);
-      // The world layers only change on a screen wider than the world.
-      if (layerPad(W) !== pad) {
-        pad = layerPad(W);
-        signLayer = createSignLayer(pad);
-        standingLayer = createStandingLayer(pad);
+      if (!scenery) {
+        scenery = createScenery();
+        layers = scenery.layers;
       }
+      if (sky?.W !== W) sky = { canvas: skyWash(W), W };
+      const margin = groundMargin(W);
+      const depth = Math.max(8, groundBand);
+      if (ground?.depth !== depth || ground.margin !== margin) ground = { canvas: createGround(depth, margin), depth, margin };
+      const pad = layerPad(W);
+      if (world?.pad !== pad) world = { sign: createSignLayer(pad), standing: createStandingLayer(pad), pad };
       if (W > layersFor) {
         layersFor = Math.ceil(W / 256) * 256;
         layers = createLayers(layersFor);
       }
     },
     draw(ctx, { W, H, artY, offsetX, time, reducedMotion, player }) {
+      if (!scenery || !sky || !ground || !world) return;
       ctx.fillStyle = CREAM;
       ctx.fillRect(0, 0, W, H);
-      ctx.drawImage(sky, 0, 0);
+      ctx.drawImage(sky.canvas, 0, 0);
 
       // Screen-left edge in world x; parallax layers move by a fraction of it.
       const viewX = -offsetX;
@@ -116,9 +119,9 @@ export function createOutsideArt(scenery: ReturnType<typeof createScenery>): Sce
         blit(ctx, layer.canvas, Math.round(-LAYER_MARGIN - viewX * layer.speed) - layer.lead, artY, W);
       }
 
-      blit(ctx, signLayer, offsetX - pad, artY, W);
-      ctx.drawImage(ground, offsetX - margin, artY + GROUND_Y - GROUND_LIP);
-      blit(ctx, standingLayer, offsetX - pad, artY, W);
+      blit(ctx, world.sign, offsetX - world.pad, artY, W);
+      ctx.drawImage(ground.canvas, offsetX - ground.margin, artY + GROUND_Y - GROUND_LIP);
+      blit(ctx, world.standing, offsetX - world.pad, artY, W);
       drawWanderer(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
       drawCat(ctx, offsetX, artY, reducedMotion ? 0 : time, player);
     },

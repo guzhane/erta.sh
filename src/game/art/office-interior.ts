@@ -4,7 +4,7 @@
 
 import { OFFICE_GROUND_Y, OFFICE_W, OFFICE_WALL } from "../levels/office.ts";
 import { createCanvas } from "../render/canvas.ts";
-import { fillTone, inked } from "../render/dither.ts";
+import { fillTone, fillToneRows, inked } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
 import { drawText, pixelLabel, textWidth } from "../render/pixel-font.ts";
 
@@ -32,7 +32,7 @@ function shade(ctx: Ctx, x: number, y: number, w: number, h: number, tone: numbe
 // The room's shell: dithered wall with a wainscot, ink walls, ceiling and a plank floor that runs on to the screen edge.
 function shell(ctx: Ctx, floorDepth: number) {
   const inner = OFFICE_W - 2 * OFFICE_WALL;
-  fillTone(ctx, OFFICE_WALL, CEILING + OFFICE_WALL, inner, G - CEILING - OFFICE_WALL, (_x, y) => (y > G - 40 ? 4 : 2));
+  fillToneRows(ctx, OFFICE_WALL, CEILING + OFFICE_WALL, inner, G - CEILING - OFFICE_WALL, (y) => (y > G - 40 ? 4 : 2));
   rect(ctx, INK, OFFICE_WALL, G - 41, inner, 1);
   rect(ctx, INK, OFFICE_WALL, G - 39, inner, 1);
   // Soft shade in the right-hand corner, away from the window.
@@ -48,7 +48,7 @@ function shell(ctx: Ctx, floorDepth: number) {
   rect(ctx, INK, 0, CEILING, OFFICE_WALL, G - CEILING + floorDepth);
   rect(ctx, INK, OFFICE_W - OFFICE_WALL, CEILING, OFFICE_WALL, G - CEILING + floorDepth);
   // Floor: a dithered band under a 2px ink edge, with plank seams.
-  fillTone(ctx, OFFICE_WALL, G + 2, inner, floorDepth - 2, (_x, y) => (y < G + 14 ? 6 : 4));
+  fillToneRows(ctx, OFFICE_WALL, G + 2, inner, floorDepth - 2, (y) => (y < G + 14 ? 6 : 4));
   rect(ctx, INK, OFFICE_WALL, G, inner, 2);
   for (let y = G + 8; y < G + floorDepth; y += 9)
     for (let x = OFFICE_WALL + (Math.floor(y / 9) % 2 ? 8 : 24); x < OFFICE_W - OFFICE_WALL; x += 32) rect(ctx, INK, x, y, 12, 1);
@@ -278,6 +278,6 @@ export function createOfficeRoom(exitLabel: string, floorDepth: number): HTMLCan
 /** A tile of dark dither that fills the screen around the room. */
 export function createBackdrop(width: number, height: number): HTMLCanvasElement {
   const { canvas, ctx } = createCanvas(width + 8, height);
-  fillTone(ctx, 0, 0, width + 8, height, () => 6);
+  fillToneRows(ctx, 0, 0, width + 8, height, () => 6);
   return canvas;
 }
