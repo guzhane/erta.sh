@@ -1,3 +1,4 @@
+import { FIXED_STEP, fixedSteps } from "./fixed-step.ts";
 import type { Direction } from "./movement.ts";
 
 export type Platform = {
@@ -34,7 +35,8 @@ export const DEFAULT_PHYSICS = {
   groundDeceleration: 700,
   airAcceleration: 300,
   gravity: 360,
-  jumpVelocity: -165,
+  // Tuned for FIXED_STEP: with 120 steps a second, -166.5 peaks at 39.2 px, where -165 did with 60 Hz frames.
+  jumpVelocity: -166.5,
   maxFallSpeed: 220,
   coyoteTime: 0.1,
   jumpBufferTime: 0.12,
@@ -63,6 +65,7 @@ function moveToward(value: number, target: number, amount: number): number {
   return value;
 }
 
+/** One simulation step. The game calls it through advancePlayer, always with FIXED_STEP. */
 export function stepPlayer(
   state: PlayerState,
   input: PhysicsInput,
@@ -90,12 +93,15 @@ export function stepPlayer(
   }
 
   const acceleration = grounded ? DEFAULT_PHYSICS.groundAcceleration : DEFAULT_PHYSICS.airAcceleration;
-  const vx = input.horizontal
+  const wantedVx = input.horizontal
     ? moveToward(state.vx, input.horizontal * DEFAULT_PHYSICS.maxSpeed, acceleration * dt)
     : grounded
       ? moveToward(state.vx, 0, DEFAULT_PHYSICS.groundDeceleration * dt)
       : state.vx;
-  const x = Math.min(bounds.maxX, Math.max(bounds.minX, state.x + vx * dt));
+  const wantedX = state.x + wantedVx * dt;
+  const x = Math.min(bounds.maxX, Math.max(bounds.minX, wantedX));
+  // Pushing into a world bound leaves no speed: the hero stands there, and turning around starts from rest.
+  const vx = (wantedX > bounds.maxX && wantedVx > 0) || (wantedX < bounds.minX && wantedVx < 0) ? 0 : wantedVx;
 
   if (grounded && supportId && supportId !== "ground") {
     const support = _platforms.find((platform) => platform.id === supportId);
@@ -183,6 +189,28 @@ export function stepPlayer(
     dropRemaining,
     jumpCutApplied,
   };
+}
+
+/**
+ * Advances the player by the real time a frame took, in whole fixed steps (engine/fixed-step.ts). Pass the returned
+ * remainder back in next frame. A press (jump, drop) goes to the first step only; when `steps` is 0 nothing ran, and
+ * the caller keeps the press for the next frame.
+ */
+export function advancePlayer(
+  state: PlayerState,
+  remainder: number,
+  input: PhysicsInput,
+  deltaSeconds: number,
+  platforms: readonly Platform[],
+  bounds: { minX: number; maxX: number },
+  groundY: number = DEFAULT_PHYSICS.groundY,
+): { player: PlayerState; remainder: number; steps: number } {
+  const tick = fixedSteps(remainder, deltaSeconds);
+  const held = { ...input, jumpPressed: false, dropPressed: false };
+  let player = state;
+  for (let i = 0; i < tick.steps; i++)
+    player = stepPlayer(player, i === 0 ? input : held, FIXED_STEP, platforms, bounds, groundY);
+  return { player, remainder: tick.remainder, steps: tick.steps };
 }
 
 export function clearControlIntent(keys: Set<string>, state: PlayerState): PlayerState {

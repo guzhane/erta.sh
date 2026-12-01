@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   activeStop,
+  CAMERA_RATE,
   cameraForPlayer,
   isDropKey,
   isGameKey,
@@ -34,19 +35,54 @@ test("movementDirection cancels opposing controls and resumes the held side", ()
 });
 
 test("cameraForPlayer clamps to both world edges", () => {
-  assert.equal(cameraForPlayer(5, -1, 100, 500, true, 200), 0);
-  assert.equal(cameraForPlayer(495, 1, 100, 500, true, 0), 400);
-  assert.equal(cameraForPlayer(50, 1, 600, 500, true, 0), 0);
+  assert.equal(cameraForPlayer(5, -1, 100, 500, true, 200, 0), 0);
+  assert.equal(cameraForPlayer(495, 1, 100, 500, true, 0, 0), 400);
+  assert.equal(cameraForPlayer(50, 1, 600, 500, true, 0, 0), 0);
 });
 
 test("cameraForPlayer looks twenty four pixels ahead", () => {
-  assert.equal(cameraForPlayer(250, 1, 100, 500, true, 0), 224);
-  assert.equal(cameraForPlayer(250, -1, 100, 500, true, 0), 176);
+  assert.equal(cameraForPlayer(250, 1, 100, 500, true, 0, 0), 224);
+  assert.equal(cameraForPlayer(250, -1, 100, 500, true, 0, 0), 176);
 });
 
-test("cameraForPlayer eases twelve percent unless motion is reduced", () => {
-  assert.equal(cameraForPlayer(250, 1, 100, 500, false, 100), 114.88);
-  assert.equal(cameraForPlayer(250, 1, 100, 500, true, 100), 224);
+test("cameraForPlayer jumps straight to the target when motion is reduced", () => {
+  assert.equal(cameraForPlayer(250, 1, 100, 500, true, 100, 1 / 60), 224);
+  assert.equal(cameraForPlayer(250, 1, 100, 500, true, 100, 0), 224);
+});
+
+test("cameraForPlayer keeps its 60 Hz feel: about twelve percent of the gap per sixtieth of a second", () => {
+  assert.ok(Math.abs(cameraForPlayer(250, 1, 100, 500, false, 100, 1 / 60) - 114.88) < 1e-9);
+  assert.equal(cameraForPlayer(250, 1, 100, 500, false, 100, 0), 100);
+});
+
+// Follows a standing player from a 1000 px gap; returns the camera after `seconds` and when 90% of the gap had closed.
+function settle(hz: number, seconds = 1) {
+  let camera = 0;
+  let settledAt = Number.NaN;
+  for (let frame = 1; frame <= seconds * hz; frame++) {
+    camera = cameraForPlayer(1076, 1, 200, 5000, false, camera, 1 / hz);
+    if (Number.isNaN(settledAt) && camera >= 900) settledAt = frame / hz;
+  }
+  return { camera, settledAt };
+}
+
+test("cameraForPlayer closes the same share of a gap in the same time at any frame rate", () => {
+  const at60 = settle(60, 0.2).camera;
+  for (const hz of [30, 120, 240]) assert.ok(Math.abs(settle(hz, 0.2).camera - at60) < 1e-6, `${hz} Hz`);
+});
+
+test("cameraForPlayer settles 90% of a gap in 0.3 s, to within a frame, at 30, 60, 120 and 240 Hz", () => {
+  const exact = Math.log(10) / CAMERA_RATE;
+  assert.ok(Math.abs(exact - 0.3) < 0.001);
+  for (const hz of [30, 60, 120, 240]) {
+    const { settledAt } = settle(hz);
+    assert.ok(settledAt >= exact && settledAt < exact + 1 / hz, `${hz} Hz settled at ${settledAt}`);
+  }
+});
+
+test("cameraForPlayer survives a long pause without overshooting", () => {
+  assert.ok(Math.abs(cameraForPlayer(250, 1, 100, 500, false, 100, 30) - 224) < 1e-6);
+  assert.equal(cameraForPlayer(250, 1, 100, 500, false, 100, -1), 100);
 });
 
 test("game key classifiers cover jump and drop controls", () => {
