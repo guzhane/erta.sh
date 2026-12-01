@@ -141,6 +141,11 @@ const person = {
 		height: auto;
 	}
 
+	/* The game page never scrolls (see `html, body` below), so the document itself has to be let go too, not only the body. */
+	html:not(.js) {
+		overflow: visible;
+	}
+
 	html:not(.js) #scene,
 	html:not(.js) .controls,
 	html:not(.js) .touch,
