@@ -22,3 +22,6 @@ docs/tickets/
 
 # agent worktrees
 .claude/worktrees/
+
+# wrangler dev state (pnpm preview:cf)
+.wrangler/
