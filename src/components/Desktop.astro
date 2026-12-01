@@ -21,7 +21,7 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
   <header class="menubar">
     <span class="menu-label">erta.sh</span>
     <span class="menu-spacer"></span>
-    <time class="clock" id="desktop-clock" aria-label="Local time">--:--</time>
+    <span class="clock"><span class="sr-only">Local time </span><time id="desktop-clock">--:--</time></span>
     <button class="shutdown" type="button" id="desktop-shutdown">Shut down</button>
   </header>
 
@@ -85,7 +85,7 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
             ))
           }
         </ul>
-        <h3>{contactNote.heading}</h3>
+        <h2>{contactNote.heading}</h2>
         {contactNote.lines.map((line) => <p>{line}</p>)}
       </div>
     </Window>
@@ -295,7 +295,7 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
 
   /* Contact window */
 
-  .desktop .contact-win h3 {
+  .desktop .contact-win h2 {
     margin: 1.25em 0 0.4em;
     font-size: 1.5rem;
   }
@@ -406,14 +406,6 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
       grid-template-columns: repeat(4, 1fr);
     }
   }
-
-  /* Steps only: nothing fades. */
-  @media (prefers-reduced-motion: no-preference) {
-    .desktop .icon,
-    .desktop .copy {
-      transition: none;
-    }
-  }
 </style>
 
 <script>
@@ -463,14 +455,21 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
       }
     });
 
-    // Windows
-    const show = (id: string, opener: HTMLElement | null) => {
+    // Windows. An open window is modal (it says aria-modal): the rest of the desktop, the menu bar and the icons, is
+    // inert, so Tab, clicks and screen readers stay inside it. Esc or its close box closes it.
+    const windowsBox = root.querySelector(".windows");
+    const setModal = (on: boolean) => {
+      for (const part of root.children) {
+        if (part !== windowsBox && part instanceof HTMLElement) part.inert = on;
+      }
+    };
+    const show =(id: string, opener: HTMLElement | null) => {
       const win = document.getElementById(id);
       if (!win) return;
       if (state.open) document.getElementById(state.open)?.setAttribute("hidden", "");
       state = openWindow(state, id, opener?.id ?? null);
       win.removeAttribute("hidden");
-      iconBox.inert = true;
+      setModal(true);
       win.scrollTop = 0;
       win.querySelector(".body")?.scrollTo(0, 0);
       win.focus();
@@ -480,7 +479,7 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
       document.getElementById(state.open)?.setAttribute("hidden", "");
       const opener = state.opener ? document.getElementById(state.opener) : null;
       state = closeWindow(state);
-      iconBox.inert = false;
+      setModal(false);
       const i = opener ? icons.indexOf(opener) : -1;
       focusIcon(i >= 0 ? i : 0);
     };
@@ -501,7 +500,7 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
     root.addEventListener("desktop:show", () => {
       if (state.open) document.getElementById(state.open)?.setAttribute("hidden", "");
       state = closedState;
-      iconBox.inert = false;
+      setModal(false);
       focusIcon(0);
       startClock();
     });
