@@ -84,7 +84,7 @@ the platforms; `PILES` in `levels/outside.ts` places the stepping crates (`art/c
 reached by jumping only. No stop uses this today (the roof note that did was removed); the engine keeps it, tested. A
 stop can also set `promptX` to draw its prompt somewhere other than its centre (the office computer). A ground stop can list
 platform heights it is also usable from (`alsoAt`: the talks stage's deck and podium), so its prompt stays when you jump
-up onto its art. `art/secrets.ts` draws the crates and Miso, the cat on the Reyz roof: she wakes when you land
+up onto its art. `art/secrets.ts` draws the crates and Miso, the grey Scottish fold on the Reyz roof: she wakes when you land
 beside her and says hello in a speech bubble (`cat` in `src/data/secrets.ts`, placed by `catSpeaking`). The Yöneliş gable
 is walkable: its ledges are nested steps derived from the roof's own shape (`buildingLedges` in `art/buildings.ts`).
 `?y=<height above ground>` (with `?x=`) starts the player on the platform at that x nearest the height, for screenshots.

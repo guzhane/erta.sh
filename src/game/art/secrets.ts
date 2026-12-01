@@ -3,44 +3,74 @@
 
 import type { Platform } from "../engine/physics.ts";
 import { PILES, PLATFORMS } from "../levels/outside.ts";
+import { inked } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
 import { sprite } from "../render/sprite.ts";
 import { drawPile } from "./crates.ts";
 
 const palette = { K: INK, e: CREAM };
 
-// Miso, a black cat in profile, facing left, 15x8, lying on the roof line.
-const CAT_ASLEEP = [
-  "..K...K........",
-  "..KKKKK........",
-  ".KKKKKKKKKK....",
-  ".KKeeKKKKKKKK..",
-  "KKKKKKKKKKKKKK.",
-  "KKKKKKKKKKKKKKK",
-  "KKKKKKKKKKKKKKK",
-  ".KKKKKKKKKKKKK.",
-];
-const CAT_AWAKE_A = [
-  "..K...K........",
-  "..KKKKK........",
-  ".KeKKKeKKKK....",
-  ".KKKKKKKKKKK...",
-  "KKKKKKKKKKKKKK.",
-  "KKKKKKKKKKKKKKK",
-  "KKKKKKKKKKKKKKK",
-  ".KKKKKKKKKKKKK.",
-];
-// Same cat with the tail up.
-const CAT_AWAKE_B = [
-  "..K...K.......K",
-  "..KKKKK......KK",
-  ".KeKKKeKKKK..K.",
-  ".KKKKKKKKKKKKK.",
-  "KKKKKKKKKKKKKK.",
-  "KKKKKKKKKKKKKKK",
-  "KKKKKKKKKKKKKKK",
-  ".KKKKKKKKKKKKK.",
-];
+// Fills coat placeholders in a sprite mask with ordered Bayer dither (`g` lit grey, `s` shaded back/rump),
+// keeping outlines (`K`), eyes (`e`), and transparency (`.`) untouched.
+const COAT_TONE = 8;
+const SHADE_TONE = 10;
+function ditherCat(mask: readonly string[]): string[] {
+  return mask.map((row, y) =>
+    [...row]
+      .map((ch, x) => {
+        if (ch === "g") return inked(x, y, COAT_TONE) ? "K" : "e";
+        if (ch === "s") return inked(x, y, SHADE_TONE) ? "K" : "e";
+        return ch;
+      })
+      .join(""),
+  );
+}
+
+// Miso, a grey Scottish fold facing left, 20x12, lying on the roof line: round crown with folded-flat ears,
+// dithered grey coat inside a 1px ink outline, and big cream eyes when awake (closed dark lines when asleep).
+const CAT_ASLEEP = ditherCat([
+  "...KKKKK............",
+  ".KKgggggKK..........",
+  "KgKgggggKgK.........",
+  "KKgggggggKK.........",
+  "KgggggggggK.........",
+  "KggggggggggKKKKK....",
+  "KeKKegeKKeKgggssKK..",
+  ".KgeeKeegKgggssssK..",
+  ".KggggggKssssssssK..",
+  "..KKKKKKsssssssssKK.",
+  ".KggggggssssssssssKK",
+  ".KKKKKKKKKKKKKKKKKKK",
+]);
+const CAT_AWAKE_A = ditherCat([
+  "...KKKKK............",
+  ".KKgggggKK..........",
+  "KgKgggggKgK.........",
+  "KKgggggggKK.........",
+  "KKKggggKKgK.........",
+  "KeeKggKeeKgKKKKK....",
+  "KeeKggKeeKggggssKK..",
+  ".KKggKgKKggggssssK..",
+  ".KggggggKssssssssK..",
+  "..KKKKKKsssssssssKK.",
+  ".KggggggssssssssssKK",
+  ".KKKKKKKKKKKKKKKKKKK",
+]);
+// Same cat with the tail flicked up.
+const CAT_AWAKE_B = ditherCat([
+  "...KKKKK............",
+  ".KKgggggKK.....KK...",
+  "KgKgggggKgK.....KK..",
+  "KKgggggggKK......KK.",
+  "KKKggggKKgK.......K.",
+  "KeeKggKeeKgKKKKK..K.",
+  "KeeKggKeeKggggssKK.K",
+  ".KKggKgKKggggssssKKK",
+  ".KggggggKssssssssK..",
+  "..KKKKKKsssssssssK..",
+  ".KggggggsssssssssK..",
+  ".KKKKKKKKKKKKKKKKK..",
+]);
 // A tiny "z" over the sleeper, every other beat.
 const Z = ["KKK", "..K", ".K.", "KKK"];
 
@@ -55,7 +85,9 @@ export function catFrame(time: number, awake: boolean): CatFrame {
   return Math.floor(time / 1.2) % 2 === 0 ? "asleep" : "asleep-z";
 }
 
-const CAT_W = 15;
+const CAT_W = CAT_ASLEEP[0].length;
+// Horizontal offset from Miso's sprite left edge to the middle of her head (for bubble and ear placement).
+const CAT_HEAD_DX = 5;
 /** From the Reyz roof's left end to the cat's centre. */
 export const CAT_OFFSET = 50;
 const WAKE_DISTANCE = 40;
@@ -80,7 +112,9 @@ const BUBBLE_CLEARANCE = 34;
 /** Where the cat's bubble points while she is awake: over her head, clear of the hero. Undefined while she sleeps. */
 export function catSpeaking(player: { x: number; supportId: string | null }): { x: number; y: number } | undefined {
   const spot = CAT_SPOT;
-  return spot && catAwake(player, spot) ? { x: Math.round(spot.x - CAT_W / 2) + 4, y: spot.y - BUBBLE_CLEARANCE } : undefined;
+  return spot && catAwake(player, spot)
+    ? { x: Math.round(spot.x - CAT_W / 2) + CAT_HEAD_DX, y: spot.y - BUBBLE_CLEARANCE }
+    : undefined;
 }
 
 /** The cat's box in world pixels (the speech bubble keeps clear of it), or undefined if the Reyz roof is missing. */
