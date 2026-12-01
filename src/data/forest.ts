@@ -1,5 +1,5 @@
 // The old warrior who sits on the fallen log at the end of the forest: a game joke, so it appears in his speech bubble
-// only (not in /about or the no-JS page). DRAFT copy for Oguzhan to sign off.
+// only (not in /about or the no-JS page).
 
 export const wanderer = {
   id: "wanderer",

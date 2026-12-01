@@ -1,5 +1,4 @@
 // Short words the game shows: the signpost boards, the stops' names and what a screen reader hears at a stop.
-// Draft labels, to agree with Oguzhan.
 
 export const signLabels = { right: "WORK", left: "OFFICE" } as const;
 

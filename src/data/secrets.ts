@@ -1,4 +1,4 @@
-// Small secrets for people who climb the roofs. Draft copy, to agree with Oguzhan.
+// Small secrets for people who climb the roofs.
 
 export const roofNote = {
   id: "roof-note",

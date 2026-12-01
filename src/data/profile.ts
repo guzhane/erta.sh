@@ -16,7 +16,6 @@ export const profile = {
   summary:
     "Product-minded AI and frontend engineer with 5+ years of shipping user-facing web apps, design systems and AI-native developer tools. I take ambiguous 0-to-1 work from design to production.",
   // Meta descriptions, one per page so search results do not repeat or cut off the summary. Keep each under 155 characters.
-  // DRAFT copy written from the facts in src/data: Oguzhan still has to sign off (ticket 27).
   descriptions: {
     home: `${name}, ${title} in Istanbul. His portfolio is a two-color pixel-art platformer: walk past his work, projects and talks, then visit the office.`,
     about: `About ${name}, an AI and frontend engineer with 5+ years of shipping web apps, design systems and AI developer tools. His work, projects and talks.`,
