@@ -2,8 +2,9 @@
 // Injectable dependencies (`env`, `deps`) keep every branch testable offline in `node --test`.
 
 import { MISO_MAX_QUESTION_LENGTH, miso } from "../src/data/secrets.ts";
-import { askGemini } from "./gemini.ts";
-import type { WorkerDeps, WorkerEnv } from "./types.ts";
+import { countQuestionsToday, logQuestion, type MisoQuestionLogEntry, parseDailyCap } from "./db.ts";
+import { askGemini, resolveGeminiModel } from "./gemini.ts";
+import type { D1DatabaseBinding, WorkerDeps, WorkerEnv, WorkerExecutionContext } from "./types.ts";
 
 export const MISO_ENDPOINT_PATH = "/api/miso";
 export const MISO_MAX_BODY_BYTES = 2048;
@@ -117,7 +118,21 @@ function parseQuestionBody(rawBody: string): QuestionParseResult {
   return { ok: true, question };
 }
 
-async function handleMisoRequest(request: Request, env: WorkerEnv, deps: WorkerDeps): Promise<Response> {
+function scheduleLog(db: D1DatabaseBinding, entry: MisoQuestionLogEntry, ctx?: WorkerExecutionContext): Promise<void> {
+  const writePromise = logQuestion(db, entry).catch(() => {});
+  if (ctx) {
+    ctx.waitUntil(writePromise);
+    return Promise.resolve();
+  }
+  return writePromise;
+}
+
+async function handleMisoRequest(
+  request: Request,
+  env: WorkerEnv,
+  deps: WorkerDeps,
+  ctx?: WorkerExecutionContext,
+): Promise<Response> {
   if (request.method !== "POST") {
     return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "POST" });
   }
@@ -170,23 +185,82 @@ async function handleMisoRequest(request: Request, env: WorkerEnv, deps: WorkerD
     });
   }
 
+  const db = env.MISO_DB;
+  if (!db) {
+    return jsonResponse({ reason: "upstream", error: miso.canned.napping }, 503);
+  }
+
+  const dailyCap = parseDailyCap(env.MISO_DAILY_CAP);
+  if (dailyCap === null) {
+    return jsonResponse({ reason: "upstream", error: miso.canned.napping }, 503);
+  }
+
+  const now = (deps.now ?? (() => new Date()))();
+  let countToday = 0;
+  try {
+    countToday = await countQuestionsToday(db, now);
+  } catch {
+    return jsonResponse({ reason: "upstream", error: miso.canned.napping }, 503);
+  }
+
+  if (countToday >= dailyCap) {
+    return jsonResponse({ reason: "cap", error: miso.canned.cap }, 429);
+  }
+
+  const askedAt = now.toISOString();
+  const fallbackModel = resolveGeminiModel(env);
   const responder = deps.askMiso ?? askGemini;
   try {
     const reply = await responder(parsedQuestion.question, env);
-    const payload: Record<string, unknown> =
-      reply.action && reply.action.type !== "none" ? { answer: reply.answer, action: reply.action } : { answer: reply.answer };
+    const action = reply.action && reply.action.type !== "none" ? reply.action : null;
+    const payload: Record<string, unknown> = action ? { answer: reply.answer, action } : { answer: reply.answer };
+
+    await scheduleLog(
+      db,
+      {
+        askedAt,
+        question: parsedQuestion.question,
+        answer: reply.answer,
+        action: action ? JSON.stringify(action) : null,
+        model: reply.meta?.model ?? fallbackModel,
+        inputTokens: reply.meta?.inputTokens ?? null,
+        outputTokens: reply.meta?.outputTokens ?? null,
+        ok: 1,
+      },
+      ctx,
+    );
+
     return jsonResponse(payload, 200);
   } catch {
+    await scheduleLog(
+      db,
+      {
+        askedAt,
+        question: parsedQuestion.question,
+        answer: null,
+        action: null,
+        model: fallbackModel,
+        inputTokens: null,
+        outputTokens: null,
+        ok: 0,
+      },
+      ctx,
+    );
     return jsonResponse({ reason: "upstream", error: miso.canned.napping }, 503);
   }
 }
 
 /** Routes `/api/*` requests to Worker handlers and delegates everything else to static assets (`ASSETS`). */
-export async function handleRequest(request: Request, env: WorkerEnv, deps: WorkerDeps = {}): Promise<Response> {
+export async function handleRequest(
+  request: Request,
+  env: WorkerEnv,
+  deps: WorkerDeps = {},
+  ctx?: WorkerExecutionContext,
+): Promise<Response> {
   const { pathname } = new URL(request.url);
 
   if (pathname === MISO_ENDPOINT_PATH) {
-    return handleMisoRequest(request, env, deps);
+    return handleMisoRequest(request, env, deps, ctx);
   }
 
   if (isApiPath(pathname)) {

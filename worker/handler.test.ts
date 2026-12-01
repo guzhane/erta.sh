@@ -4,23 +4,58 @@ import { MISO_MAX_QUESTION_LENGTH, miso } from "../src/data/secrets.ts";
 import { mapMisoResponse } from "../src/game/miso-client.ts";
 import { handleRequest, MISO_MAX_BODY_BYTES } from "./handler.ts";
 import worker from "./index.ts";
-import type { AssetsBinding, RateLimitBinding, RateLimitOptions, WorkerEnv } from "./types.ts";
+import type {
+  AssetsBinding,
+  D1DatabaseBinding,
+  D1PreparedStatementBinding,
+  RateLimitBinding,
+  RateLimitOptions,
+  WorkerEnv,
+  WorkerExecutionContext,
+} from "./types.ts";
+
+interface LoggedQuestionRow {
+  asked_at: string;
+  question: string;
+  answer: string | null;
+  action: string | null;
+  model: string;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  ok: number;
+}
+
+interface RecordedDbQuery {
+  sql: string;
+  bindings: unknown[];
+}
 
 function createTestEnv(
   overrides: {
     enabled?: string;
+    dailyCap?: string;
+    model?: string;
     googleAiStudioApiKey?: string;
     rateLimit?: (options: RateLimitOptions) => Promise<{ success: boolean }>;
     assetsFetch?: AssetsBinding["fetch"];
     omitRateLimit?: boolean;
+    omitDb?: boolean;
+    initialRows?: LoggedQuestionRow[];
+    countOverride?: () => Promise<number>;
+    insertError?: Error;
+    pruneError?: Error;
   } = {},
 ): {
   env: WorkerEnv;
   rateLimitCalls: RateLimitOptions[];
   assetsCalls: Request[];
+  dbRows: LoggedQuestionRow[];
+  dbQueries: RecordedDbQuery[];
 } {
   const rateLimitCalls: RateLimitOptions[] = [];
   const assetsCalls: Request[] = [];
+  const dbRows: LoggedQuestionRow[] = [...(overrides.initialRows ?? [])];
+  const dbQueries: RecordedDbQuery[] = [];
 
   const limiter: RateLimitBinding = {
     async limit(options) {
@@ -39,14 +74,79 @@ function createTestEnv(
     },
   };
 
+  const db: D1DatabaseBinding = {
+    prepare(sql: string): D1PreparedStatementBinding {
+      const recorded: RecordedDbQuery = { sql, bindings: [] };
+      const stmt: D1PreparedStatementBinding = {
+        bind(...values: unknown[]) {
+          recorded.bindings = values;
+          return stmt;
+        },
+        async first<T = Record<string, unknown>>() {
+          dbQueries.push(recorded);
+          if (sql.startsWith("SELECT COUNT(*)")) {
+            if (overrides.countOverride) {
+              return { count: await overrides.countOverride() } as T;
+            }
+            const dayStart = String(recorded.bindings[0]);
+            const count = dbRows.filter((row) => row.asked_at >= dayStart).length;
+            return { count } as T;
+          }
+          return null;
+        },
+        async run() {
+          dbQueries.push(recorded);
+          if (sql.startsWith("INSERT INTO questions")) {
+            if (overrides.insertError) throw overrides.insertError;
+            const [asked_at, question, answer, action, model, input_tokens, output_tokens, ok] = recorded.bindings;
+            dbRows.push({
+              asked_at: asked_at as string,
+              question: question as string,
+              answer: answer as string | null,
+              action: action as string | null,
+              model: model as string,
+              input_tokens: input_tokens as number | null,
+              output_tokens: output_tokens as number | null,
+              ok: ok as number,
+            });
+          } else if (sql.startsWith("DELETE FROM questions")) {
+            if (overrides.pruneError) throw overrides.pruneError;
+            const cutoff = String(recorded.bindings[0]);
+            for (let i = dbRows.length - 1; i >= 0; i -= 1) {
+              if (dbRows[i].asked_at < cutoff) {
+                dbRows.splice(i, 1);
+              }
+            }
+          }
+          return { success: true };
+        },
+      };
+      return stmt;
+    },
+  };
+
   const env: WorkerEnv = {
     ASSETS: assets,
     MISO_RATE_LIMIT: overrides.omitRateLimit ? (undefined as unknown as RateLimitBinding) : limiter,
+    ...(overrides.omitDb ? {} : { MISO_DB: db }),
     MISO_ENABLED: overrides.enabled ?? "true",
+    ...(overrides.dailyCap !== undefined ? { MISO_DAILY_CAP: overrides.dailyCap } : {}),
+    ...(overrides.model !== undefined ? { MISO_MODEL: overrides.model } : {}),
     ...(overrides.googleAiStudioApiKey !== undefined ? { GOOGLE_AI_STUDIO_API_KEY: overrides.googleAiStudioApiKey } : {}),
   };
 
-  return { env, rateLimitCalls, assetsCalls };
+  return { env, rateLimitCalls, assetsCalls, dbRows, dbQueries };
+}
+
+function createMockCtx(): { ctx: WorkerExecutionContext; waitUntilPromises: Promise<unknown>[] } {
+  const waitUntilPromises: Promise<unknown>[] = [];
+  const ctx: WorkerExecutionContext = {
+    waitUntil(promise) {
+      waitUntilPromises.push(promise);
+    },
+    passThroughOnException() {},
+  };
+  return { ctx, waitUntilPromises };
 }
 
 function makeMisoRequest(
@@ -368,8 +468,9 @@ test("rate limit uses CF-Connecting-IP (or anonymous fallback), never logs heade
 
 test("POST /api/miso without GOOGLE_AI_STUDIO_API_KEY returns 503 napping response offline via worker.fetch", async () => {
   for (const googleAiStudioApiKey of [undefined, "", "   \t  "]) {
-    const { env, rateLimitCalls, assetsCalls } = createTestEnv({ googleAiStudioApiKey });
-    const res = await worker.fetch(makeMisoRequest(JSON.stringify({ question: "What is Pinlet?" })), env);
+    const { env, rateLimitCalls, assetsCalls, dbRows } = createTestEnv({ googleAiStudioApiKey });
+    const { ctx, waitUntilPromises } = createMockCtx();
+    const res = await worker.fetch(makeMisoRequest(JSON.stringify({ question: "What is Pinlet?" })), env, ctx);
     assert.equal(res.status, 503);
     const body = await readJson(res);
     assert.deepEqual(body, { reason: "upstream", error: miso.canned.napping });
@@ -380,6 +481,10 @@ test("POST /api/miso without GOOGLE_AI_STUDIO_API_KEY returns 503 napping respon
     });
     assert.equal(rateLimitCalls.length, 1);
     assert.equal(assetsCalls.length, 0);
+    assert.equal(waitUntilPromises.length, 1);
+    await Promise.all(waitUntilPromises);
+    assert.equal(dbRows.length, 1);
+    assert.equal(dbRows[0].ok, 0);
   }
 });
 
@@ -462,5 +567,303 @@ test("non-/api/* paths delegate directly to ASSETS.fetch", async () => {
     assert.equal(assetsCalls.length, 1);
     assert.equal(assetsCalls[0].url, url);
     assert.equal(rateLimitCalls.length, 0);
+  }
+});
+
+test("missing MISO_DB, throwing countQuestionsToday, and invalid MISO_DAILY_CAP fail closed with 503 without calling Gemini", async () => {
+  let askCalls = 0;
+  const askMiso = async () => {
+    askCalls += 1;
+    return { answer: "should not run" };
+  };
+
+  {
+    const { env } = createTestEnv({ omitDb: true });
+    const res = await handleRequest(makeMisoRequest(JSON.stringify({ question: "Hi?" })), env, { askMiso });
+    assert.equal(res.status, 503);
+    assert.deepEqual(await readJson(res), { reason: "upstream", error: miso.canned.napping });
+  }
+
+  {
+    const { env } = createTestEnv({
+      countOverride: async () => {
+        throw new Error("d1 outage");
+      },
+    });
+    const res = await handleRequest(makeMisoRequest(JSON.stringify({ question: "Hi?" })), env, { askMiso });
+    assert.equal(res.status, 503);
+    assert.deepEqual(await readJson(res), { reason: "upstream", error: miso.canned.napping });
+  }
+
+  for (const dailyCap of ["-1", "12.5", "not-a-number"]) {
+    const { env } = createTestEnv({ dailyCap });
+    const res = await handleRequest(makeMisoRequest(JSON.stringify({ question: "Hi?" })), env, { askMiso });
+    assert.equal(res.status, 503);
+    assert.deepEqual(await readJson(res), { reason: "upstream", error: miso.canned.napping });
+  }
+
+  assert.equal(askCalls, 0);
+});
+
+test("UTC daily cap returns 429 cap without calling Gemini and resets after UTC midnight", async () => {
+  let askCalls = 0;
+  const askMiso = async () => {
+    askCalls += 1;
+    return {
+      answer: "Mrrp. Checked.",
+      meta: { model: "gemini-3.5-flash-lite", inputTokens: 100, outputTokens: 20 },
+    };
+  };
+
+  // Cap of 1 allows the first question, rejects the second on the same UTC day, and allows again after UTC midnight.
+  {
+    let clock = new Date("2026-12-01T23:58:00.000Z");
+    const { env, dbRows } = createTestEnv({ dailyCap: "1" });
+    const deps = { askMiso, now: () => clock };
+
+    const first = await handleRequest(makeMisoRequest(JSON.stringify({ question: "First?" })), env, deps);
+    assert.equal(first.status, 200);
+    assert.equal(dbRows.length, 1);
+
+    const second = await handleRequest(makeMisoRequest(JSON.stringify({ question: "Second?" })), env, deps);
+    assert.equal(second.status, 429);
+    const capBody = await readJson(second);
+    assert.deepEqual(capBody, { reason: "cap", error: miso.canned.cap });
+    assert.deepEqual(mapMisoResponse(second.status, capBody), {
+      ok: false,
+      reason: "cap",
+      message: miso.canned.cap,
+    });
+
+    clock = new Date("2026-12-02T00:00:01.000Z");
+    const nextDay = await handleRequest(makeMisoRequest(JSON.stringify({ question: "Next UTC day?" })), env, deps);
+    assert.equal(nextDay.status, 200);
+    assert.equal(dbRows.length, 2);
+    assert.equal(askCalls, 2);
+  }
+
+  // Default cap (300) when MISO_DAILY_CAP is unset allows count 299 and blocks count 300.
+  {
+    let count = 299;
+    const { env } = createTestEnv({
+      countOverride: async () => count,
+    });
+    const underRes = await handleRequest(makeMisoRequest(JSON.stringify({ question: "299th?" })), env, { askMiso });
+    assert.equal(underRes.status, 200);
+
+    count = 300;
+    const atCapRes = await handleRequest(makeMisoRequest(JSON.stringify({ question: "300th?" })), env, { askMiso });
+    assert.equal(atCapRes.status, 429);
+    assert.deepEqual(await readJson(atCapRes), { reason: "cap", error: miso.canned.cap });
+  }
+
+  // Explicit cap "0" rejects immediately.
+  {
+    const { env } = createTestEnv({ dailyCap: "0" });
+    const res = await handleRequest(makeMisoRequest(JSON.stringify({ question: "Zero cap?" })), env, { askMiso });
+    assert.equal(res.status, 429);
+    assert.deepEqual(await readJson(res), { reason: "cap", error: miso.canned.cap });
+  }
+
+  assert.equal(askCalls, 3);
+});
+
+test("logs ok=1 and ok=0 rows anonymously via ctx.waitUntil without storing visitor identifiers", async () => {
+  const fixedNow = new Date("2026-12-01T19:00:00.000Z");
+  const { env, dbRows } = createTestEnv({ model: "gemini-4-hydrogen" });
+  const { ctx, waitUntilPromises } = createMockCtx();
+
+  // Success with action + token metadata + visitor headers that must never reach D1.
+  const okRes = await handleRequest(
+    makeMisoRequest(JSON.stringify({ question: "  Where is his CV?  " }), {
+      headers: {
+        "Content-Type": "application/json",
+        "CF-Connecting-IP": "198.51.100.77",
+        "User-Agent": "PrivacyCheckBrowser/9.0",
+        Cookie: "secret_session=abc",
+      },
+    }),
+    env,
+    {
+      now: () => fixedNow,
+      askMiso: async () => ({
+        answer: "Try the resume page.",
+        action: { type: "open_page", target: "/resume/" },
+        meta: { model: "gemini-3.5-flash-lite", inputTokens: 7200, outputTokens: 110 },
+      }),
+    },
+    ctx,
+  );
+  assert.equal(okRes.status, 200);
+  assert.equal(waitUntilPromises.length, 1);
+  await Promise.all(waitUntilPromises);
+
+  // Success with type: "none" action stores action = null and falls back to env.MISO_MODEL when meta is absent.
+  const noneRes = await handleRequest(
+    makeMisoRequest(JSON.stringify({ question: "Who are you?" })),
+    env,
+    {
+      now: () => fixedNow,
+      askMiso: async () => ({
+        answer: "I am Miso.",
+        action: { type: "none" },
+      }),
+    },
+    ctx,
+  );
+  assert.equal(noneRes.status, 200);
+  assert.equal(waitUntilPromises.length, 2);
+  await Promise.all(waitUntilPromises);
+
+  // Failure logs ok = 0 with null answer/action/tokens and fallback model.
+  const failRes = await handleRequest(
+    makeMisoRequest(JSON.stringify({ question: "Broken upstream?" })),
+    env,
+    {
+      now: () => fixedNow,
+      askMiso: async () => {
+        throw new Error("upstream boom");
+      },
+    },
+    ctx,
+  );
+  assert.equal(failRes.status, 503);
+  assert.equal(waitUntilPromises.length, 3);
+  await Promise.all(waitUntilPromises);
+
+  assert.deepEqual(dbRows, [
+    {
+      asked_at: "2026-12-01T19:00:00.000Z",
+      question: "Where is his CV?",
+      answer: "Try the resume page.",
+      action: '{"type":"open_page","target":"/resume/"}',
+      model: "gemini-3.5-flash-lite",
+      input_tokens: 7200,
+      output_tokens: 110,
+      ok: 1,
+    },
+    {
+      asked_at: "2026-12-01T19:00:00.000Z",
+      question: "Who are you?",
+      answer: "I am Miso.",
+      action: null,
+      model: "gemini-4-hydrogen",
+      input_tokens: null,
+      output_tokens: null,
+      ok: 1,
+    },
+    {
+      asked_at: "2026-12-01T19:00:00.000Z",
+      question: "Broken upstream?",
+      answer: null,
+      action: null,
+      model: "gemini-4-hydrogen",
+      input_tokens: null,
+      output_tokens: null,
+      ok: 0,
+    },
+  ]);
+
+  const serializedRows = JSON.stringify(dbRows);
+  assert.equal(serializedRows.includes("198.51.100.77"), false);
+  assert.equal(serializedRows.includes("PrivacyCheckBrowser"), false);
+  assert.equal(serializedRows.includes("secret_session"), false);
+});
+
+test("D1 log write failure does not break 200 answer or 503 upstream response", async () => {
+  const { env } = createTestEnv({ insertError: new Error("d1 write failed") });
+  const { ctx, waitUntilPromises } = createMockCtx();
+
+  const resWithCtx = await handleRequest(
+    makeMisoRequest(JSON.stringify({ question: "Works despite D1 write error?" })),
+    env,
+    { askMiso: async () => ({ answer: "Still answering." }) },
+    ctx,
+  );
+  assert.equal(resWithCtx.status, 200);
+  assert.deepEqual(await readJson(resWithCtx), { answer: "Still answering." });
+  await Promise.all(waitUntilPromises);
+
+  const resWithoutCtx = await handleRequest(makeMisoRequest(JSON.stringify({ question: "Works without ctx?" })), env, {
+    askMiso: async () => ({ answer: "Still answering inline." }),
+  });
+  assert.equal(resWithoutCtx.status, 200);
+  assert.deepEqual(await readJson(resWithoutCtx), { answer: "Still answering inline." });
+
+  const errRes = await handleRequest(makeMisoRequest(JSON.stringify({ question: "Upstream error too?" })), env, {
+    askMiso: async () => {
+      throw new Error("upstream failed");
+    },
+  });
+  assert.equal(errRes.status, 503);
+  assert.deepEqual(await readJson(errRes), { reason: "upstream", error: miso.canned.napping });
+});
+
+test("worker.scheduled prunes rows older than 90 days via ctx.waitUntil and fails silently without logging", async () => {
+  const now = Date.now();
+  const ninetyOneDaysAgo = new Date(now - 91 * 86_400_000).toISOString();
+  const tenDaysAgo = new Date(now - 10 * 86_400_000).toISOString();
+
+  const seenConsoleCalls: unknown[][] = [];
+  const origLog = console.log;
+  const origWarn = console.warn;
+  const origError = console.error;
+  const origInfo = console.info;
+  console.log = (...args) => seenConsoleCalls.push(args);
+  console.warn = (...args) => seenConsoleCalls.push(args);
+  console.error = (...args) => seenConsoleCalls.push(args);
+  console.info = (...args) => seenConsoleCalls.push(args);
+
+  try {
+    const { env, dbRows, dbQueries } = createTestEnv({
+      initialRows: [
+        {
+          asked_at: ninetyOneDaysAgo,
+          question: "Old question",
+          answer: "Old answer",
+          action: null,
+          model: "gemini-3.5-flash-lite",
+          input_tokens: 10,
+          output_tokens: 5,
+          ok: 1,
+        },
+        {
+          asked_at: tenDaysAgo,
+          question: "Recent question",
+          answer: "Recent answer",
+          action: null,
+          model: "gemini-3.5-flash-lite",
+          input_tokens: 10,
+          output_tokens: 5,
+          ok: 1,
+        },
+      ],
+    });
+    const { ctx, waitUntilPromises } = createMockCtx();
+
+    await worker.scheduled({ scheduledTime: now, cron: "0 3 * * *" }, env, ctx);
+    assert.equal(waitUntilPromises.length, 1);
+    await Promise.all(waitUntilPromises);
+
+    assert.equal(dbQueries.length, 1);
+    assert.equal(dbQueries[0].sql, "DELETE FROM questions WHERE asked_at < ?");
+    assert.equal(dbRows.length, 1);
+    assert.equal(dbRows[0].question, "Recent question");
+
+    // Missing MISO_DB is a safe no-op.
+    const { env: noDbEnv } = createTestEnv({ omitDb: true });
+    await worker.scheduled({ scheduledTime: now, cron: "0 3 * * *" }, noDbEnv, ctx);
+
+    // D1 prune error is swallowed without console output.
+    const { env: errDbEnv } = createTestEnv({ pruneError: new Error("secret-db-err") });
+    await worker.scheduled({ scheduledTime: now, cron: "0 3 * * *" }, errDbEnv, ctx);
+    await Promise.all(waitUntilPromises);
+
+    assert.equal(seenConsoleCalls.length, 0);
+  } finally {
+    console.log = origLog;
+    console.warn = origWarn;
+    console.error = origError;
+    console.info = origInfo;
   }
 });

@@ -21,9 +21,22 @@
       }
     }
   ],
+  // Placeholder local-only UUID; real remote D1 database is created at Task 13 launch gate.
+  "d1_databases": [
+    {
+      "binding": "MISO_DB",
+      "database_name": "erta-sh-miso",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
   "vars": {
     // Kill switch for /api/miso: stays fail-closed until Task 13 launch.
     "MISO_ENABLED": "false",
-    "MISO_MODEL": "gemini-3.5-flash-lite"
+    "MISO_MODEL": "gemini-3.5-flash-lite",
+    "MISO_DAILY_CAP": "300"
+  },
+  "triggers": {
+    "crons": ["0 3 * * *"]
   }
 }

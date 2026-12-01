@@ -23,18 +23,39 @@ export interface RateLimitBinding {
   limit(options: RateLimitOptions): Promise<RateLimitOutcome>;
 }
 
-/** Minimal execution context subset passed to Cloudflare Workers module fetch handlers. */
+/** Minimal execution context subset passed to Cloudflare Workers module fetch and scheduled handlers. */
 export interface WorkerExecutionContext {
   waitUntil(promise: Promise<unknown>): void;
   passThroughOnException(): void;
+}
+
+/** Minimal Cloudflare D1 prepared statement subset used by Miso cap and logging queries. */
+export interface D1PreparedStatementBinding {
+  bind(...values: unknown[]): D1PreparedStatementBinding;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  run(): Promise<unknown>;
+}
+
+/** Minimal Cloudflare D1 database binding (`MISO_DB`). */
+export interface D1DatabaseBinding {
+  prepare(query: string): D1PreparedStatementBinding;
+}
+
+/** Minimal controller passed to Cloudflare Workers module `scheduled` handlers. */
+export interface WorkerScheduledController {
+  scheduledTime: number;
+  cron: string;
+  noRetry?: () => void;
 }
 
 /** Worker environment bindings and variables configured in `wrangler.jsonc`. */
 export interface WorkerEnv {
   ASSETS: AssetsBinding;
   MISO_RATE_LIMIT: RateLimitBinding;
+  MISO_DB?: D1DatabaseBinding;
   MISO_ENABLED?: string;
   MISO_MODEL?: string;
+  MISO_DAILY_CAP?: string;
   GOOGLE_AI_STUDIO_API_KEY?: string;
 }
 
@@ -58,4 +79,5 @@ export interface MisoHandlerReply {
 /** Injectable dependencies so `/api/miso` handler runs offline in `node --test`. */
 export interface WorkerDeps {
   askMiso?: (question: string, env: WorkerEnv) => Promise<MisoHandlerReply>;
+  now?: () => Date;
 }
