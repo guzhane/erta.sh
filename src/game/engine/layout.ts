@@ -20,7 +20,19 @@ export function groundRatio(W: number, H: number): number {
 }
 
 /** What the layout needs to know about a scene (a `Level` fits). */
-export type LayoutScene = { id: string; worldW: number; worldH: number; groundY: number };
+export type LayoutScene = {
+  id: string;
+  worldW: number;
+  worldH: number;
+  groundY: number;
+  /** For a room (the office): its height from the floor line to the top of its ceiling. The room is centred on the screen. */
+  roomH?: number;
+  /** With roomH: the rows of floor and wall under the floor line, which are part of the centred box. */
+  roomFloor?: number;
+};
+
+// A centred room keeps at least this many rows of floor under its floor line, on a screen too short for all of it.
+const MIN_ROOM_FLOOR = 8;
 
 export type Layout = {
   /** Device pixels per art pixel, a whole number. */
@@ -46,6 +58,11 @@ export function layoutFor(scene: LayoutScene, deviceW: number, deviceH: number):
   // screen is taller or shorter than the world. So a screen shorter than the world keeps the world's bottom at its own
   // bottom, and as the height grows past the world's the ground rises to the ratio line a row at a time: it never jumps.
   const artY = Math.max(Math.round(H * ratio) - scene.groundY, Math.min(H - scene.worldH, scene.worldH - H));
+  if (scene.roomH !== undefined) {
+    // A room sits in the middle of the screen instead: as much backdrop above its ceiling as below its bottom wall.
+    const ground = Math.min(Math.round((H + scene.roomH - (scene.roomFloor ?? 0)) / 2), H - MIN_ROOM_FLOOR);
+    return { scale, W, H, artY: ground - scene.groundY };
+  }
   return { scale, W, H, artY };
 }
 

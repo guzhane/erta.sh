@@ -3,11 +3,13 @@
 
 import type { Platform } from "../engine/physics.ts";
 import {
+  OFFICE_FLOOR_H,
   OFFICE_GROUND_Y,
   OFFICE_H,
   OFFICE_PLATFORMS,
   OFFICE_PLAY_MAX,
   OFFICE_PLAY_MIN,
+  OFFICE_ROOM_H,
   OFFICE_START_X,
   OFFICE_STOPS,
   OFFICE_W,
@@ -32,6 +34,10 @@ export type Level = {
   id: SceneId;
   worldW: number;
   worldH: number;
+  /** A room's height, floor to ceiling top; set for scenes the layout centres on the screen (the office). */
+  roomH?: number;
+  /** With roomH: the rows of floor and wall the room has under its floor line. */
+  roomFloor?: number;
   groundY: number;
   startX: number;
   playMin: number;
@@ -66,6 +72,8 @@ export const LEVELS: Readonly<Record<SceneId, Level>> = {
     id: "office",
     worldW: OFFICE_W,
     worldH: OFFICE_H,
+    roomH: OFFICE_ROOM_H,
+    roomFloor: OFFICE_FLOOR_H,
     groundY: OFFICE_GROUND_Y,
     startX: OFFICE_START_X,
     playMin: OFFICE_PLAY_MIN,

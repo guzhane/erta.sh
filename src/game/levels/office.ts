@@ -6,8 +6,11 @@ import { DEFAULT_PHYSICS, type Platform } from "../engine/physics.ts";
 import { type Stop, WORLD_H } from "./outside.ts";
 
 export const OFFICE_W = 220;
-// The room is as tall as the street, so the two scenes share one ground line on screen.
 export const OFFICE_H = WORLD_H;
+// The room is a box in the middle of the screen: OFFICE_ROOM_H rows from the floor line up to the top of the ceiling,
+// and OFFICE_FLOOR_H rows of floor and bottom wall under the line (art/office-interior.ts draws both).
+export const OFFICE_ROOM_H = 84;
+export const OFFICE_FLOOR_H = 24;
 export const OFFICE_GROUND_Y = DEFAULT_PHYSICS.groundY;
 // Walls are 6 px thick; the character stops a little before them.
 export const OFFICE_WALL = 6;

@@ -162,3 +162,21 @@ test("the resolution query matches exactly the pixel ratio it was made for", () 
   assert.equal(resolutionQuery(1), "(resolution: 1dppx)");
   assert.equal(resolutionQuery(2.625), "(resolution: 2.625dppx)");
 });
+
+test("the office room is a box in the middle of the screen", () => {
+  const { roomH, roomFloor } = office;
+  assert.ok(roomH !== undefined && roomFloor !== undefined);
+  for (const [w, h] of [
+    [1440, 900],
+    [1170, 2532],
+    [2532, 1170],
+    [1920, 1080],
+    [640, 1136],
+  ]) {
+    const layout = layoutFor(office, w, h);
+    const ground = groundLine(office, layout);
+    const above = ground - roomH;
+    const below = layout.H - ground - roomFloor;
+    assert.ok(above >= 0 && Math.abs(above - below) <= 1, `${w}x${h}: ${above} rows above, ${below} below`);
+  }
+});

@@ -3,7 +3,7 @@
 // to his waist, the monitor's top to his head, and the ceiling is a little under three of him. Drawn once into a canvas (rebuilt when the screen's floor depth changes).
 // Light comes from the left (the window), so the right sides of things are shaded.
 
-import { OFFICE_GROUND_Y, OFFICE_W, OFFICE_WALL } from "../levels/office.ts";
+import { OFFICE_FLOOR_H, OFFICE_GROUND_Y, OFFICE_ROOM_H, OFFICE_W, OFFICE_WALL } from "../levels/office.ts";
 import { createCanvas } from "../render/canvas.ts";
 import { fillTone, fillToneRows, inked } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
@@ -12,7 +12,7 @@ import { drawText, pixelLabel, textWidth } from "../render/pixel-font.ts";
 type Ctx = CanvasRenderingContext2D;
 
 const G = OFFICE_GROUND_Y;
-const CEILING = G - 84;
+const CEILING = G - OFFICE_ROOM_H;
 const WAINSCOT = 20;
 const WINDOW = { x: 54, y: G - 56, w: 30, h: 34 };
 // The desk's top edge, and the computer on it. levels/office.ts (COMPUTER_SCREEN) and art/markers.ts
@@ -35,7 +35,7 @@ function shade(ctx: Ctx, x: number, y: number, w: number, h: number, tone: numbe
   fillTone(ctx, x, y, w, h, () => tone);
 }
 
-// The room's shell: dithered wall with a wainscot, ink walls, ceiling and a plank floor that runs on to the screen edge.
+// The room's shell: dithered wall with a wainscot, ink walls, ceiling and a plank floor `floorDepth` rows deep.
 function shell(ctx: Ctx, floorDepth: number) {
   const inner = OFFICE_W - 2 * OFFICE_WALL;
   fillToneRows(ctx, OFFICE_WALL, CEILING + OFFICE_WALL, inner, G - CEILING - OFFICE_WALL, (y) => (y > G - WAINSCOT ? 4 : 2));
@@ -264,11 +264,16 @@ function plant(ctx: Ctx, cx: number) {
   fillTone(ctx, cx - 3, top + 2, 7, 5, (x) => (x < cx - 1 ? 5 : 9));
 }
 
-/** The whole room as one canvas OFFICE_W wide, with the floor `floorDepth` rows deep below the ground line. */
+/**
+ * The whole room as one canvas OFFICE_W wide: a closed box with OFFICE_FLOOR_H rows under the floor line, the last
+ * OFFICE_WALL of them the bottom wall. `floorDepth` is how many rows the screen has under the line; a screen with
+ * fewer than the box needs just shows less floor.
+ */
 export function createOfficeRoom(exitLabel: string, floorDepth: number): HTMLCanvasElement {
-  const depth = Math.max(8, floorDepth);
+  const depth = Math.min(OFFICE_FLOOR_H, Math.max(8, floorDepth));
   const { canvas, ctx } = createCanvas(OFFICE_W, G + depth);
   shell(ctx, depth);
+  if (depth === OFFICE_FLOOR_H) rect(ctx, INK, 0, G + depth - OFFICE_WALL, OFFICE_W, OFFICE_WALL);
   exitDoor(ctx, 30, exitLabel);
   bayWindow(ctx);
   shelf(ctx);
