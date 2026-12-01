@@ -25,7 +25,6 @@ const groups = [
   { id: "projects", title: "Projects", stops: panelStops.filter((stop) => stop.content.type === "project") },
   { id: "talks", title: "Talks", stops: panelStops.filter((stop) => stop.content.type === "talk") },
 ];
-const secrets = panelStops.filter((stop) => stop.content.type === "note");
 
 const title = `${profile.name} \u00b7 ${profile.title}`;
 const person = {
@@ -116,7 +115,6 @@ const person = {
 						</div>
 					))
 				}
-				{secrets.map((stop) => <Panel stop={stop} />)}
 			</div>
 
 			<div class="panel plain-only">
@@ -149,7 +147,7 @@ const person = {
 	}
 
 	/* Without JS the page scrolls and reads top to bottom: the name, the intro, Work, Projects, Talks and the links.
-	   The canvas, touch buttons, desktop, the speech bubbles (the wanderer is a game joke) and the secret roof note are not part of it,
+	   The canvas, touch buttons, desktop and the speech bubbles (the wanderer is a game joke) are not part of it,
 	   and neither is what only a screen reader gets from the game: how to play, the focus target and the live status. */
 	html:not(.js) body {
 		position: static;
@@ -173,8 +171,7 @@ const person = {
 	html:not(.js) .controls,
 	html:not(.js) .touch,
 	html:not(.js) .skip-link,
-	html:not(.js) .stops,
-	html:not(.js) .panel[data-secret] {
+	html:not(.js) .stops {
 		display: none;
 	}
 

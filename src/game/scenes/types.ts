@@ -23,6 +23,4 @@ export type SceneArt = {
    */
   resize(W: number, H: number, groundBand: number): void;
   draw(ctx: CanvasRenderingContext2D, view: View): void;
-  /** Drawn after the character, for small things that should sit in front of them. */
-  drawFront?(ctx: CanvasRenderingContext2D, view: View): void;
 };

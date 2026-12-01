@@ -1,6 +1,6 @@
 // The street: sky, parallax scenery, the signpost, the ground, the end walls and the stops' markers. Everything that
 // never changes (signpost, walls, the forest wall and end, buildings and objects, the stage, the crate piles, the office front) is drawn
-// once into two world-sized layers and blitted each frame; only the wanderer (he blinks), the cat, the prompts and the note stay per-frame.
+// once into two world-sized layers and blitted each frame; only the wanderer (he blinks), the cat, and the prompts stay per-frame.
 
 import { drawThicketBeyond, drawWallBeyond } from "../art/beyond.ts";
 import { drawForestEnd, drawLeftWall } from "../art/boundaries.ts";
@@ -20,7 +20,7 @@ import {
   pine,
   skyWash,
 } from "../art/scenery.ts";
-import { drawCat, drawNote, drawPiles } from "../art/secrets.ts";
+import { drawCat, drawPiles } from "../art/secrets.ts";
 import { drawSignpost } from "../art/signpost.ts";
 import { drawWanderer } from "../art/wanderer.ts";
 import { FOREST_START, GROUND_Y, PINES, SIGN_LEFT, SIGN_RIGHT, SIGNPOST_X, STOPS, WORLD_H, WORLD_W } from "../levels/outside.ts";
@@ -126,9 +126,6 @@ export function createOutsideArt(): SceneArt {
       drawWanderer(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
       drawCat(ctx, offsetX, artY, reducedMotion ? 0 : time, player);
       if (PINLET_X !== undefined) drawPig(ctx, offsetX, artY, PINLET_X, time, reducedMotion);
-    },
-    drawFront(ctx, { artY, offsetX }) {
-      drawNote(ctx, offsetX, artY);
     },
   };
 }

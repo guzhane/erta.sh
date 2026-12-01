@@ -13,16 +13,14 @@ interface Props {
 const { stop } = Astro.props;
 const { type, id } = stop.content;
 const titleId = `panel-title-${stop.id}`;
-// The roof note is a secret for people who climb the roofs: the plain page leaves it out.
-const secret = type === "note";
 ---
 
-<section class="panel" data-panel={stop.id} data-secret={secret ? "" : undefined} aria-labelledby={titleId}>
+<section class="panel" data-panel={stop.id} aria-labelledby={titleId}>
 	<button class="panel-close" type="button" data-panel-close aria-label="Close">
 		<span aria-hidden="true">X</span>
 	</button>
 	<div class="panel-body">
-		{(type === "job" || type === "project" || type === "talk" || type === "note") && (
+		{(type === "job" || type === "project" || type === "talk") && (
 			<StopContent type={type} id={id} titleId={titleId} level={3} focusable />
 		)}
 		<div class="panel-more" aria-hidden="true"></div>

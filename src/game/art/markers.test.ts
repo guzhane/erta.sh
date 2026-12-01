@@ -29,9 +29,8 @@ test("markerHeight is the height of the art drawn for the stop", () => {
   assert.equal(markerHeight(stop("office")), OFFICE_BUILDING_H);
 });
 
-test("bubbles and the roof note have no marker of their own", () => {
+test("bubbles have no marker of their own", () => {
   assert.equal(markerHeight(stop("intro")), 0);
-  assert.equal(markerHeight(stop("roof-note")), 0);
 });
 
 test("nothing you can stand on reaches above its stop's height", () => {

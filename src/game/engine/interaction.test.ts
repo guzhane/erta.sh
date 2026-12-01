@@ -127,7 +127,7 @@ test("a ground stop that lists other heights can also be used from them (the sta
 });
 
 test("a stop on a named platform counts only while the player stands on that platform, not a neighbour as high", () => {
-  // Three roof teeth at one height, 26 px apart: the note lies on the third.
+  // Three roof teeth at one height, 26 px apart: a stop lies on the third.
   const note = { id: "note", centerX: 520, kind: "object", y: 150, platformId: "tooth-3" };
   assert.equal(nearestInteractable([note], 520, 40, 150, 214, "tooth-3")?.id, "note");
   assert.equal(nearestInteractable([note], 494, 40, 150, 214, "tooth-2"), undefined);

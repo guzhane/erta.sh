@@ -186,7 +186,7 @@ test("the jump from the pile-a tower to the Atölye15 roof teeth ends the same a
   }
 });
 
-test("every stop without a height is reachable without jumping; only the note needs a jump", () => {
+test("every street stop is on the ground and reachable without jumping", () => {
   const ground = STOPS.filter((stop) => stop.y === undefined);
   assert.ok(ground.length >= 8);
   for (const stop of ground) {
@@ -197,7 +197,7 @@ test("every stop without a height is reachable without jumping; only the note ne
   }
   assert.deepEqual(
     STOPS.filter((stop) => stop.y !== undefined).map((stop) => stop.id),
-    ["roof-note"],
+    [],
   );
 });
 

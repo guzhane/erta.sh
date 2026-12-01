@@ -1,4 +1,4 @@
-// The small secrets on the street: a sleeping cat on the Reyz roof and a folded note on the Atölye15 roof, plus the
+// The small secrets on the street: a sleeping cat on the Reyz roof, plus the
 // stepping crates (the piles are baked into the street's static layer by scenes/outside.ts). The cat wakes (opens its eyes and flicks its tail) when you land beside it.
 
 import type { Platform } from "../engine/physics.ts";
@@ -44,24 +44,8 @@ const CAT_AWAKE_B = [
 // A tiny "z" over the sleeper, every other beat.
 const Z = ["KKK", "..K", ".K.", "KKK"];
 
-const NOTE = ["KKKKKK", "KeeeeK", "KeKKeK", "KeeeeK", "KeKKeK", "KKKKKK"];
-
 /** Every sprite grid in this file with its palette (checked by sprites.test.ts). */
-export const secretSprites = { grids: [CAT_ASLEEP, CAT_AWAKE_A, CAT_AWAKE_B, Z, NOTE], palette };
-
-// The platforms never change, so the two the secrets sit on are looked up once, not every frame.
-const NOTE_TOOTH = PLATFORMS.find((p) => p.id === "atolye15-tooth-3");
-
-/**
- * The note on the roof tooth, drawn after the hero so it peeks out in front of their feet instead of hiding behind
- * them when they stand on the tooth.
- */
-export function drawNote(ctx: CanvasRenderingContext2D, offsetX: number, artY: number) {
-  const tooth = NOTE_TOOTH;
-  if (!tooth) return;
-  const img = sprite(NOTE, palette);
-  ctx.drawImage(img, Math.round(offsetX + (tooth.x1 + tooth.x2) / 2 - img.width / 2), artY + tooth.y - img.height);
-}
+export const secretSprites = { grids: [CAT_ASLEEP, CAT_AWAKE_A, CAT_AWAKE_B, Z], palette };
 
 export type CatFrame = "asleep" | "asleep-z" | "awake-a" | "awake-b";
 
@@ -87,6 +71,7 @@ export function catAwake(player: { x: number; supportId: string | null }, spot: 
   return player.supportId === spot.platformId && Math.abs(player.x - spot.x) < WAKE_DISTANCE;
 }
 
+// The platforms never change, so the cat's spot is looked up once, not every frame.
 const CAT_SPOT = catSpot(PLATFORMS);
 
 // The hero stands beside her on the roof and is about this tall: her bubble sits above both of them.

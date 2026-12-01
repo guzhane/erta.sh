@@ -6,7 +6,6 @@ import { wanderer } from "../../data/forest.ts";
 import { jobs } from "../../data/jobs.ts";
 import { signLabels, stopLabels } from "../../data/labels.ts";
 import { projects } from "../../data/projects.ts";
-import { roofNote } from "../../data/secrets.ts";
 import { talks } from "../../data/talks.ts";
 import type { Pile } from "../art/crates.ts";
 import { stageLedges } from "../art/stage.ts";
@@ -35,7 +34,7 @@ export const SIGN_RIGHT = signLabels.right;
 export const SIGN_LEFT = signLabels.left;
 
 export type StopKind = "bubble" | "building" | "object" | "door";
-export type StopContent = { type: "intro" | "job" | "project" | "talk" | "office" | "note" | "wanderer"; id: string };
+export type StopContent = { type: "intro" | "job" | "project" | "talk" | "office" | "wanderer"; id: string };
 export type Stop = {
   id: string;
   /** Where the character stands to use the stop. */
@@ -195,22 +194,8 @@ const stage = GROUND_STOPS.find((stop) => stop.content.type === "talk");
 if (!stage) throw new Error("The street has no talks stage");
 export const PLATFORMS: readonly Platform[] = buildPlatforms(layoutFromStops(GROUND_STOPS, stage.centerX, PILES), GROUND_Y);
 
-// The secret note lies on the last Atölye15 roof tooth: a stop you can only use by standing up there.
-const noteTooth = PLATFORMS.find((platform) => platform.id === "atolye15-tooth-3");
-if (!noteTooth) throw new Error("The Atölye15 roof has no third tooth");
-const noteStop: Stop = {
-  id: roofNote.id,
-  centerX: Math.round((noteTooth.x1 + noteTooth.x2) / 2),
-  halfWidth: 4,
-  kind: "object",
-  content: { type: "note", id: roofNote.id },
-  label: roofNote.label,
-  y: noteTooth.y,
-  platformId: noteTooth.id,
-};
-
-// Left to right: the ground stops, and the note among them.
-export const STOPS: readonly Stop[] = [...GROUND_STOPS, noteStop].sort((a, b) => a.centerX - b.centerX);
+// Left to right.
+export const STOPS: readonly Stop[] = GROUND_STOPS;
 
 // ?x=<number> starts the walk there instead of at the signpost (handy for screenshots). Anything that
 // isn't a number is ignored; numbers are clamped to where the character can stand.
