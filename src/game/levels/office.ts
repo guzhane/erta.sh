@@ -24,6 +24,16 @@ export const OFFICE_PLATFORMS: readonly Platform[] = [];
 // Where the furniture you can use stands. The drawing (art/office-interior.ts), the stops below, the prompt's height
 // (art/markers.ts) and the zoom all read these, so moving the door or the computer moves everything that follows it.
 export const EXIT_X = 30;
+/**
+ * The exit door, in rows up from the floor: the door is `door.h` tall, and the EXIT sign `sign.h` tall with its bottom
+ * `sign.gap` rows above the door's top. `top` is the top of the sign, the whole thing's height, which the prompt clears
+ * (with its usual gap, under the ceiling: office.test.ts).
+ */
+export const EXIT = (() => {
+  const door = { w: 21, h: 40 };
+  const sign = { h: 9, gap: 6 };
+  return { door, sign, top: door.h + sign.gap + sign.h } as const;
+})();
 /** Rows from the floor up to the desk's top edge. */
 export const DESK_TOP = 14;
 /**

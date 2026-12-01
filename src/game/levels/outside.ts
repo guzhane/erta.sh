@@ -51,6 +51,8 @@ export type Stop = {
    * at that height, so it can be reached by jumping only. Left out for stops on the ground.
    */
   y?: number;
+  /** Set with `y`: the platform the stop lies on. It counts only while the player stands on that very platform. */
+  platformId?: string;
   /**
    * For a stop on the ground whose art can be stood on (the talks stage): the platform heights it can also be used
    * from, so its prompt stays when you jump up onto it.
@@ -202,6 +204,7 @@ const noteStop: Stop = {
   content: { type: "note", id: roofNote.id },
   label: roofNote.label,
   y: noteTooth.y,
+  platformId: noteTooth.id,
 };
 
 // Left to right: the ground stops, and the note among them.

@@ -18,6 +18,8 @@ export type PlayerState = {
   coyoteRemaining: number;
   jumpBufferRemaining: number;
   dropRemaining: number;
+  /** While dropping, platforms at or above this row are fallen through (the dropped-from platform's stair stack). */
+  dropThroughY: number | null;
   jumpCutApplied: boolean;
 };
 
@@ -58,8 +60,23 @@ export function createPlayer(x: number, groundY: number): PlayerState {
     coyoteRemaining: DEFAULT_PHYSICS.coyoteTime,
     jumpBufferRemaining: 0,
     dropRemaining: 0,
+    dropThroughY: null,
     jumpCutApplied: false,
   };
+}
+
+/**
+ * The lowest row of the stair stack a platform belongs to: the platforms joined to it by steps of at most STEP_HEIGHT
+ * rows that overlap it, and so on (the nested Yöneliş roof). A platform on its own is its own stack.
+ */
+export function stairStackBottom(platform: Platform, platforms: readonly Platform[]): number {
+  const stack = [platform];
+  for (let i = 0; i < stack.length; i++) {
+    const p = stack[i];
+    for (const q of platforms)
+      if (!stack.includes(q) && Math.abs(q.y - p.y) <= STEP_HEIGHT && q.x1 < p.x2 && p.x1 < q.x2) stack.push(q);
+  }
+  return Math.max(...stack.map((p) => p.y));
 }
 
 function moveToward(value: number, target: number, amount: number): number {
@@ -83,10 +100,14 @@ export function stepPlayer(
   let coyoteRemaining = grounded ? DEFAULT_PHYSICS.coyoteTime : Math.max(0, state.coyoteRemaining - dt);
   let jumpBufferRemaining = input.jumpPressed ? DEFAULT_PHYSICS.jumpBufferTime : Math.max(0, state.jumpBufferRemaining - dt);
   let dropRemaining = Math.max(0, state.dropRemaining - dt);
+  let dropThroughY = state.dropThroughY;
   let jumpCutApplied = state.jumpCutApplied;
   let vy = state.vy;
 
   if (input.dropPressed && grounded && supportId && supportId !== "ground") {
+    // A drop falls through the whole stair stack, else it lands on a lower step and is walked straight back up.
+    const support = platforms.find((platform) => platform.id === supportId);
+    dropThroughY = support ? stairStackBottom(support, platforms) : null;
     grounded = false;
     supportId = null;
     coyoteRemaining = 0;
@@ -166,6 +187,7 @@ export function stepPlayer(
               (platform) =>
                 previousY <= platform.y &&
                 y >= platform.y &&
+                (dropThroughY === null || platform.y > dropThroughY) &&
                 x + DEFAULT_PHYSICS.footHalfWidth > platform.x1 &&
                 x - DEFAULT_PHYSICS.footHalfWidth < platform.x2,
             )
@@ -178,6 +200,7 @@ export function stepPlayer(
       vy = 0;
       grounded = true;
       supportId = crossed?.id ?? "ground";
+      dropThroughY = null;
       coyoteRemaining = DEFAULT_PHYSICS.coyoteTime;
       jumpCutApplied = false;
 
@@ -197,6 +220,7 @@ export function stepPlayer(
     vy = 0;
     grounded = true;
     supportId = "ground";
+    dropThroughY = null;
     coyoteRemaining = DEFAULT_PHYSICS.coyoteTime;
     jumpCutApplied = false;
   }
@@ -212,6 +236,7 @@ export function stepPlayer(
     coyoteRemaining,
     jumpBufferRemaining,
     dropRemaining,
+    dropThroughY,
     jumpCutApplied,
   };
 }

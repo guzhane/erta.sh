@@ -6,6 +6,7 @@
 import {
   COMPUTER,
   DESK_TOP,
+  EXIT,
   EXIT_X,
   OFFICE_FLOOR_H,
   OFFICE_GROUND_Y,
@@ -59,27 +60,25 @@ function shell(ctx: Ctx, floorDepth: number) {
 }
 
 function exitDoor(ctx: Ctx, cx: number, label: string) {
-  const w = 21;
-  const h = 44;
-  const x = cx - 10;
+  const { w, h } = EXIT.door;
+  const x = cx - Math.floor(w / 2);
   const y = G - h;
   rect(ctx, INK, x - 2, y - 2, w + 4, h + 2);
   rect(ctx, INK, x, y, w, h);
   shade(ctx, x + 1, y + 1, w - 2, h - 1, 5);
-  // Two panels and a handle.
-  for (const [py, ph] of [
-    [y + 4, 16],
-    [y + 24, 16],
-  ])
+  // Two panels, 4 rows from the top, the bottom and each other, and a handle at half height.
+  const ph = (h - 12) / 2;
+  for (const py of [y + 4, y + 8 + ph]) {
     box(ctx, x + 4, py, w - 8, ph);
-  shade(ctx, x + 12, y + 5, 4, 14, 3);
-  shade(ctx, x + 12, y + 25, 4, 14, 3);
-  rect(ctx, INK, x + w - 5, y + 22, 2, 4);
+    shade(ctx, x + 12, py + 1, 4, ph - 2, 3);
+  }
+  rect(ctx, INK, x + w - 5, y + h / 2, 2, 4);
   // A small sign above.
   const text = pixelLabel(label);
   const sw = textWidth(text) + 6;
-  box(ctx, Math.round(cx - sw / 2), y - 15, sw, 9);
-  drawText(ctx, text, Math.round(cx - sw / 2) + 3, y - 13, INK);
+  const signY = G - EXIT.top;
+  box(ctx, Math.round(cx - sw / 2), signY, sw, EXIT.sign.h);
+  drawText(ctx, text, Math.round(cx - sw / 2) + 3, signY + 2, INK);
 }
 
 // What the window sees: a faint sky, the far ridge (Sakar) as an ink line over light dither, a nearer ridge, the

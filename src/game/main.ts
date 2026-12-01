@@ -320,7 +320,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
 
     interaction = enterRange(
       interaction,
-      nearestInteractable(level.stops, player.x, STOP_RANGE, player.grounded ? player.y : null, level.groundY)?.id ?? null,
+      nearestInteractable(level.stops, player.x, STOP_RANGE, player.grounded ? player.y : null, level.groundY, player.supportId)
+        ?.id ?? null,
     );
     touch?.setPaused(interaction.open !== null || changing);
     touch?.setAction(promptVisible(interaction) && !changing);

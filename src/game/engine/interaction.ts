@@ -44,18 +44,28 @@ export function keepAnnounced<T extends { centerX: number }>(
 /**
  * The nearest stop in range that needs a key press (everything except bubbles). `playerY` is the height the player
  * stands at, or null in the air. A stop with a `y` is on a platform: it counts only while the player stands at exactly
- * that height. A stop without one is on the ground: when `groundY` is given it counts only while the player stands on
+ * that height, and, when it names its `platformId`, only on that platform (`supportId`, the platform underfoot), not on
+ * a neighbour at the same height (the Atölye15 roof teeth). A stop without one is on the ground: when `groundY` is given it counts only while the player stands on
  * the ground (not on a roof, not in the air). Omit `groundY` to skip that check.
  */
-export function nearestInteractable<T extends { centerX: number; kind: string; y?: number; alsoAt?: readonly number[] }>(
+export function nearestInteractable<
+  T extends { centerX: number; kind: string; y?: number; platformId?: string; alsoAt?: readonly number[] },
+>(
   stops: readonly T[],
   playerX: number,
   range: number,
   playerY: number | null = null,
   groundY?: number,
+  supportId: string | null = null,
 ): T | undefined {
   const usable = stops.filter((stop) => stop.kind !== "bubble");
-  const here = usable.filter((stop) => stop.y !== undefined && playerY !== null && stop.y === playerY);
+  const here = usable.filter(
+    (stop) =>
+      stop.y !== undefined &&
+      playerY !== null &&
+      stop.y === playerY &&
+      (stop.platformId === undefined || stop.platformId === supportId),
+  );
   const onGround = groundY === undefined || playerY === groundY;
   // A ground stop also counts from the heights it lists in `alsoAt` (the talks stage's deck and podium).
   const reachable = usable.filter(

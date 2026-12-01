@@ -88,13 +88,16 @@ const Y_ROOF_STEPS = [11, 8, 5, 2].map((row, i) => ({
 function yonelis(ctx: CanvasRenderingContext2D, left: number, top: number) {
   const p = pen(ctx, left, top);
   const roofH = Y_ROOF_H;
-  // Gable roof: rows of tiles, left slope lit, right slope in shadow.
+  // Gable roof: dark tiles in courses, each course's top row (the step the hero stands on) catching the light. The
+  // left slope is lit, the right in shadow. Each row's outline reaches the row above, so the slopes are one line.
   for (let i = 0; i < roofH; i++) {
     const half = yRoofHalf(i);
     const x0 = YW / 2 - half;
+    const edge = Math.max(2, half - (i > 0 ? yRoofHalf(i - 1) : 0));
     p.fill(x0, i, half * 2, 1, INK);
-    if (i > 0 && i < roofH - 1 && half > 3) {
-      p.tone(x0 + 2, i, half * 2 - 4, 1, (x, y) => (x > YW / 2 + 4 ? 9 : 4) + (y % 3 === 0 ? 3 : 0));
+    if (i > 0 && i < roofH - 1 && half > edge + 1) {
+      const course = i % 3 === Y_ROOF_STEPS[0].top % 3;
+      p.tone(x0 + edge, i, half * 2 - 2 * edge, 1, (x) => (x > YW / 2 + 4 ? (course ? 5 : 15) : course ? 2 : 12));
     }
   }
   p.fill(0, roofH - 1, YW, 2, INK);
