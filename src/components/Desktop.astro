@@ -388,6 +388,25 @@ const icons: { name: IconName; label: string; href?: string; download?: string; 
     }
   }
 
+  /* Short screens (a phone on its side): one row of four, so the second row is not cut off. Anything shorter
+     still scrolls. */
+  .desktop .icons {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  @media (max-height: 420px) {
+    .desktop .icons {
+      grid-template-columns: repeat(4, 104px);
+    }
+  }
+
+  @media (max-height: 420px) and (max-width: 640px) {
+    .desktop .icons {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+
   /* Steps only: nothing fades. */
   @media (prefers-reduced-motion: no-preference) {
     .desktop .icon,
