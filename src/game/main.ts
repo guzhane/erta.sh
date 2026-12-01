@@ -29,6 +29,7 @@ import {
   pauseMovementForFocus,
   updateMovementKeys,
 } from "./engine/movement.ts";
+import { frameWork } from "./engine/pause.ts";
 import { advancePlayer, clearControlIntent, createPlayer, type PlayerState } from "./engine/physics.ts";
 import { COMPUTER_SCREEN } from "./levels/office.ts";
 import {
@@ -143,6 +144,9 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const touch = touchRoot ? setupTouchControls(touchRoot, open) : undefined;
 
   let sized = { w: 0, h: 0, dpr: 0 };
+  // While the game is paused (engine/pause.ts) a frame is drawn only when this is set, or when the camera moved.
+  let stale = true;
+  let drawnOffsetX = Number.NaN;
 
   function resize(force = false) {
     const dpr = window.devicePixelRatio || 1;
@@ -162,6 +166,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     // The touch buttons live in this band below the ground line (CSS pixels).
     document.documentElement.style.setProperty("--ground-band", `${Math.round((groundBand * scale) / dpr)}px`);
     cameraX = cameraForPlayer(player.x, facing, W, level.worldW, true, cameraX, 0);
+    stale = true;
   }
 
   // Screen x of world x = 0.
@@ -208,21 +213,38 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const direction = keyboardDirection || (touch?.direction() ?? 0);
     if (touch?.consumeJump() && !changing) jumpPressed = true;
     const previousX = player.x;
-    const advanced = advancePlayer(
-      player,
-      stepRemainder,
-      { horizontal: direction, jumpPressed, jumpHeld: jumpHeld(keys) || (touch?.jumpHeld() ?? false), dropPressed },
-      delta,
-      level.platforms,
-      { minX: level.playMin, maxX: level.playMax },
-      level.groundY,
-    );
-    player = advanced.player;
-    stepRemainder = advanced.remainder;
-    // A frame shorter than a step (screens over 120 Hz) runs none; the press waits for the next one.
-    if (advanced.steps > 0) {
+    // Behind an open panel or the desktop the game is paused: no physics, and a frame only when something changed.
+    const work = frameWork({
+      panelOpen: interaction.open !== null,
+      desktopOpen,
+      zooming: zoom !== null,
+      changingScene: sceneState.transition !== null,
+      atRest: player.grounded && player.vx === 0,
+      stale,
+    });
+    stale = false;
+    if (work === "play") {
+      const advanced = advancePlayer(
+        player,
+        stepRemainder,
+        { horizontal: direction, jumpPressed, jumpHeld: jumpHeld(keys) || (touch?.jumpHeld() ?? false), dropPressed },
+        delta,
+        level.platforms,
+        { minX: level.playMin, maxX: level.playMax },
+        level.groundY,
+      );
+      player = advanced.player;
+      stepRemainder = advanced.remainder;
+      // A frame shorter than a step (screens over 120 Hz) runs none; the press waits for the next one.
+      if (advanced.steps > 0) {
+        jumpPressed = false;
+        dropPressed = false;
+      }
+    } else {
+      // Nothing pressed while paused may fire on resume, and the steps start over from a clean phase.
       jumpPressed = false;
       dropPressed = false;
+      stepRemainder = START_REMAINDER;
     }
     // A slow frame (the one that builds a scene, say) must not carry the iris or the zoom past frames nobody saw.
     const animationMs = clampFrame(delta) * 1000;
@@ -243,6 +265,12 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
 
     cameraX = cameraForPlayer(player.x, facing, layout.W, level.worldW, reducedMotion.matches, cameraX, delta);
     const offsetX = worldOffsetX();
+    // Paused and nothing to show: the camera has settled and the last frame drawn still stands.
+    if (work === "idle" && offsetX === drawnOffsetX) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    drawnOffsetX = offsetX;
     const { artY } = layout;
 
     const view = { W: layout.W, H: layout.H, artY, offsetX, time, reducedMotion: reducedMotion.matches, player };
@@ -353,6 +381,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
 
   function showDesktop() {
     desktopOpen = true;
+    stale = true;
     if (desktop) {
       desktop.setAttribute("role", "dialog");
       desktop.setAttribute("aria-modal", "true");
@@ -435,6 +464,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const panel = panelFor(next.open);
     if (!panel) return;
     interaction = next;
+    stale = true;
     clearKeys();
     touch?.clear();
     panel.classList.add("is-open");
