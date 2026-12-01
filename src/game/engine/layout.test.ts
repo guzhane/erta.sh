@@ -42,7 +42,8 @@ test("the scale is a whole number and the canvas covers the window", () => {
     }
 });
 
-test("the street shows at least 160 by 200 art pixels on every screen that has them", () => {
+test("the street shows at least MIN_VIEW_W by MIN_VIEW_H art pixels on every screen that has them", () => {
+  assert.deepEqual([MIN_VIEW_W, MIN_VIEW_H], [140, 140]);
   for (const [name, w, h] of SCREENS) {
     const { W, H } = layoutFor(street, w, h);
     assert.ok(W >= MIN_VIEW_W, `${name}: ${W} wide`);
@@ -50,8 +51,41 @@ test("the street shows at least 160 by 200 art pixels on every screen that has t
   }
   // The scale is the largest that keeps both: one more would cut into the minimum view.
   const { scale } = layoutFor(street, 1170, 2532);
-  assert.equal(scale, 7);
+  assert.equal(scale, 8);
   assert.ok(1170 / (scale + 1) < MIN_VIEW_W);
+});
+
+test("the street's scale at the sizes it was picked on (device pixels)", () => {
+  const expected: [name: string, w: number, h: number, street: number, office: number][] = [
+    ["laptop", 1440, 900, 6, 6],
+    ["full HD", 1920, 1080, 7, 7],
+    ["QHD", 2560, 1440, 10, 10],
+    ["phone 390x844@3", 1170, 2532, 8, 5],
+    ["phone landscape 844x390@3", 2532, 1170, 8, 8],
+    ["small phone 320x568@2", 640, 1136, 4, 2],
+    ["tablet 820x1180@2", 1640, 2360, 11, 7],
+    ["short wide window", 1280, 390, 2, 2],
+  ];
+  for (const [name, w, h, streetScale, officeScale] of expected) {
+    assert.equal(layoutFor(street, w, h).scale, streetScale, `${name}: street`);
+    assert.equal(layoutFor(office, w, h).scale, officeScale, `${name}: office`);
+  }
+});
+
+test("a desktop shows the hero on the tallest roof, with room above him for a speech bubble", () => {
+  // The Reyz roof is the highest you can stand: 73 rows over the ground, and the hero is 31 rows tall.
+  const roof = street.groundY - Math.min(...street.platforms.map((p) => p.y));
+  assert.equal(roof, 73);
+  for (const [w, h] of [
+    [1440, 900],
+    [1920, 1080],
+    [2560, 1440],
+  ]) {
+    const layout = layoutFor(street, w, h);
+    const rowsAbove = groundLine(street, layout);
+    // Miso's bubble (two short lines under her name, about 110 CSS px with its tail) needs that much over his head.
+    assert.ok((rowsAbove - roof - 31) * layout.scale >= 110, `${w}x${h}: ${rowsAbove} rows over the ground`);
+  }
 });
 
 test("a window smaller than the minimum view is drawn at scale 1", () => {
@@ -64,7 +98,7 @@ test("the office is scaled down until the whole room fits across", () => {
     assert.ok(W >= office.worldW, `${name}: ${W} wide`);
     assert.ok(scale <= layoutFor(street, w, h).scale, name);
   }
-  // A phone in portrait: the street is at 7, the 220 px room needs 5.
+  // A phone in portrait: the street is at 8, the 220 px room needs 5.
   assert.equal(layoutFor(office, 1170, 2532).scale, 5);
 });
 
@@ -82,10 +116,11 @@ test("on a screen shorter than the world the bottom of the world sits at the bot
 });
 
 test("on a tall landscape screen the ground line sits at 76% of the height", () => {
+  // At a scale above 1 a landscape screen is never taller than the world (235 rows) now: only a very short window is.
   for (const [w, h] of [
-    [1280, 390],
-    [1366, 768],
-    [1440, 790],
+    [1280, 260],
+    [1000, 270],
+    [800, 279],
   ]) {
     const layout = layoutFor(street, w, h);
     assert.equal(groundLine(street, layout), Math.round(layout.H * GROUND_SCREEN_RATIO));
@@ -114,8 +149,8 @@ test("the ground ratio blends from 76% to 66% as the screen turns from wide to t
 
 test("the world's top is cut off by no more rows than the screen and the world differ in height", () => {
   // One row taller than the world: nothing may jump (it used to move the ground up 36 rows).
-  const at = layoutFor(street, 1440, 940);
-  const above = layoutFor(street, 1440, 944);
+  const at = layoutFor(street, 1000, street.worldH);
+  const above = layoutFor(street, 1000, street.worldH + 1);
   assert.deepEqual([at.H, at.artY], [street.worldH, 0]);
   assert.deepEqual([above.H, above.artY], [street.worldH + 1, -1]);
 });
