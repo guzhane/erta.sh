@@ -17,7 +17,7 @@ export const projects: Project[] = [
     id: "pinlet",
     name: "Pinlet",
     tagline: "Comments pinned to the live site, shared by everyone.",
-    status: "In active internal use at Reyz",
+    status: "Actively in use internally at Reyz",
     summary:
       "A Chrome extension and dashboard for leaving review comments right on the element of a live page, so nobody has to ask “which button?” again.",
     points: [
