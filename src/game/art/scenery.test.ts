@@ -9,7 +9,7 @@ import { groundMargin, LAYER_MARGIN, layerLead, layerWidth, MAX_VIEW_W } from ".
 // otherwise the camera follows the player between the world's two edges.
 function offsets(W: number): number[] {
   if (W >= WORLD_W) return [Math.round((W - WORLD_W) / 2)];
-  return [0, WORLD_W].map((playerX) => -Math.round(cameraForPlayer(playerX, 1, W, WORLD_W, true, 0)));
+  return [0, WORLD_W].map((playerX) => -Math.round(cameraForPlayer(playerX, 1, W, WORLD_W, true, 0, 0)));
 }
 
 // Every screen width from the narrowest phone to far wider than the world.
