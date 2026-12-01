@@ -14,7 +14,7 @@ interface Props {
   image?: string;
   /** Keeps the page out of search engines (the 404). */
   noindex?: boolean;
-  /** The row of site links above the content. The 404 has its own two links instead. */
+  /** The row of site links above the content, in a header before <main> so "Skip to content" skips it. The 404 has its own two links instead. */
   topNav?: boolean;
 }
 
@@ -43,14 +43,16 @@ const current = (href: string) => (href === here ? "page" : undefined);
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <main id="main">
-      {
-        topNav && (
+    {
+      topNav && (
+        <header class="site-header">
           <nav class="page-nav" aria-label="Site">
             {links.map((link) => <a href={link.href} aria-current={current(link.href)}>{link.label}</a>)}
           </nav>
-        )
-      }
+        </header>
+      )
+    }
+    <main id="main">
       <slot />
     </main>
     <footer class="site-footer">

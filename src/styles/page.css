@@ -113,8 +113,18 @@ a:hover {
   font-size: 1.25rem;
 }
 
-main > .page-nav {
-  margin-bottom: 1.5rem;
+/* The links above the content sit outside <main>, so the skip link passes them. The header takes main's top padding
+   and the gap the links had inside main, so the page looks the same. */
+.site-header {
+  max-width: calc(var(--measure) + 2rem);
+  margin: 0 auto 1.5rem;
+  padding: 2rem 1rem 0;
+}
+
+@media screen {
+  .site-header + main {
+    padding-top: 0;
+  }
 }
 
 /* The page you are on: an ink chip, not a link to follow. */
@@ -257,6 +267,7 @@ th {
 
 @media print {
   .skip-link,
+  .site-header,
   .page-nav,
   .site-footer {
     display: none;
