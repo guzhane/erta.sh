@@ -17,7 +17,10 @@ export type View = {
 };
 
 export type SceneArt = {
-  /** `groundBand` is the number of rows below the ground line on screen. */
+  /**
+   * Called before the scene is drawn at a new screen size, and every time the scene is entered. `groundBand` is the
+   * number of rows below the ground line on screen. Rebuild only what these arguments change.
+   */
   resize(W: number, H: number, groundBand: number): void;
   draw(ctx: CanvasRenderingContext2D, view: View): void;
   /** Drawn after the character, for small things that should sit in front of them. */

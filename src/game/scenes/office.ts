@@ -8,12 +8,21 @@ import type { SceneArt } from "./types.ts";
 export function createOfficeArt(): SceneArt {
   const exitLabel = OFFICE_STOPS.find((stop) => stop.id === "exit")?.label ?? "";
   let backdrop = createBackdrop(1, 1);
+  let backdropFor = { W: 1, H: 1 };
   let room = createOfficeRoom(exitLabel, 8);
+  let roomFor = 8;
 
   return {
+    // Each is rebuilt only when its own inputs changed, so walking back in through the door rebuilds nothing.
     resize(W, H, groundBand) {
-      backdrop = createBackdrop(W, H);
-      room = createOfficeRoom(exitLabel, groundBand);
+      if (W !== backdropFor.W || H !== backdropFor.H) {
+        backdrop = createBackdrop(W, H);
+        backdropFor = { W, H };
+      }
+      if (groundBand !== roomFor) {
+        room = createOfficeRoom(exitLabel, groundBand);
+        roomFor = groundBand;
+      }
     },
     draw(ctx, { W, H, artY, offsetX }) {
       ctx.fillStyle = CREAM;

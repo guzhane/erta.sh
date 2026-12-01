@@ -71,9 +71,12 @@ function createStandingLayer(pad: number): HTMLCanvasElement {
 }
 
 export function createOutsideArt(scenery: ReturnType<typeof createScenery>): SceneArt {
-  // Sized to the screen, so rebuilt on resize.
+  // Sized to the screen, so rebuilt on resize, but only the ones whose own inputs changed: coming back through the
+  // office door, or a resize that keeps the width, rebuilds nothing.
   let sky = skyWash(1);
+  let skyFor = 1;
   let ground = createGround(1);
+  let groundFor = { depth: 1, margin: LAYER_MARGIN };
   let margin = LAYER_MARGIN;
   // The parallax layers are built for a screen MAX_VIEW_W wide and rebuilt (a step wider) only for a wider one.
   let layers = scenery.layers;
@@ -84,9 +87,16 @@ export function createOutsideArt(scenery: ReturnType<typeof createScenery>): Sce
 
   return {
     resize(W, _H, groundBand) {
-      sky = skyWash(W);
+      if (W !== skyFor) {
+        sky = skyWash(W);
+        skyFor = W;
+      }
       margin = groundMargin(W);
-      ground = createGround(Math.max(8, groundBand), margin);
+      const depth = Math.max(8, groundBand);
+      if (depth !== groundFor.depth || margin !== groundFor.margin) {
+        ground = createGround(depth, margin);
+        groundFor = { depth, margin };
+      }
       // The world layers only change on a screen wider than the world.
       if (layerPad(W) !== pad) {
         pad = layerPad(W);

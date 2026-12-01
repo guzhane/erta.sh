@@ -157,7 +157,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     canvas.style.height = `${(H * scale) / dpr}px`;
     ctx.imageSmoothingEnabled = false;
     const groundBand = H - (artY + level.groundY);
-    for (const scene of Object.values(art)) scene.resize(W, H, groundBand);
+    // Only the scene on screen: the layout is this level's, and the other scene is resized when its door is used.
+    art[level.id].resize(W, H, groundBand);
     // The touch buttons live in this band below the ground line (CSS pixels).
     document.documentElement.style.setProperty("--ground-band", `${Math.round((groundBand * scale) / dpr)}px`);
     cameraX = cameraForPlayer(player.x, facing, W, level.worldW, true, cameraX, 0);
