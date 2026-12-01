@@ -114,3 +114,15 @@ test("Meta going down or up releases every held key (macOS sends no keyup for a 
   // Other modifiers do not release anything.
   for (const key of ["Control", "Alt", "Shift"]) assert.equal(routeKey(down(key), state()).kind, "none", key);
 });
+
+test("pressing e, E, or Enter beside awake Miso on the street yields interact unless repeating, busy, or interactive", () => {
+  const street = state({ scene: "outside" });
+  for (const key of ["e", "E", "Enter"]) {
+    assert.deepEqual(routeKey(down(key), street), { kind: "interact" });
+    assert.equal(routeKey(down(key, { repeat: true }), street).kind, "none");
+    assert.equal(routeKey(down(key, { interactiveTarget: true }), street).kind, "none");
+    assert.equal(routeKey(down(key), state({ scene: "outside", transition: true })).kind, "none");
+    assert.equal(routeKey(down(key), state({ scene: "outside", desktopOpen: true })).kind, "none");
+    assert.equal(routeKey(down(key), state({ scene: "outside", zooming: true })).kind, "none");
+  }
+});

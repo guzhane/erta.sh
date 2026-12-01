@@ -11,9 +11,17 @@ export const stopLabels = {
   wanderer: "Old warrior",
 } as const;
 
+export type StopAction = "open" | "door" | "talk";
+
+const STOP_ACTION_VERB: Record<StopAction, string> = {
+  open: "open",
+  door: "go through",
+  talk: "talk",
+};
+
 /** What a screen reader hears when the prompt for a stop appears: its name and what E does. */
-export function stopAnnouncement(label: string, door: boolean): string {
-  return `${label}. Press E to ${door ? "go through" : "open"}.`;
+export function stopAnnouncement(label: string, action: StopAction = "open"): string {
+  return `${label}. Press E to ${STOP_ACTION_VERB[action]}.`;
 }
 
 /** What a screen reader hears when the player picks up a cat treat. */

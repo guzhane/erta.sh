@@ -2,11 +2,11 @@
 // the scenes (the street and the office, joined by doors).
 
 import { treatCounterText, treatFoundAnnouncement } from "../data/labels.ts";
-import { cat } from "../data/secrets.ts";
+import { cat, miso } from "../data/secrets.ts";
 import { jumpFall, jumpRise, palette, side, walk } from "./art/character.ts";
 import { markerHeight } from "./art/markers.ts";
 import { drawPrompt } from "./art/prompt.ts";
-import { catBox, catSpeaking } from "./art/secrets.ts";
+import { catAwake, catBox, catPromptSpot, catSpeaking, catSpot } from "./art/secrets.ts";
 import { signpostBounds } from "./art/signpost.ts";
 import { WANDERER_ANCHOR, WANDERER_H, WANDERER_HEAD_DX, WANDERER_W } from "./art/wanderer.ts";
 import { bubbleAnchor, bubblePlacement, type Rect } from "./engine/bubble.ts";
@@ -14,7 +14,9 @@ import { clampFrame, START_REMAINDER } from "./engine/fixed-step.ts";
 import { tabWrap } from "./engine/focus.ts";
 import {
   announcement,
+  type CatStop,
   canOpen,
+  catInteractable,
   closePanel,
   enterRange,
   idleInteraction,
@@ -141,7 +143,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   // A polite live region: tells screen reader users which stop they are next to or when a treat is picked up.
   const gameStatus = document.getElementById("game-status");
   let announcedStopText = "";
-  let announcedStop: Stop | undefined;
+  let announcedStop: Stop | CatStop | undefined;
   const storage = browserStorage();
   let treatState = loadTreats(storage, localDay());
   let foundSet = new Set(treatState.found);
@@ -150,6 +152,16 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     if (!treatCounter) return;
     treatCounter.hidden = !shouldShowTreatCounter(treatState);
     treatCounter.textContent = treatCounterText(available(treatState));
+  }
+
+  function syncTreatDay() {
+    const reset = resetIfNewDay(treatState, localDay());
+    if (reset === treatState) return;
+    treatState = reset;
+    foundSet = new Set();
+    saveTreats(storage, treatState);
+    updateTreatCounter();
+    stale = true;
   }
   updateTreatCounter();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -251,6 +263,31 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   }
   // The last position written, so a bubble that has not moved costs no style work.
   let placed = "";
+  const catBubble = bubbles.find((bubble) => bubble.dataset.stop === cat.id);
+  const misoBubbleBody = catBubble?.querySelector<HTMLElement>("[data-miso-bubble-body]");
+  let misoBubbleMode: "greeting" | "no-treat" = "greeting";
+  let renderedMisoMode: "greeting" | "no-treat" = "greeting";
+  const misoSpot = catSpot(LEVELS.outside.platforms);
+
+  function setMisoBubble(lines: readonly string[]) {
+    if (!catBubble || !misoBubbleBody) return;
+    misoBubbleBody.replaceChildren(
+      ...lines.map((line) => {
+        const p = document.createElement("p");
+        p.textContent = line;
+        return p;
+      }),
+    );
+    catBubble.style.width = "";
+    bubbleSizes.delete(catBubble);
+    placed = "";
+  }
+
+  function syncMisoBubble() {
+    if (renderedMisoMode === misoBubbleMode) return;
+    renderedMisoMode = misoBubbleMode;
+    setMisoBubble(misoBubbleMode === "no-treat" ? [miso.noTreat] : cat.lines);
+  }
 
   // All in screen art pixels. `avoid` holds the characters' boxes, which a bubble beside the head keeps clear of, and
   // `sideHead` is where such a bubble points if not at the head (see engine/bubble.ts).
@@ -275,8 +312,13 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       const board = signpostBounds(worldOffsetX() + SIGNPOST_X, layout.artY + level.groundY, SIGN_RIGHT, SIGN_LEFT);
       sign = { left: css(board.left), right: css(board.right), top: css(board.top), bottom: css(board.bottom) };
     }
-    // Measured here only until the observer's first report (or in a browser without one).
-    const size = bubbleSizes.get(bubble) ?? { w: bubble.offsetWidth, h: bubble.offsetHeight };
+    // Measured here only until the observer's first report (or in a browser without one). Cache natural size before
+    // any narrowing `style.width` write below so ResizeObserver ignoring narrowed bubbles never causes per-frame reads.
+    let size = bubbleSizes.get(bubble);
+    if (!size) {
+      size = { w: bubble.offsetWidth, h: bubble.offsetHeight };
+      if (!bubble.style.width) bubbleSizes.set(bubble, size);
+    }
     const place = bubblePlacement(
       { w: window.innerWidth, h: window.innerHeight },
       { x: css(head.x), y: css(head.y) },
@@ -308,14 +350,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       interaction.open !== null || changing || interactiveTarget(document.activeElement) ? 0 : movementDirection(keys);
     const direction = keyboardDirection || (touch?.direction() ?? 0);
     if (touch?.consumeJump() && !changing) jumpPressed = true;
-    const reset = resetIfNewDay(treatState, localDay());
-    if (reset !== treatState) {
-      treatState = reset;
-      foundSet = new Set();
-      saveTreats(storage, treatState);
-      updateTreatCounter();
-      stale = true;
-    }
+    syncTreatDay();
     const previousX = player.x;
     // Behind an open panel or the desktop the game is paused: no physics, and a frame only when something changed.
     const work = frameWork({
@@ -420,14 +455,19 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const spriteH = sprite.height - 1;
     ctx.drawImage(sprite, heroX - 1, feetY - sprite.height);
 
+    const catStop =
+      level.id === "outside" && interaction.open === null && !changing
+        ? catInteractable(cat, misoSpot, Boolean(misoSpot && catAwake(player, misoSpot)))
+        : undefined;
+    const stops: readonly (Stop | CatStop)[] = catStop ? [...level.stops, catStop] : level.stops;
     interaction = enterRange(
       interaction,
-      nearestInteractable(level.stops, player.x, STOP_RANGE, player.grounded ? player.y : null, level.groundY, player.supportId)
-        ?.id ?? null,
+      nearestInteractable(stops, player.x, STOP_RANGE, player.grounded ? player.y : null, level.groundY, player.supportId)?.id ??
+        null,
     );
     touch?.setPaused(interaction.open !== null || changing);
     touch?.setAction(promptVisible(interaction) && !changing);
-    const nearStop = level.stops.find((item) => item.id === interaction.near);
+    const nearStop = stops.find((item) => item.id === interaction.near);
     const promptStop = nearStop && promptVisible(interaction) && !changing ? nearStop : undefined;
     // A jump does not clear what was announced: only walking out of range does.
     announcedStop = changing ? undefined : keepAnnounced(announcedStop, promptStop, player.grounded, player.x, STOP_RANGE);
@@ -439,16 +479,21 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       }
       announcedStopText = heard;
     }
+    const catPrompt = nearStop?.kind === "cat" && promptVisible(interaction) && !changing ? catPromptSpot() : undefined;
     if (nearStop && promptVisible(interaction) && !changing) {
       const bob = reducedMotion.matches ? 0 : Math.floor(time * 2) % 2;
-      // On the ground the prompt clears the stop's art; on a platform it sits just above the hero's head. A ground
-      // stop used from on top of its art (the stage's podium) gets whichever of the two is higher.
-      const overHead = player.y - spriteH - PROMPT_GAP;
-      const tip =
-        nearStop.y === undefined
-          ? Math.min(level.groundY - Math.max(PROMPT_TIP, markerHeight(nearStop) + 6), overHead)
-          : nearStop.y - spriteH - PROMPT_GAP;
-      drawPrompt(ctx, offsetX + (nearStop.promptX ?? nearStop.centerX), artY + tip - bob);
+      if (nearStop.kind === "cat") {
+        if (catPrompt) drawPrompt(ctx, offsetX + catPrompt.x, artY + catPrompt.y - bob);
+      } else {
+        // On the ground the prompt clears the stop's art; on a platform it sits just above the hero's head. A ground
+        // stop used from on top of its art (the stage's podium) gets whichever of the two is higher.
+        const overHead = player.y - spriteH - PROMPT_GAP;
+        const tip =
+          nearStop.y === undefined
+            ? Math.min(level.groundY - Math.max(PROMPT_TIP, markerHeight(nearStop) + 6), overHead)
+            : nearStop.y - spriteH - PROMPT_GAP;
+        drawPrompt(ctx, offsetX + (nearStop.promptX ?? nearStop.centerX), artY + tip - bob);
+      }
     }
 
     const bubbleStops = level.stops.filter((item) => item.kind === "bubble");
@@ -461,13 +506,23 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     );
     // The cat on the Reyz roof speaks once you have landed beside her; no ground bubble is in range up there.
     const catHead = level.id === "outside" && interaction.open === null && !changing ? catSpeaking(player) : undefined;
+    // Reset only when leaving the street or standing/landing outside Miso's wake distance (not mid-jump on the roof);
+    // keep the DOM untouched while closing so the slide-out transition never snaps text.
+    if (level.id !== "outside" || (player.grounded && !catHead)) misoBubbleMode = "greeting";
     // A bubble beside a head keeps clear of the hero and of whoever speaks.
     const heroBox = { left: heroX, top: feetY - spriteH, right: heroX + 2 * HERO_HALF_W, bottom: feetY };
     const catAt = catHead && catBox();
     if (catHead && catAt) {
+      syncMisoBubble();
       const left = offsetX + catAt.left;
       const top = artY + catAt.top;
-      const catScreen = { left, top, right: offsetX + catAt.right, bottom: artY + catAt.bottom };
+      // Keep the sideways bubble clear of Miso's E prompt as well as Miso herself.
+      const catScreen = {
+        left,
+        top: catPrompt ? Math.min(top, artY + catPrompt.y - 16) : top,
+        right: offsetX + catAt.right,
+        bottom: artY + catAt.bottom,
+      };
       // Her bubble's head point is lifted above the hero; a bubble beside her points at her ears instead.
       const ears = { x: offsetX + catHead.x, y: top };
       updateBubbles(cat.id, { x: offsetX + catHead.x, y: artY + catHead.y }, [heroBox, catScreen], ears);
@@ -605,6 +660,15 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     if (door) {
       goTo(door);
       return;
+    }
+    if (next.open === cat.id) {
+      syncTreatDay();
+      if (available(treatState) === 0) {
+        misoBubbleMode = "no-treat";
+        syncMisoBubble();
+        if (gameStatus) gameStatus.textContent = miso.noTreat;
+        return;
+      }
     }
     const panel = panelFor(next.open);
     if (!panel) return;

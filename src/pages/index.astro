@@ -103,7 +103,9 @@ const person = {
 				</article>
 				<article class="bubble" data-stop={cat.id}>
 					<h2>{cat.heading}</h2>
-					{cat.lines.map((line) => <p>{line}</p>)}
+					<div data-miso-bubble-body>
+						{cat.lines.map((line) => <p>{line}</p>)}
+					</div>
 				</article>
 			</section>
 

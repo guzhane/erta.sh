@@ -6,3 +6,9 @@ export const cat = {
   heading: "Miso",
   lines: ["Mrrp. I'm Miso.", "This roof is mine, but you may stay a while."],
 };
+
+// Placeholder copy until Oguzhan writes Miso's catchphrases.
+export const miso = {
+  title: "Ask Miso",
+  noTreat: "No treat, no talk. Bring me a fish biscuit first.",
+} as const;

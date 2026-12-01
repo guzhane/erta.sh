@@ -125,6 +125,13 @@ export function catBox(): { left: number; top: number; right: number; bottom: nu
   return { left, top: spot.y - CAT_AWAKE_B.length, right: left + CAT_W, bottom: spot.y };
 }
 
+/** Where the E prompt's pointer sits above Miso when awake, leaving two clear rows above her head and flicked tail. */
+export function catPromptSpot(): { x: number; y: number } | undefined {
+  const spot = CAT_SPOT;
+  const box = catBox();
+  return spot && box ? { x: spot.x, y: box.top - 3 } : undefined;
+}
+
 const CAT_FRAMES: Record<CatFrame, string[]> = {
   asleep: CAT_ASLEEP,
   "asleep-z": CAT_ASLEEP,

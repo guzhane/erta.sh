@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { cat } from "../../data/secrets.ts";
+import { catAwake, catSpot } from "../art/secrets.ts";
+import { GROUND_Y, PLATFORMS, STOP_RANGE, STOPS } from "../levels/outside.ts";
 import {
   announcement,
   canOpen,
+  catInteractable,
   closePanel,
   enterRange,
   idleInteraction,
@@ -17,6 +20,7 @@ test("announcement names the stop and what E does, and is empty with nothing nea
   assert.equal(announcement(undefined), "");
   assert.equal(announcement({ kind: "building", label: "Reyz" }), "Reyz. Press E to open.");
   assert.equal(announcement({ kind: "door", label: "Office" }), "Office. Press E to go through.");
+  assert.equal(announcement({ kind: "cat", label: "Miso" }), "Miso. Press E to talk.");
 });
 
 const stops = [
@@ -133,4 +137,34 @@ test("a stop on a named platform counts only while the player stands on that pla
   assert.equal(nearestInteractable([note], 494, 40, 150, 214, "tooth-2"), undefined);
   assert.equal(nearestInteractable([note], 520, 40, null, 214, null), undefined);
   assert.equal(nearestInteractable([note], 520, 40, 214, 214, "ground"), undefined);
+});
+
+test("catInteractable exposes Miso only while awake on the Reyz roof, never when asleep or from the ground", () => {
+  const spot = catSpot(PLATFORMS);
+  assert.ok(spot);
+
+  assert.equal(catInteractable(cat, undefined, true), undefined);
+  assert.equal(catInteractable(cat, spot, false), undefined);
+
+  const pickAt = (x: number, y: number | null, supportId: string | null) => {
+    const catStop = catInteractable(cat, spot, catAwake({ x, supportId }, spot));
+    const stops = catStop ? [...STOPS, catStop] : STOPS;
+    return nearestInteractable(stops, x, STOP_RANGE, y, GROUND_Y, supportId);
+  };
+
+  // Standing beside awake Miso on the Reyz roof selects Miso.
+  const awake = pickAt(spot.x - 22, spot.y, spot.platformId);
+  assert.equal(awake?.id, cat.id);
+  assert.equal(awake?.kind, "cat");
+  assert.equal(awake?.label, cat.heading);
+  assert.equal(announcement(awake), "Miso. Press E to talk.");
+
+  // Too far away on the roof (asleep): not selected.
+  assert.equal(pickAt(spot.x - 45, spot.y, spot.platformId), undefined);
+
+  // Directly below on the ground: Reyz door wins, never Miso.
+  assert.equal(pickAt(spot.x, GROUND_Y, "ground")?.id, "reyz");
+
+  // Airborne above the roof: not selected.
+  assert.equal(pickAt(spot.x, null, null), undefined);
 });
