@@ -2,7 +2,7 @@
 // stone wall runs on to the left and the bramble thicket to the right, so neither end stops in mid-air.
 
 import { END_START } from "../levels/outside.ts";
-import { INK } from "../render/palette.ts";
+import { ink } from "../render/palette.ts";
 import { box } from "../render/shapes.ts";
 import { clump } from "./boundaries.ts";
 
@@ -13,7 +13,7 @@ export function drawWallBeyond(ctx: CanvasRenderingContext2D, x: number, groundY
     const shift = r % 2 ? 0 : 6;
     for (let sx = x - 24 + shift; sx + 13 > x - reach; sx -= 12) box(ctx, sx, y, 13, 8);
   }
-  ctx.fillStyle = INK;
+  ctx.fillStyle = ink();
   ctx.fillRect(x - reach, groundY - 45, reach, 3);
 }
 

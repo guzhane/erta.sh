@@ -30,6 +30,8 @@ test("announcement names the stop and what E does, and is empty with nothing nea
   assert.equal(announcement({ kind: "npc", label: questNpcs.fisherman.heading }), "Akyaka Fisherman. Press E to talk.");
   assert.equal(announcement({ kind: "radio", label: "Radio" }, false), "Radio. Press E to turn on.");
   assert.equal(announcement({ kind: "radio", label: "Radio" }, true), "Radio. Press E to turn off.");
+  assert.equal(announcement({ kind: "switch", label: "Light switch" }, false, false), "Light switch. Press E to turn off.");
+  assert.equal(announcement({ kind: "switch", label: "Light switch" }, false, true), "Light switch. Press E to turn on.");
 });
 
 const stops = [

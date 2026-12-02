@@ -6,7 +6,7 @@ import { drawTreats } from "../art/treats.ts";
 import { type ActiveSkyCloud, activeSkyClouds, activeSkyHazards, createSkyRuntime, SKY_TREATS } from "../levels/sky.ts";
 import { createCanvas } from "../render/canvas.ts";
 import { fillTone } from "../render/dither.ts";
-import { CREAM, INK } from "../render/palette.ts";
+import { CREAM, cream, INK, ink, isPaletteInverted } from "../render/palette.ts";
 import { sprite, thinHalo } from "../render/sprite.ts";
 import type { SceneArt } from "./types.ts";
 
@@ -45,7 +45,7 @@ const STORM_B: string[] = [
 function drawSolidCloud(ctx: CanvasRenderingContext2D, x1: number, x2: number, y: number, moving: boolean) {
   const w = x2 - x1;
   const bodyH = 10;
-  ctx.fillStyle = CREAM;
+  ctx.fillStyle = cream();
   ctx.fillRect(x1 + 2, y, w - 4, bodyH);
   ctx.fillRect(x1, y + 2, w, bodyH - 3);
   ctx.fillRect(x1 + 5, y + bodyH, Math.max(2, w - 10), 3);
@@ -53,7 +53,7 @@ function drawSolidCloud(ctx: CanvasRenderingContext2D, x1: number, x2: number, y
   fillTone(ctx, x1 + 2, y + 6, w - 4, 4, () => (moving ? 0.35 : 0.25));
   fillTone(ctx, x1 + 5, y + 10, Math.max(2, w - 10), 3, () => 0.5);
 
-  ctx.fillStyle = INK;
+  ctx.fillStyle = ink();
   ctx.fillRect(x1 + 2, y, w - 4, 1);
   if (moving) ctx.fillRect(x1 + 3, y + 2, w - 6, 1);
   ctx.fillRect(x1 + 1, y + 1, 1, 1);
@@ -77,17 +77,17 @@ function drawWispyCloud(ctx: CanvasRenderingContext2D, cloud: ActiveSkyCloud, ox
 
   if (cloud.status === "gone") {
     // Faint dotted ghost outline while reforming.
-    ctx.fillStyle = INK;
+    ctx.fillStyle = ink();
     for (let x = x1 + 2; x < x2 - 2; x += 4) ctx.fillRect(x, y, 1, 1);
     return;
   }
 
-  ctx.fillStyle = CREAM;
+  ctx.fillStyle = cream();
   ctx.fillRect(x1 + 1, y, w - 2, 7);
   fillTone(ctx, x1 + 1, y + 2, w - 2, 5, () => (cloud.status === "shaking" ? 0.5 : 0.25));
 
   // Dashed ink top edge immediately signals "wispy / will dissolve!".
-  ctx.fillStyle = INK;
+  ctx.fillStyle = ink();
   for (let x = x1 + 1; x < x2 - 1; x += 3) ctx.fillRect(x, y, Math.min(2, x2 - 1 - x), 1);
   ctx.fillRect(x1, y + 1, 1, 4);
   ctx.fillRect(x2 - 1, y + 1, 1, 4);
@@ -101,7 +101,7 @@ function createHorizon(W: number): HTMLCanvasElement {
   for (let x = 0; x < W; x++) {
     const ridge = Math.round(12 + Math.sin(x * 0.025) * 7 + Math.sin(x * 0.06 + 1.4) * 4);
     const top = Math.max(2, h - ridge);
-    ctx.fillStyle = INK;
+    ctx.fillStyle = ink();
     ctx.fillRect(x, top, 1, 1);
     fillTone(ctx, x, top + 1, 1, h - top - 1, () => 0.18);
   }
@@ -111,19 +111,27 @@ function createHorizon(W: number): HTMLCanvasElement {
 const DEFAULT_RUNTIME = createSkyRuntime();
 
 export function createSkyArt(): SceneArt {
+  let builtInverted: boolean | undefined;
   let scenery: ReturnType<typeof createScenery> | undefined;
   let sky: { canvas: HTMLCanvasElement; W: number } | undefined;
   let horizon: { canvas: HTMLCanvasElement; W: number } | undefined;
 
   return {
     resize(W) {
+      const inverted = isPaletteInverted();
+      if (builtInverted !== inverted) {
+        builtInverted = inverted;
+        scenery = undefined;
+        sky = undefined;
+        horizon = undefined;
+      }
       if (!scenery) scenery = createScenery();
       if (sky?.W !== W) sky = { canvas: skyWash(W), W };
       if (horizon?.W !== W) horizon = { canvas: createHorizon(W), W };
     },
     draw(ctx, { W, H, artY, offsetX, time, reducedMotion, foundTreats, sky: runtime }) {
       if (!scenery || !sky || !horizon) return;
-      ctx.fillStyle = CREAM;
+      ctx.fillStyle = cream();
       ctx.fillRect(0, 0, W, H);
       ctx.drawImage(sky.canvas, 0, 0);
 

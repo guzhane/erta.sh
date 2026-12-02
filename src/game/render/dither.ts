@@ -1,7 +1,7 @@
 // Ordered dithering: "gray" tones made from ink and cream pixels only.
 
 import { createCanvas } from "./canvas.ts";
-import { CREAM, INK } from "./palette.ts";
+import { cream, ink } from "./palette.ts";
 
 // 8x8 Bayer matrix, values 0..63. Tone t (0..64) inks a pixel when its threshold is below t,
 // so tone 0 is all cream, 64 all ink, and small tones give a faint, even scatter of dots.
@@ -43,7 +43,7 @@ export function fillTone(
 ) {
   for (let y = y0; y < y0 + h; y++)
     for (let x = x0; x < x0 + w; x++) {
-      ctx.fillStyle = inked(x + ox, y + oy, tone16(x, y)) ? INK : CREAM;
+      ctx.fillStyle = inked(x + ox, y + oy, tone16(x, y)) ? ink() : cream();
       ctx.fillRect(x, y, 1, 1);
     }
 }

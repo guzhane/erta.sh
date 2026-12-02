@@ -19,6 +19,7 @@ export type SfxPlayer = {
   desktopWindow: (open: boolean) => void;
   copyFeedback: (ok: boolean) => void;
   radioToggle: (on: boolean) => void;
+  lightSwitch: (dark: boolean) => void;
 };
 
 type LandPreset = { freq: number; end: number; filterHz: number; dur: number; gain: number; rustle?: boolean };
@@ -253,6 +254,13 @@ export function createSfx(ctx: AudioContext, dest: AudioNode): SfxPlayer {
       tone("square", now, 0.02, on ? 720 : 540, on ? 1040 : 320, 0.032, 0.002, 1600);
       noiseBurst(now, 0.016, "bandpass", 1800, 1100, 1.4, 0.028);
       if (on) noiseBurst(now + 0.015, 0.11, "bandpass", 1200, 1450, 1.3, 0.04);
+    },
+
+    lightSwitch(dark) {
+      const now = ctx.currentTime;
+      // Snappy mechanical wall-switch clack: brief filtered click + subtle rocker body thump.
+      noiseBurst(now, 0.014, "bandpass", dark ? 1500 : 2100, dark ? 900 : 1400, 1.6, 0.05);
+      tone("square", now + 0.006, 0.018, dark ? 420 : 620, dark ? 240 : 880, 0.03, 0.002, 1800);
     },
   };
 }

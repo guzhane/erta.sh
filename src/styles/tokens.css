@@ -9,7 +9,24 @@
   /* A 4px tile of 2px ink squares on nothing: put it over a cream background, with `background-size: 4px 4px` and
      `image-rendering: pixelated`. A data URI cannot read a variable, so the ink is written out here once more. */
   --checker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='2' height='2' fill='%231b1b1b'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%231b1b1b'/%3E%3C/svg%3E");
+  color-scheme: light;
   /* Jersey 15 ships one weight, 400, and it is asked for by that number: headings say 400 rather than lean on the
      browser's bold. Nothing may fake a bold from it. */
   font-synthesis-weight: none;
+}
+
+:root[data-theme="dark"] {
+  --ink: #f2ead8;
+  --cream: #1b1b1b;
+  --checker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='2' height='2' fill='%23f2ead8'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%23f2ead8'/%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+
+@media print {
+  :root,
+  :root[data-theme="dark"] {
+    --ink: #1b1b1b;
+    --cream: #f2ead8;
+    color-scheme: light;
+  }
 }

@@ -1,7 +1,7 @@
 // Small canvas helpers shared by the renderer and the art.
 
-export function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
-  const ctx = canvas.getContext("2d");
+export function context2d(canvas: HTMLCanvasElement, options?: CanvasRenderingContext2DSettings): CanvasRenderingContext2D {
+  const ctx = canvas.getContext("2d", options);
   if (!ctx) throw new Error("Canvas 2D is not available in this browser.");
   return ctx;
 }

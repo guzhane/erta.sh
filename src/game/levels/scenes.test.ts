@@ -56,6 +56,7 @@ test("the office is one screen wide, with its stops inside the walls", () => {
     OFFICE_STOPS.map((stop) => [stop.id, stop.kind]),
     [
       ["exit", "door"],
+      ["light-switch", "switch"],
       ["computer", "object"],
     ],
   );

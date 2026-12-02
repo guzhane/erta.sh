@@ -59,10 +59,30 @@ export const OFFICE_MUG = { x: COMPUTER.x + 22, y: OFFICE_GROUND_Y, deskTop: OFF
 /** Where Miso naps on the floor: between the desk right edge (166) and the olive tree pot (193). */
 export const OFFICE_CAT_X = 180;
 
+/** Wall light switch right beside the exit door, between the door frame (42) and bay window frame (52). */
+export const LIGHT_SWITCH = { x: 47, top: 30, w: 5, h: 7 } as const;
+
 // Left to right. The computer opens the desktop (components/Desktop.astro) rather than a panel; its prompt floats
 // over the monitor, not over the hero.
 export const OFFICE_STOPS: readonly Stop[] = [
-  { id: "exit", centerX: EXIT_X, halfWidth: 14, kind: "door", content: { type: "office", id: "exit" }, label: stopLabels.exit },
+  {
+    id: "exit",
+    centerX: EXIT_X,
+    halfWidth: 14,
+    range: 16,
+    kind: "door",
+    content: { type: "office", id: "exit" },
+    label: stopLabels.exit,
+  },
+  {
+    id: "light-switch",
+    centerX: LIGHT_SWITCH.x,
+    halfWidth: 3,
+    range: 14,
+    kind: "switch",
+    content: { type: "office", id: "light-switch" },
+    label: stopLabels.lightSwitch,
+  },
   {
     id: "computer",
     centerX: COMPUTER_STAND_X,

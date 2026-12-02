@@ -162,6 +162,7 @@ export function createAudioEngine(): AudioEngine {
     desktopWindow: (open) => runSfx("desktopWindow", open),
     copyFeedback: (ok) => runSfx("copyFeedback", ok),
     radioToggle: (on) => runSfx("radioToggle", on),
+    lightSwitch: (dark) => runSfx("lightSwitch", dark),
   };
 
   return {

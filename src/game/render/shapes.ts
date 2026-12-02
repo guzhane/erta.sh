@@ -1,11 +1,11 @@
 // The few shapes the procedural art is built from. All of them paint whole pixels with fillRect, in ink and cream.
 
-import { CREAM, INK } from "./palette.ts";
+import { CREAM, cream, INK, ink, resolveColor } from "./palette.ts";
 
 type Ctx = CanvasRenderingContext2D;
 
 export function rect(ctx: Ctx, color: string, x: number, y: number, w: number, h: number) {
-  ctx.fillStyle = color;
+  ctx.fillStyle = resolveColor(color);
   ctx.fillRect(x, y, w, h);
 }
 
@@ -49,7 +49,7 @@ export function outlined(
     for (let x = x0; x <= x1; x++) {
       if (!inside(x, y)) continue;
       const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
-      ctx.fillStyle = edge || inkAt(x, y) ? INK : CREAM;
+      ctx.fillStyle = edge || inkAt(x, y) ? ink() : cream();
       ctx.fillRect(x, y, 1, 1);
     }
 }

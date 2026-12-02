@@ -65,9 +65,10 @@ const STOP_ACTION: Record<string, StopAction> = {
 };
 
 /** What a screen reader hears when the prompt for a stop appears. Empty when nothing is near. */
-export function announcement(stop: { kind: string; label: string } | undefined, radioPlaying = false): string {
+export function announcement(stop: { kind: string; label: string } | undefined, radioPlaying = false, darkMode = false): string {
   if (!stop) return "";
   if (stop.kind === "radio") return stopAnnouncement(stop.label, radioPlaying ? "turn off" : "turn on");
+  if (stop.kind === "switch") return stopAnnouncement(stop.label, darkMode ? "turn on" : "turn off");
   return stopAnnouncement(stop.label, STOP_ACTION[stop.kind] ?? "open");
 }
 
@@ -75,7 +76,7 @@ export function announcement(stop: { kind: string; label: string } | undefined, 
  * The stop to keep announced. A stop in reach is announced; once announced it stays so while the player is in the air
  * (a jump drops it from reach, but nothing has changed for a listener) and until they walk out of its range.
  */
-export function keepAnnounced<T extends { centerX: number }>(
+export function keepAnnounced<T extends { centerX: number; range?: number }>(
   previous: T | undefined,
   reachable: T | undefined,
   grounded: boolean,
@@ -83,7 +84,7 @@ export function keepAnnounced<T extends { centerX: number }>(
   range: number,
 ): T | undefined {
   if (reachable) return reachable;
-  return previous && !grounded && Math.abs(previous.centerX - playerX) < range ? previous : undefined;
+  return previous && !grounded && Math.abs(previous.centerX - playerX) < (previous.range ?? range) ? previous : undefined;
 }
 
 /**
@@ -94,7 +95,7 @@ export function keepAnnounced<T extends { centerX: number }>(
  * the ground (not on a roof, not in the air). Omit `groundY` to skip that check.
  */
 export function nearestInteractable<
-  T extends { centerX: number; kind: string; y?: number; platformId?: string; alsoAt?: readonly number[] },
+  T extends { centerX: number; range?: number; kind: string; y?: number; platformId?: string; alsoAt?: readonly number[] },
 >(
   stops: readonly T[],
   playerX: number,

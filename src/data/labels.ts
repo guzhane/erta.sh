@@ -8,6 +8,7 @@ export const stopLabels = {
   intro: "Hello",
   talks: "Talks",
   exit: "Exit",
+  lightSwitch: "Light switch",
   computer: "Computer",
   wanderer: "Old warrior",
 } as const;

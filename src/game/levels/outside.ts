@@ -34,7 +34,7 @@ export const PLAY_MAX = 1548;
 export const SIGN_RIGHT = signLabels.right;
 export const SIGN_LEFT = signLabels.left;
 
-export type StopKind = "bubble" | "building" | "object" | "door" | "radio";
+export type StopKind = "bubble" | "building" | "object" | "door" | "radio" | "switch";
 export type StopContent = { type: "intro" | "job" | "project" | "talk" | "office" | "radio" | "wanderer"; id: string };
 export type Stop = {
   id: string;
@@ -42,6 +42,8 @@ export type Stop = {
   centerX: number;
   /** Half the width the stop's art takes up (its footprint); footprints never overlap. */
   halfWidth: number;
+  /** Optional tighter interaction range in world pixels (defaults to STOP_RANGE). */
+  range?: number;
   kind: StopKind;
   content: StopContent;
   /** The short name shown on the stop's marker and, later, in the interaction prompt. */

@@ -4,7 +4,7 @@
 import { GROUND_Y, WORLD_H, WORLD_W } from "../levels/outside.ts";
 import { createCanvas, seededRandom } from "../render/canvas.ts";
 import { fillToneRows, inked } from "../render/dither.ts";
-import { CREAM, INK } from "../render/palette.ts";
+import { cream, ink } from "../render/palette.ts";
 import { ellipse, outlined, ridgePixel } from "../render/shapes.ts";
 import { drawForestFloor, forestFloorStart } from "./forest.ts";
 
@@ -38,7 +38,7 @@ type Layer = { canvas: HTMLCanvasElement; speed: number; lead: number };
 
 function blank(w: number, h: number) {
   const { canvas, ctx } = createCanvas(w, h);
-  ctx.fillStyle = INK;
+  ctx.fillStyle = ink();
   return { canvas, ctx };
 }
 
@@ -121,9 +121,9 @@ export function pine(ctx: CanvasRenderingContext2D, x: number, height: number, l
       const highlight = py <= ey - ry + 1 && px < ex + rx / 3;
       if (!highlight || inked(px, py, 13)) ctx.fillRect(px, py, 1, 1);
       else if (lit) {
-        ctx.fillStyle = CREAM;
+        ctx.fillStyle = cream();
         ctx.fillRect(px, py, 1, 1);
-        ctx.fillStyle = INK;
+        ctx.fillStyle = ink();
       } else ctx.clearRect(px, py, 1, 1);
     });
   }
@@ -149,10 +149,10 @@ function house(ctx: CanvasRenderingContext2D, x: number, baseY: number, w: numbe
   for (let y = baseY - h; y < baseY; y++)
     for (let px = x; px < x + w; px++) {
       const edge = px === x || px === x + w - 1 || y === baseY - h;
-      ctx.fillStyle = edge || inked(px, y, 3) ? INK : CREAM;
+      ctx.fillStyle = edge || inked(px, y, 3) ? ink() : cream();
       ctx.fillRect(px, y, 1, 1);
     }
-  ctx.fillStyle = INK;
+  ctx.fillStyle = ink();
   for (let r = 0; r < roof; r++) {
     const half = Math.min(w + 2, 2 + Math.round((r * (w + 2)) / roof));
     ctx.fillRect(Math.round(x + w / 2 - half / 2), baseY - h - roof + r, half, 1);
@@ -181,9 +181,9 @@ function village(viewW: number): Layer {
   for (let x = -lead; x < width; x++) {
     const y0 = top(x);
     if (y0 >= SHORE - 1) continue;
-    ctx.fillStyle = CREAM;
+    ctx.fillStyle = cream();
     ctx.fillRect(x, y0 + 1, 1, SHORE - 1 - y0);
-    ctx.fillStyle = INK;
+    ctx.fillStyle = ink();
     for (let y = y0 + 1; y < SHORE; y++) if (inked(x, y, 2)) ctx.fillRect(x, y, 1, 1);
     ridgePixel(ctx, x, y0, Math.min(top(x + 1), SHORE - 1));
   }
@@ -214,7 +214,7 @@ function sun(): HTMLCanvasElement {
       const d = Math.hypot(x, y);
       if (d > 15) continue;
       // A clear ring around the disc keeps the sky's dots off it.
-      ctx.fillStyle = d > 9 && d <= 10 ? INK : CREAM;
+      ctx.fillStyle = d > 9 && d <= 10 ? ink() : cream();
       ctx.fillRect(x + 16, y + 16, 1, 1);
     }
   return canvas;
@@ -271,12 +271,12 @@ export function createGround(depth: number, margin = LAYER_MARGIN): HTMLCanvasEl
   const top = GROUND_LIP;
   const { canvas, ctx } = blank(width, depth + top);
   ctx.translate(-left, 0);
-  ctx.fillStyle = CREAM;
+  ctx.fillStyle = cream();
   ctx.fillRect(left, 0, width, depth + top);
   // The street's soil, up to where the forest floor (below) paints its own.
   const soilEnd = forestFloorStart(LAYER_MARGIN);
   fillToneRows(ctx, left, top + 2, soilEnd - left, depth - 2, (y) => (y < top + 5 ? 6 : y < top + 30 ? 4 : 3));
-  ctx.fillStyle = INK;
+  ctx.fillStyle = ink();
   ctx.fillRect(left, top, width, 2);
   // Clear the lip so the background shows between the grass blades.
   ctx.clearRect(left, 0, width, top);
@@ -292,9 +292,9 @@ export function createGround(depth: number, margin = LAYER_MARGIN): HTMLCanvasEl
     for (let i = 0; i < Math.round(stretch / 21); i++) {
       const x = k * stretch + Math.floor(random() * stretch);
       const y = top + 8 + Math.floor(random() * stoneRows);
-      ctx.fillStyle = CREAM;
+      ctx.fillStyle = cream();
       ctx.fillRect(x, y, 4, 2);
-      ctx.fillStyle = INK;
+      ctx.fillStyle = ink();
       ctx.fillRect(x, y + 2, 4, 1);
     }
   }

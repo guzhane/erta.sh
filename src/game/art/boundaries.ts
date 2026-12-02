@@ -3,7 +3,7 @@
 
 import { END_START, WALL_END } from "../levels/outside.ts";
 import { inked } from "../render/dither.ts";
-import { CREAM, INK } from "../render/palette.ts";
+import { cream, ink } from "../render/palette.ts";
 import { box, outlined } from "../render/shapes.ts";
 
 // The stones are 13 wide and overlap by their outlines, so the courses that start on a whole stone run past WALL_END
@@ -19,7 +19,7 @@ export function drawLeftWall(ctx: CanvasRenderingContext2D, x: number, groundY: 
     const shift = r % 2 ? 0 : 6;
     for (let sx = x - STONE_STEP + shift; sx < x + WALL_END; sx += STONE_STEP) box(ctx, sx, y, STONE_STEP + 1, 8);
   }
-  ctx.fillStyle = INK;
+  ctx.fillStyle = ink();
   ctx.fillRect(x, groundY - 45, WALL_W, 3);
 }
 
@@ -31,7 +31,7 @@ export function clump(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx:
 
 // A fern frond leaning to one side: a curved stem with leaflets in pairs.
 function fern(ctx: CanvasRenderingContext2D, x: number, groundY: number, height: number, dir: 1 | -1) {
-  ctx.fillStyle = INK;
+  ctx.fillStyle = ink();
   for (let t = 0; t < height; t++) {
     const sx = x + dir * Math.round((t * t) / (2.4 * height));
     ctx.fillRect(sx, groundY - 1 - t, 1, 1);
@@ -62,7 +62,7 @@ function log(ctx: CanvasRenderingContext2D, x: number, groundY: number, length: 
   const shadeFrom = top + Math.round(diameter * 0.6);
   outlined(ctx, cx, top, right, groundY - 1, inBody, (px, y) => y >= shadeFrom && inked(px, y, y >= groundY - 3 ? 6 : 3));
   // Bark: long lengthwise strokes that break and start again, following the round of the trunk. [dx from cx, dy, length]
-  ctx.fillStyle = INK;
+  ctx.fillStyle = ink();
   const bark: [number, number, number][] = [
     [9, 2, 7],
     [19, 2, 12],
@@ -80,7 +80,7 @@ function log(ctx: CanvasRenderingContext2D, x: number, groundY: number, length: 
   ctx.fillRect(sx, top - 2, 3, 2);
   ctx.fillRect(sx + 1, top - 4, 3, 2);
   ctx.fillRect(sx + 2, top - 6, 3, 2);
-  ctx.fillStyle = CREAM;
+  ctx.fillStyle = cream();
   ctx.fillRect(sx + 1, top - 1, 1, 1);
   ctx.fillRect(sx + 2, top - 3, 1, 1);
   ctx.fillRect(sx + 3, top - 5, 1, 1);

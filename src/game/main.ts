@@ -6,6 +6,7 @@ import { treatCounterText, treatFoundAnnouncement } from "../data/labels.ts";
 import { type QuestNpcId, questAnnouncements, questNpcs } from "../data/quests.ts";
 import { cat, miso, misoCharCount, misoTreatsLeft } from "../data/secrets.ts";
 import { MISO_ALLOWLIST } from "../lib/miso-allowlist.ts";
+import { loadThemePreference, resolveTheme, saveThemePreference, type ThemePreference, toggleTheme } from "../lib/theme.ts";
 import { jumpFall, jumpRise, palette, side, walk } from "./art/character.ts";
 import { markerHeight } from "./art/markers.ts";
 import { FISHERMAN_X, npcBox, npcHead, npcPromptSpot, RECRUITER_X, STAGEHAND_X } from "./art/npcs.ts";
@@ -97,7 +98,7 @@ import {
 } from "./quests.ts";
 import { context2d, createCanvas } from "./render/canvas.ts";
 import { drawIris } from "./render/iris.ts";
-import { CREAM, INK } from "./render/palette.ts";
+import { CREAM, ink, setPaletteInverted } from "./render/palette.ts";
 import { spriteToCanvas, thinHalo } from "./render/sprite.ts";
 import { createOfficeArt } from "./scenes/office.ts";
 import { createOutsideArt } from "./scenes/outside.ts";
@@ -112,7 +113,6 @@ import {
   localDay,
   pickUp,
   resetIfNewDay,
-  type StorageLike,
   saveTreats,
   shouldShowTreatCounter,
   spend,
@@ -148,7 +148,7 @@ function bothWays(rows: string[]) {
   return [right, mirrored(right)];
 }
 
-function browserStorage(): StorageLike | null {
+function browserStorage(): Storage | null {
   try {
     return window.localStorage;
   } catch {
@@ -243,12 +243,38 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   }
   updateTreatCounter();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let themePref: ThemePreference = loadThemePreference(storage);
+  let darkMode = resolveTheme(themePref) === "dark";
 
-  const standing = bothWays(side);
-  const walkingRight = walk.map(heroSprite);
-  const walking = [walkingRight, walkingRight.map(mirrored)];
-  const rising = bothWays(jumpRise);
-  const falling = bothWays(jumpFall);
+  function buildHeroSprites() {
+    const walkingRight = walk.map(heroSprite);
+    return {
+      standing: bothWays(side),
+      walking: [walkingRight, walkingRight.map(mirrored)],
+      rising: bothWays(jumpRise),
+      falling: bothWays(jumpFall),
+    };
+  }
+  type HeroSprites = ReturnType<typeof buildHeroSprites>;
+  const heroSpriteCache: Partial<Record<"light" | "dark", HeroSprites>> = {};
+  function currentHeroSprites(): HeroSprites {
+    const key = darkMode ? "dark" : "light";
+    heroSpriteCache[key] ??= buildHeroSprites();
+    return heroSpriteCache[key];
+  }
+
+  function applyTheme(markStale = true) {
+    if (themePref === null) delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = themePref;
+    darkMode = resolveTheme(themePref) === "dark";
+    setPaletteInverted(darkMode);
+    if (markStale) {
+      if (layout.W > 0) art[level.id].resize(layout.W, layout.H, layout.H - (layout.artY + level.groundY));
+      stale = true;
+    }
+  }
+  applyTheme(false);
+
   const art: Record<SceneId, SceneArt> = {
     outside: createOutsideArt(),
     office: createOfficeArt(),
@@ -689,10 +715,12 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         warm: false,
       },
       radioPlaying,
+      darkMode,
       sky: level.id === "sky" ? skyRuntime : null,
     };
     art[level.id].draw(ctx, view);
 
+    const { standing, walking, rising, falling } = currentHeroSprites();
     const facingIndex = facing === 1 ? 0 : 1;
     const frames = walking[facingIndex];
     const movingOnGround = player.grounded && Math.abs(player.vx) > 2;
@@ -733,7 +761,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const promptStop = nearStop && promptVisible(interaction) && !changing ? nearStop : undefined;
     // A jump does not clear what was announced: only walking out of range does.
     announcedStop = changing ? undefined : keepAnnounced(announcedStop, promptStop, player.grounded, player.x, STOP_RANGE);
-    const heard = announcement(announcedStop, radioPlaying);
+    const heard = announcement(announcedStop, radioPlaying, darkMode);
     if (heard !== announcedStopText) {
       // Do not clear a fresh treat pickup announcement on this frame or when leaving a stop's range.
       if (!announcedPickupThisFrame && gameStatus && (heard !== "" || gameStatus.textContent === announcedStopText)) {
@@ -871,7 +899,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const px = offsetX + COMPUTER_SCREEN.x;
     const py = artY + level.groundY - COMPUTER_SCREEN.above;
     const origin = zoomOrigin(px, py, W, H, k, factors[factors.length - 1]);
-    ctx.fillStyle = INK;
+    ctx.fillStyle = ink();
     ctx.fillRect(0, 0, W, H);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(snapshot, origin.x, origin.y, W * k, H * k);
@@ -1187,7 +1215,20 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     if (next.open === "radio") {
       radioPlaying = audio.toggleRadio(radioMix(level.id, player.x, RADIO_X));
       stale = true;
-      const heard = announcement(announcedStop, radioPlaying);
+      const heard = announcement(announcedStop, radioPlaying, darkMode);
+      if (heard !== announcedStopText) {
+        announcedStopText = heard;
+        if (gameStatus) gameStatus.textContent = heard;
+      }
+      return;
+    }
+    if (next.open === "light-switch") {
+      const toggled = toggleTheme(themePref);
+      themePref = toggled.preference;
+      saveThemePreference(storage, themePref);
+      applyTheme();
+      audio.sfx.lightSwitch(darkMode);
+      const heard = announcement(announcedStop, radioPlaying, darkMode);
       if (heard !== announcedStopText) {
         announcedStopText = heard;
         if (gameStatus) gameStatus.textContent = heard;

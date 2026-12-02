@@ -2,6 +2,7 @@
 // into a canvas that can be drawn with drawImage. Every sprite in the game is rasterised and cached here.
 
 import { createCanvas } from "./canvas.ts";
+import { isPaletteInverted, resolveColor } from "./palette.ts";
 
 /** The color a sprite key stands for. Throws on a key the palette lacks, so a typo in a grid cannot paint quietly. */
 export function paletteColor(palette: Record<string, string>, key: string): string {
@@ -50,13 +51,13 @@ export function paintSprite(
   const left = halo?.side ?? 0;
   const top = halo?.top ?? 0;
   if (halo) {
-    ctx.fillStyle = halo.color;
+    ctx.fillStyle = resolveColor(halo.color);
     eachPixel(rows, (_key, x, y) => {
       for (const [dx, dy] of halo.cells(y)) ctx.fillRect(x + left + dx, y + top + dy, 1, 1);
     });
   }
   eachPixel(rows, (key, x, y) => {
-    ctx.fillStyle = paletteColor(palette, key);
+    ctx.fillStyle = resolveColor(paletteColor(palette, key));
     ctx.fillRect(x + left, y + top, 1, 1);
   });
 }
@@ -69,13 +70,15 @@ export function spriteToCanvas(rows: readonly string[], palette: Record<string, 
   return canvas;
 }
 
-const cache = new WeakMap<readonly string[], HTMLCanvasElement>();
+const lightCache = new WeakMap<readonly string[], HTMLCanvasElement>();
+const darkCache = new WeakMap<readonly string[], HTMLCanvasElement>();
 
 /**
- * spriteToCanvas, rasterised on first use and kept. The key is the rows array itself, so pass the same array (a
- * module constant) every time, always with the palette and halo it was first asked for with.
+ * spriteToCanvas, rasterised on first use and kept per palette polarity. The key is the rows array itself, so pass
+ * the same array (a module constant) every time, always with the palette and halo it was first asked for with.
  */
 export function sprite(rows: readonly string[], palette: Record<string, string>, halo?: Halo): HTMLCanvasElement {
+  const cache = isPaletteInverted() ? darkCache : lightCache;
   let canvas = cache.get(rows);
   if (!canvas) {
     canvas = spriteToCanvas(rows, palette, halo);

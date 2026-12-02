@@ -22,6 +22,8 @@ export type View = {
   officeMug?: { visible: boolean; warm: boolean };
   /** Whether the street radio is currently playing. */
   radioPlaying: boolean;
+  /** Whether the dark (inverted) theme is active (used by the office light switch). */
+  darkMode?: boolean;
   /** Dynamic runtime state for the secret sky stage (moving/wispy clouds and storm-puff hazards). */
   sky?: SkyRuntime | null;
 };

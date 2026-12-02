@@ -42,7 +42,7 @@ import {
   WORLD_W,
 } from "../levels/outside.ts";
 import { createCanvas } from "../render/canvas.ts";
-import { CREAM, INK } from "../render/palette.ts";
+import { cream, ink, isPaletteInverted } from "../render/palette.ts";
 import type { SceneArt } from "./types.ts";
 
 // Room either side of the world in the layers (a multiple of the 8 px dither cell): the wall's first stones start left
@@ -67,9 +67,9 @@ const createLayer = (pad: number) => createCanvas(WORLD_W + pad * 2, WORLD_H);
 // The forest wall, the pines and the signpost stand behind the ground's lip (and behind the buildings and objects).
 function createSignLayer(pad: number): HTMLCanvasElement {
   const { canvas, ctx } = createLayer(pad);
-  ctx.fillStyle = INK;
+  ctx.fillStyle = ink();
   drawCanopy(ctx, pad, WORLD_W + pad);
-  ctx.fillStyle = INK;
+  ctx.fillStyle = ink();
   // In the forest the crown's highlights are painted over the dark wall; on the street they cut through to the sky.
   for (const tree of PINES) pine(ctx, pad + tree.x, tree.height, tree.lean, tree.x > FOREST_START);
   drawSignpost(ctx, pad + SIGNPOST_X, GROUND_Y, SIGN_RIGHT, SIGN_LEFT);
@@ -90,8 +90,8 @@ function createStandingLayer(pad: number): HTMLCanvasElement {
 
 export function createOutsideArt(): SceneArt {
   // Nothing is drawn until the first resize, so a visit that starts in the office builds the street when its door is
-  // used. After that each piece is rebuilt only when its own inputs change: coming back through the door, or a resize
-  // that keeps the width, rebuilds nothing.
+  // used. After that each piece is rebuilt only when its own inputs (or palette polarity) change.
+  let builtInverted: boolean | undefined;
   let scenery: ReturnType<typeof createScenery> | undefined;
   let sky: { canvas: HTMLCanvasElement; W: number } | undefined;
   let ground: { canvas: HTMLCanvasElement; depth: number; margin: number } | undefined;
@@ -103,6 +103,16 @@ export function createOutsideArt(): SceneArt {
 
   return {
     resize(W, _H, groundBand) {
+      const inverted = isPaletteInverted();
+      if (builtInverted !== inverted) {
+        builtInverted = inverted;
+        scenery = undefined;
+        sky = undefined;
+        ground = undefined;
+        layers = [];
+        layersFor = MAX_VIEW_W;
+        world = undefined;
+      }
       if (!scenery) {
         scenery = createScenery();
         layers = scenery.layers;
@@ -120,7 +130,7 @@ export function createOutsideArt(): SceneArt {
     },
     draw(ctx, { W, H, artY, offsetX, time, reducedMotion, foundTreats, radioPlaying }) {
       if (!scenery || !sky || !ground || !world) return;
-      ctx.fillStyle = CREAM;
+      ctx.fillStyle = cream();
       ctx.fillRect(0, 0, W, H);
       ctx.drawImage(sky.canvas, 0, 0);
 
@@ -151,7 +161,7 @@ export function createOutsideArt(): SceneArt {
       const wispBob = reducedMotion ? 0 : Math.floor(time * 2) % 3;
       const wx = Math.round(offsetX + SKY_PINE_X);
       const wy = Math.round(artY + SKY_PINE_PLATFORM.y - 36 - wispBob);
-      ctx.fillStyle = INK;
+      ctx.fillStyle = ink();
       ctx.fillRect(wx - 4, wy, 9, 1);
       ctx.fillRect(wx - 6, wy + 2, 13, 1);
       ctx.fillRect(wx - 2, wy - 2, 5, 1);

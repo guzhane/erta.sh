@@ -73,9 +73,11 @@ export function textRows(text: string, ink = "#"): string[] {
   return rows;
 }
 
+import { resolveColor } from "./palette.ts";
+
 // Draws text with the top of its letters at y (marks like Ö's dots sit one row higher).
 export function drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string) {
-  ctx.fillStyle = color;
+  ctx.fillStyle = resolveColor(color);
   textRows(text).forEach((row, r) => {
     [...row].forEach((px, gx) => {
       if (px === "#") ctx.fillRect(x + gx, y - 1 + r, 1, 1);

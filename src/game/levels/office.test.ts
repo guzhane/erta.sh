@@ -12,6 +12,7 @@ import {
   DESK_TOP,
   EXIT,
   EXIT_X,
+  LIGHT_SWITCH,
   OFFICE_CAT_X,
   OFFICE_GROUND_Y,
   OFFICE_MUG,
@@ -61,9 +62,28 @@ test("the prompt clears the monitor and stays under the ceiling", () => {
 
 test("you walk in between the door and the desk, in range of neither's prompt by accident", () => {
   assert.ok(OFFICE_START_X > EXIT_X && OFFICE_START_X < COMPUTER_STAND_X);
-  for (const s of OFFICE_STOPS)
-    assert.ok(Math.abs(s.centerX - OFFICE_START_X) >= STOP_RANGE, `${s.id}'s prompt shows as you walk in`);
-  assert.ok(COMPUTER_STAND_X - EXIT_X > STOP_RANGE, "the two prompts never compete");
+  for (const s of OFFICE_STOPS) {
+    const limit = s.range ?? STOP_RANGE;
+    assert.ok(Math.abs(s.centerX - OFFICE_START_X) >= limit, `${s.id}'s prompt shows as you walk in`);
+  }
+  assert.ok(COMPUTER_STAND_X - EXIT_X > STOP_RANGE, "the door and computer prompts never compete");
+});
+
+test("the light switch sits cleanly between the exit door and bay window, with its own zone", () => {
+  const sw = stop("light-switch");
+  assert.equal(sw.centerX, LIGHT_SWITCH.x);
+  assert.equal(sw.kind, "switch");
+  // Exit door frame ends at x=42; bay window frame starts at x=52.
+  const left = LIGHT_SWITCH.x - Math.floor(LIGHT_SWITCH.w / 2);
+  const right = left + LIGHT_SWITCH.w;
+  assert.ok(left > 42 && right < 52, `light switch [${left}, ${right}] must sit clear between door (42) and window (52)`);
+  assert.equal(markerHeight(sw), LIGHT_SWITCH.top + 3);
+  assert.equal(
+    nearestInteractable(OFFICE_STOPS, LIGHT_SWITCH.x, STOP_RANGE, OFFICE_GROUND_Y, OFFICE_GROUND_Y)?.id,
+    "light-switch",
+  );
+  assert.equal(nearestInteractable(OFFICE_STOPS, EXIT_X, STOP_RANGE, OFFICE_GROUND_Y, OFFICE_GROUND_Y)?.id, "exit");
+  assert.equal(nearestInteractable(OFFICE_STOPS, OFFICE_START_X, STOP_RANGE, OFFICE_GROUND_Y, OFFICE_GROUND_Y), undefined);
 });
 
 test("the exit prompt clears the EXIT sign over the door, not just the door", () => {

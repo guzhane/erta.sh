@@ -58,12 +58,13 @@ const name = flag("--name");
 // The Astro dev toolbar is never part of the site, and its colors would fail --page-colors on the dev server.
 const hides = ["astro-dev-toolbar"];
 for (let hide = flag("--hide"); hide; hide = flag("--hide")) hides.push(hide);
-const bools = ["--mobile", "--page-colors", "--no-js", "--full", "--reduced-motion", "--exact"];
+const bools = ["--mobile", "--page-colors", "--no-js", "--full", "--reduced-motion", "--dark", "--exact"];
 const pageColors = args.includes("--page-colors");
 const mobile = args.includes("--mobile");
 const noJs = args.includes("--no-js");
 const full = args.includes("--full");
 const reducedMotion = args.includes("--reduced-motion");
+const dark = args.includes("--dark");
 const exact = args.includes("--exact");
 const [outDir, size] = args.filter((a) => !bools.includes(a));
 const match = size?.match(/^(\d+)x(\d+)(?:@(\d+(?:\.\d+)?))?$/);
@@ -250,8 +251,11 @@ async function shoot() {
     await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   }
   if (noJs) await send("Emulation.setScriptExecutionDisabled", { value: true });
-  if (reducedMotion) {
-    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  const mediaFeatures = [];
+  if (reducedMotion) mediaFeatures.push({ name: "prefers-reduced-motion", value: "reduce" });
+  if (dark) mediaFeatures.push({ name: "prefers-color-scheme", value: "dark" });
+  if (mediaFeatures.length) {
+    await send("Emulation.setEmulatedMedia", { features: mediaFeatures });
   }
   await send("Page.enable");
   const { errorText } = await send("Page.navigate", { url });

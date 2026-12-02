@@ -8,6 +8,7 @@ import {
   DESK_TOP,
   EXIT,
   EXIT_X,
+  LIGHT_SWITCH,
   OFFICE_FLOOR_H,
   OFFICE_GROUND_Y,
   OFFICE_MUG,
@@ -307,6 +308,18 @@ export function drawOfficeMug(
   const phase = mugSteamPhase(time, reducedMotion);
   const offsets = phase === 0 ? [1, 2, 2, 1, 1] : [2, 1, 1, 2, 2];
   for (let i = 0; i < offsets.length; i++) rect(ctx, INK, left + offsets[i], top - 8 - i, 1, 1);
+}
+
+/**
+ * Draws the wall light switch beside the exit door: a 5x7 switch plate whose rocker sits up when the lights are on
+ * (light theme) and down when they are off (dark/inverted theme).
+ */
+export function drawLightSwitch(ctx: Ctx, offsetX: number, artY: number, darkMode: boolean) {
+  const left = Math.round(offsetX + LIGHT_SWITCH.x - Math.floor(LIGHT_SWITCH.w / 2));
+  const top = Math.round(artY + G - LIGHT_SWITCH.top);
+  box(ctx, left, top, LIGHT_SWITCH.w, LIGHT_SWITCH.h);
+  // Rocker toggle in the middle column: up (rows +2..+3) for lights on, down (rows +3..+4) for lights off.
+  rect(ctx, INK, left + 2, top + (darkMode ? 3 : 2), 1, 2);
 }
 
 /** A tile of dark dither that fills the screen around the room. */

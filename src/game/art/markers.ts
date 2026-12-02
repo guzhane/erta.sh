@@ -1,7 +1,7 @@
 // Picks the art for a street stop (a building, an object, the stage or the office front) and says how tall it is,
 // so the level only has to know the stop.
 
-import { COMPUTER, EXIT } from "../levels/office.ts";
+import { COMPUTER, EXIT, LIGHT_SWITCH } from "../levels/office.ts";
 import type { Stop } from "../levels/outside.ts";
 import { buildingSize, drawBuilding, isBuildingId } from "./buildings.ts";
 import { drawObject, isObjectId, objectSize } from "./objects.ts";
@@ -20,6 +20,8 @@ export function markerHeight(stop: Stop): number {
   if (stop.id === "computer") return COMPUTER.top;
   // The office exit: the top of the EXIT sign over the door.
   if (stop.id === "exit") return EXIT.top;
+  // The office light switch: just above the switch plate and the 31-row hero's head.
+  if (stop.id === "light-switch") return LIGHT_SWITCH.top + 3;
   return 0;
 }
 

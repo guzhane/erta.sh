@@ -1,6 +1,6 @@
 // The "press E" prompt drawn above a stop: an ink key cap with a cream E and a small pointer.
 
-import { CREAM, INK } from "../render/palette.ts";
+import { CREAM, cream, INK } from "../render/palette.ts";
 import { sprite } from "../render/sprite.ts";
 
 const KEY_E = [
@@ -33,7 +33,7 @@ export function drawPrompt(ctx: CanvasRenderingContext2D, x: number, tipY: numbe
   const left = Math.round(x - PROMPT_W / 2);
   const top = Math.round(tipY - PROMPT_H + 1);
   // A cream halo keeps the cap readable over dark scenery such as trees.
-  ctx.fillStyle = CREAM;
+  ctx.fillStyle = cream();
   ctx.fillRect(left - 1, top - 1, PROMPT_W + 2, PROMPT_H - 3);
   ctx.drawImage(sprite(KEY_E, palette), left, top);
 }

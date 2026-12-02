@@ -59,9 +59,13 @@ export function cameraForPlayer(
   return previousCamera + (target - previousCamera) * (1 - Math.exp(-CAMERA_RATE * Math.max(0, deltaSeconds)));
 }
 
-export function activeStop<T extends { centerX: number }>(stops: readonly T[], playerX: number, range: number): T | undefined {
+export function activeStop<T extends { centerX: number; range?: number }>(
+  stops: readonly T[],
+  playerX: number,
+  range: number,
+): T | undefined {
   return stops
-    .map((stop) => ({ stop, distance: Math.abs(stop.centerX - playerX) }))
-    .filter(({ distance }) => distance < range)
+    .map((stop) => ({ stop, distance: Math.abs(stop.centerX - playerX), limit: stop.range ?? range }))
+    .filter(({ distance, limit }) => distance < limit)
     .sort((a, b) => a.distance - b.distance)[0]?.stop;
 }

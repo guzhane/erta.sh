@@ -18,10 +18,11 @@ import { STOPS } from "../game/levels/outside.ts";
 import { jsonLd } from "../lib/jsonLd.ts";
 import { jobsNewestFirst } from "../lib/resume.ts";
 
-// Doors change scene, bubbles open by themselves, the radio toggles music and the computer opens the desktop:
-// only the other stops have panels.
+// Doors change scene, bubbles open by themselves, the radio toggles music, the light switch toggles the theme
+// and the computer opens the desktop: only the other stops have panels.
 const panelStops = [...STOPS, ...OFFICE_STOPS].filter(
-  (stop) => stop.kind !== "bubble" && stop.kind !== "door" && stop.kind !== "radio" && stop.id !== "computer",
+  (stop) =>
+    stop.kind !== "bubble" && stop.kind !== "door" && stop.kind !== "radio" && stop.kind !== "switch" && stop.id !== "computer",
 );
 // Without JS the panels are the page: grouped under a heading each, in the order you walk past them (Work newest first, like the resume).
 const groups = [

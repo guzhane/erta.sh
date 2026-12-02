@@ -4,7 +4,7 @@
 
 import { FOREST_START, GROUND_Y, WANDERER_X, WORLD_W } from "../levels/outside.ts";
 import { fillTone, fillToneRows, inked } from "../render/dither.ts";
-import { CREAM, INK } from "../render/palette.ts";
+import { cream, ink } from "../render/palette.ts";
 import { ridgePixel } from "../render/shapes.ts";
 
 /** The backdrop starts rising this far left of FOREST_START and is full height after RAMP more pixels. */
@@ -55,17 +55,17 @@ export function drawCanopy(ctx: CanvasRenderingContext2D, left: number, to = WOR
     const open = clearing(wx);
     for (let y = top; y < GROUND_Y; y++) {
       const base = y - top < 10 ? 4.5 : 3.5;
-      ctx.fillStyle = inked(left + wx, y, base + (1 - base) * open) ? INK : CREAM;
+      ctx.fillStyle = inked(left + wx, y, base + (1 - base) * open) ? ink() : cream();
       ctx.fillRect(left + wx, y, 1, 1);
     }
     // The scalloped ink edge, joined up where it steps.
-    ctx.fillStyle = INK;
+    ctx.fillStyle = ink();
     ridgePixel(ctx, left + wx, top, GROUND_Y - canopyHeight(wx + 1));
   }
   for (const wx of TRUNKS) {
     if (wx >= to || clearing(wx) > 0) continue;
     const top = GROUND_Y - canopyHeight(wx) + 3;
-    ctx.fillStyle = INK;
+    ctx.fillStyle = ink();
     ctx.fillRect(left + wx, top, 1, GROUND_Y - top);
   }
 }
@@ -84,7 +84,7 @@ function root(ctx: CanvasRenderingContext2D, x: number, y: number, mirror: boole
     [6, 4],
     [7, 5],
   ];
-  ctx.fillStyle = INK;
+  ctx.fillStyle = ink();
   for (const [dx, dy] of cells) {
     ctx.fillRect(mirror ? x - dx : x + dx, y + dy, 1, 2);
   }
@@ -110,7 +110,7 @@ export function drawForestFloor(ctx: CanvasRenderingContext2D, x0: number, top: 
   const blendEnd = Math.min(width, from + FLOOR_BLEND);
   fillTone(ctx, from, top + 2, blendEnd - from, depth - 2, (x, y) => soil(forestness(x - x0), y));
   fillToneRows(ctx, blendEnd, top + 2, width - blendEnd, depth - 2, (y) => soil(1, y));
-  ctx.fillStyle = INK;
+  ctx.fillStyle = ink();
   ctx.fillRect(from, top, width - from, 2);
   ctx.clearRect(from, 0, width - from, top);
 
