@@ -103,10 +103,15 @@ test("buildMisoSystemInstruction covers persona, safety rules, profile, jobs, pr
     assert.ok(instruction.includes(job.company));
     assert.ok(instruction.includes(job.role));
     assert.ok(instruction.includes(job.dates));
-    if (job.previousRole) assert.ok(instruction.includes(job.previousRole));
+    for (const prev of job.previousRoles ?? []) assert.ok(instruction.includes(prev));
     if (job.url) assert.ok(instruction.includes(job.url));
     for (const point of job.points) assert.ok(instruction.includes(point));
   }
+  assert.ok(instruction.includes("Intern → Product Owner → Software Developer"));
+  assert.ok(instruction.includes("YIP"));
+  assert.ok(instruction.includes("11,000-product"));
+  assert.ok(instruction.includes("PocketBase"));
+  assert.ok(instruction.includes("FTS5"));
 
   // Projects.
   for (const project of projects) {
@@ -325,7 +330,7 @@ test("STOP_TARGETS exist in outside.ts or office.ts and cover navigable showcase
   assert.ok(STOP_TARGETS.includes("office"));
   assert.ok(STOP_TARGETS.includes("computer"));
 
-  for (const excluded of ["intro", "wanderer", "exit"]) {
+  for (const excluded of ["intro", "wanderer", "exit", "radio"]) {
     assert.equal(STOP_TARGETS.includes(excluded), false, `non-showcase stop "${excluded}" should be excluded`);
   }
 });

@@ -6,6 +6,7 @@ import { logos } from "./logos.ts";
 import { mascotSprites } from "./mascot.ts";
 import { npcSprites } from "./npcs.ts";
 import { promptSprite } from "./prompt.ts";
+import { radioNoteSprites } from "./radio.ts";
 import { secretSprites } from "./secrets.ts";
 import { treatSprites } from "./treats.ts";
 import { palette as wandererPalette, wandererRows } from "./wanderer.ts";
@@ -19,6 +20,7 @@ const sprites: { name: string; grids: string[][]; palette: Record<string, string
   { name: "secrets", ...secretSprites, allowAccents: true },
   { name: "prompt", ...promptSprite },
   { name: "mascot", ...mascotSprites },
+  { name: "radio", ...radioNoteSprites },
   { name: "npcs", ...npcSprites },
   { name: "treats", ...treatSprites, allowAccents: true },
   ...Object.entries(logos).map(([id, logo]) => ({ name: `logo ${id}`, grids: [logo.rows], palette: logo.palette })),

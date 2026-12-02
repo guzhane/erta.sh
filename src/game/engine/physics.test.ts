@@ -353,3 +353,47 @@ test("stairs: a platform more than STEP_HEIGHT rows up is not stepped onto, and 
   for (let i = 0; i < 6 && player.grounded; i++) player = stepPlayer(player, right, FIXED_STEP, steep, BOUNDS);
   assert.equal(player.grounded, false);
 });
+
+test("advancePlayer reports jump, drop, landing, coyote jump and buffered bounce events", () => {
+  const groundJump = advancePlayer(
+    createPlayer(100, 214),
+    START_REMAINDER,
+    { ...idle, jumpPressed: true, jumpHeld: true },
+    FIXED_STEP,
+    [],
+    BOUNDS,
+  );
+  assert.deepEqual(groundJump.events, { jumped: true, dropped: false, landedSpeed: 0 });
+
+  const coyoteJump = advancePlayer(
+    { ...createPlayer(100, 214), y: 200, grounded: false, supportId: null, coyoteRemaining: 0.05 },
+    START_REMAINDER,
+    { ...idle, jumpPressed: true, jumpHeld: true },
+    FIXED_STEP,
+    [],
+    BOUNDS,
+  );
+  assert.deepEqual(coyoteJump.events, { jumped: true, dropped: false, landedSpeed: 0 });
+
+  const dropOff = advancePlayer(
+    { ...createPlayer(170, 190), supportId: "ledge" },
+    START_REMAINDER,
+    { ...idle, dropPressed: true },
+    FIXED_STEP,
+    platforms,
+    BOUNDS,
+  );
+  assert.deepEqual(dropOff.events, { jumped: false, dropped: true, landedSpeed: 0 });
+
+  const falling = { ...createPlayer(100, 214), y: 213, vy: 120, grounded: false, supportId: null, coyoteRemaining: 0 };
+  const land = advancePlayer(falling, START_REMAINDER, idle, FIXED_STEP, [], BOUNDS);
+  assert.equal(land.events.jumped, false);
+  assert.equal(land.events.dropped, false);
+  assert.ok(land.events.landedSpeed >= 120);
+
+  // Buffered jump on landing emits both landing impact and immediate bounce jump.
+  const bounce = advancePlayer(falling, START_REMAINDER, { ...idle, jumpPressed: true, jumpHeld: true }, FIXED_STEP, [], BOUNDS);
+  assert.equal(bounce.events.jumped, true);
+  assert.equal(bounce.events.dropped, false);
+  assert.ok(bounce.events.landedSpeed >= 120);
+});

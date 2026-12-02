@@ -33,6 +33,7 @@ Each frame, `main.ts`:
    announcement. `bubblePlacement` in `engine/bubble.ts` (pure and tested) puts a bubble above the speaker's head, off the
    signpost; when it cannot fit above with its tail, it goes beside the head instead (right if there is room, else left,
    narrowing to 200 px if it must), clear of the hero and the speaker, with a sideways tail (`.bubble[data-side]`).
+7. plays procedural Web Audio sound effects (`src/game/audio/`, unlocked on first user gesture, mutable via `M` or `#mute-toggle`) and updates the street radio's distance attenuation and indoor office muffling (`docs/audio.md`).
 
 With a panel or the desktop open the game is paused (`frameWork` in `engine/pause.ts`, pure and tested): once the hero
 has come to rest the loop steps no physics and draws nothing, and only keeps time, so nothing jumps on resume. A resize,
@@ -70,9 +71,10 @@ The physics and input code is pure and unit-tested. Drawing is checked with scre
 `levels/outside.ts` holds the world size, the ground, the start position, the platforms and the **stops**
 (places where content opens). The world is 1680 px wide (`WORLD_W`): office door on the left, the signpost start near
 x 300, then work, projects and the talks stage, then a red-pine forest (from `FOREST_START`: a path with roots and needles, rows of pines, a darker shade). The walk ends at a fallen log and a bramble thicket (`END_START`, `art/boundaries.ts`). An old warrior stands beside that log, about the hero's height, with a sword and shield (`WANDERER_X`, drawn by `art/wanderer.ts`): a `bubble` stop whose copy is in `src/data/forest.ts`, a game joke kept out of /about and the no-JS page. Each stop has an id, `centerX`,
-`halfWidth` (footprint), a kind (`bubble`, `building`, `object`, `door`), the content it opens and a label.
+`halfWidth` (footprint), a kind (`bubble`, `building`, `object`, `door`, `radio`), the content it opens and a label.
 Adding a stop means adding an entry there, plus a drawing: `art/markers.ts` picks the art for a stop (the buildings,
-objects, stage and office front; `art/markers.test.ts` checks every street stop has some) and gives the prompt's height.
+objects, stage, radio and office front; `art/markers.test.ts` checks every street stop has some) and gives the prompt's height.
+The radio (`RADIO_X = 258`, `art/radio.ts`) stands beside the start and toggles procedural Electone music (`docs/audio.md`) instead of opening a panel.
 The words shown (signpost boards, stop labels, the screen-reader announcement) live in `src/data/labels.ts`. Parallax layers in `art/scenery.ts` are sized from `WORLD_W` and the screen width (`layerWidth`, `layerLead`; rebuilt when a
 window is wider than 720 art px) and place scenery by world x (`layerX`). A screen wider than the world shows it centered, with the
 wall, the forest and the thicket carried on to the screen's edges (`art/beyond.ts`). `?x=<number>` starts the walk at that world x (for screenshots).
@@ -212,7 +214,7 @@ and employer shown everywhere come from `currentJob` in `src/data/jobs.ts` (the 
   server running:
 
   ```
-  pnpm shoot public 1200x630 --url http://localhost:4321/ --name og --hide .bubble --hide .controls --page-colors --exact
+  pnpm shoot public 1200x630 --url http://localhost:4321/ --name og --hide .bubble --hide .controls --hide .mute-button --page-colors --exact
   ```
 
   `--exact` fails on any pixel outside ink, cream, and the four allowed Miso/treat spot colors. The apple-touch-icon (180x180, the character's head from the sprite grid) is

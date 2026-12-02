@@ -33,3 +33,17 @@ export function splitDates(dates: string): DatePart[] {
     .filter(Boolean)
     .map((text) => ({ text, iso: monthToIso(text) }));
 }
+
+/** Role line for a stop panel or /about: arrow journey for multiple prior roles, else "Role (promoted from …)". */
+export function formatRoleLine(role: string, previousRoles?: readonly string[]): string {
+  if (!previousRoles?.length) return role;
+  if (previousRoles.length === 1) return `${role} (promoted from ${previousRoles[0]})`;
+  return [...previousRoles, role].join(" → ");
+}
+
+/** Progression suffix for a resume entry's meta line (after the dates), or null when there are no prior roles. */
+export function formatRoleHistory(role: string, previousRoles?: readonly string[]): string | null {
+  if (!previousRoles?.length) return null;
+  if (previousRoles.length === 1) return `promoted from ${previousRoles[0]}`;
+  return [...previousRoles, role].join(" → ");
+}

@@ -34,8 +34,8 @@ export const PLAY_MAX = 1548;
 export const SIGN_RIGHT = signLabels.right;
 export const SIGN_LEFT = signLabels.left;
 
-export type StopKind = "bubble" | "building" | "object" | "door";
-export type StopContent = { type: "intro" | "job" | "project" | "talk" | "office" | "wanderer"; id: string };
+export type StopKind = "bubble" | "building" | "object" | "door" | "radio";
+export type StopContent = { type: "intro" | "job" | "project" | "talk" | "office" | "radio" | "wanderer"; id: string };
 export type Stop = {
   id: string;
   /** Where the character stands to use the stop. */
@@ -89,6 +89,8 @@ const projectStop = (id: string, centerX: number, halfWidth: number): Stop => ({
 });
 
 const STAGE_X = 1160;
+/** Where the street radio stands: left of the starting signpost, clear of the pine and intro bubble. */
+export const RADIO_X = 258;
 
 /** Where the old warrior stands: just past END_START, beside the fallen log. From PLAY_MAX he is within STOP_RANGE. */
 export const WANDERER_X = 1576;
@@ -96,6 +98,14 @@ export const WANDERER_X = 1576;
 // Left to right. Ids of job, project and talk stops are the ids in src/data/.
 const GROUND_STOPS: readonly Stop[] = [
   { id: "office", centerX: 70, halfWidth: 40, kind: "door", content: { type: "office", id: "office" }, label: stopLabels.office },
+  {
+    id: "radio",
+    centerX: RADIO_X,
+    halfWidth: 10,
+    kind: "radio",
+    content: { type: "radio", id: "radio" },
+    label: stopLabels.radio,
+  },
   {
     id: "intro",
     centerX: START_X,

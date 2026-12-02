@@ -4,7 +4,8 @@ export type Job = {
   id: "yonelis" | "atolye15" | "reyz";
   company: string;
   role: string;
-  previousRole?: string;
+  /** Earlier roles held at the same company, oldest first. */
+  previousRoles?: string[];
   dates: string;
   url?: string;
   points: string[];
@@ -14,19 +15,22 @@ export const jobs: Job[] = [
   {
     id: "yonelis",
     company: "Yöneliş",
-    role: "Web Administrator",
+    role: "Software Developer",
+    previousRoles: ["Intern", "Product Owner"],
     dates: "Jun 2014 – Feb 2021",
     url: "https://www.yonelis.com.tr",
     points: [
-      "Turned user session data, customer feedback and business needs into frontend fixes and usability gains.",
-      "Was the main bridge between design and engineering.",
+      "Built YIP, an internal B2B pricing and quote portal for an 11,000-product catalog, with Next.js and PocketBase.",
+      "Implemented ranked substring search over product and manufacturer codes using SQLite FTS5 trigrams and BM25.",
+      "Shipped quote approvals with multi-currency pricing, admin-only cost rules, Excel import/export and R2 backups.",
+      "Earlier as Product Owner, built the company landing page and turned customer feedback into frontend fixes.",
     ],
   },
   {
     id: "atolye15",
     company: "Atölye15",
     role: "Frontend Team Lead",
-    previousRole: "UI Developer",
+    previousRoles: ["UI Developer"],
     dates: "Jan 2022 – Oct 2026",
     url: "https://atolye15.com",
     points: [

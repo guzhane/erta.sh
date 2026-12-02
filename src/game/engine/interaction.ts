@@ -58,14 +58,17 @@ export function catInteractable(
 }
 
 const STOP_ACTION: Record<string, StopAction> = {
-  door: "door",
+  door: "go through",
+  office: "go through",
   cat: "talk",
   npc: "talk",
 };
 
 /** What a screen reader hears when the prompt for a stop appears. Empty when nothing is near. */
-export function announcement(stop: { kind: string; label: string } | undefined): string {
-  return stop ? stopAnnouncement(stop.label, STOP_ACTION[stop.kind] ?? "open") : "";
+export function announcement(stop: { kind: string; label: string } | undefined, radioPlaying = false): string {
+  if (!stop) return "";
+  if (stop.kind === "radio") return stopAnnouncement(stop.label, radioPlaying ? "turn off" : "turn on");
+  return stopAnnouncement(stop.label, STOP_ACTION[stop.kind] ?? "open");
 }
 
 /**

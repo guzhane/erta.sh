@@ -8,6 +8,7 @@ import { drawCanopy } from "../art/forest.ts";
 import { drawMarker } from "../art/markers.ts";
 import { drawPig } from "../art/mascot.ts";
 import { drawFisherman, drawStagehand } from "../art/npcs.ts";
+import { drawRadio } from "../art/radio.ts";
 import {
   CLOUD_BAND,
   CLOUDS,
@@ -29,6 +30,7 @@ import {
   FOREST_START,
   GROUND_Y,
   PINES,
+  RADIO_X,
   SIGN_LEFT,
   SIGN_RIGHT,
   SIGNPOST_X,
@@ -114,7 +116,7 @@ export function createOutsideArt(): SceneArt {
         layers = createLayers(layersFor);
       }
     },
-    draw(ctx, { W, H, artY, offsetX, time, reducedMotion, foundTreats }) {
+    draw(ctx, { W, H, artY, offsetX, time, reducedMotion, foundTreats, radioPlaying }) {
       if (!scenery || !sky || !ground || !world) return;
       ctx.fillStyle = CREAM;
       ctx.fillRect(0, 0, W, H);
@@ -140,6 +142,7 @@ export function createOutsideArt(): SceneArt {
       drawFisherman(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
       drawStagehand(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
       drawWanderer(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
+      drawRadio(ctx, offsetX, artY + GROUND_Y, RADIO_X, time, reducedMotion, radioPlaying);
       if (PINLET_X !== undefined) drawPig(ctx, offsetX, artY, PINLET_X, time, reducedMotion);
     },
   };

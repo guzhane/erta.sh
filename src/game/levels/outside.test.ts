@@ -5,6 +5,8 @@ import { jobs } from "../../data/jobs.ts";
 import { projects } from "../../data/projects.ts";
 import { talks } from "../../data/talks.ts";
 import { pileWidth } from "../art/crates.ts";
+import { FISHERMAN_X, npcBox } from "../art/npcs.ts";
+import { RADIO_W } from "../art/radio.ts";
 import { signpostBounds } from "../art/signpost.ts";
 import { WANDERER_ANCHOR, WANDERER_W } from "../art/wanderer.ts";
 import { nearestInteractable } from "../engine/interaction.ts";
@@ -18,6 +20,7 @@ import {
   PLAY_MAX,
   PLAY_MIN,
   pineSpan,
+  RADIO_X,
   SIGN_LEFT,
   SIGN_RIGHT,
   SIGNPOST_X,
@@ -65,8 +68,9 @@ test("every stop's content exists in src/data", () => {
     wanderer: [wanderer.id],
   } as Record<string, string[]>;
   for (const { content, label } of STOPS) {
-    if (content.type === "intro" || content.type === "office") assert.equal(content.id, content.type);
-    else assert.ok(ids[content.type].includes(content.id), `${content.type} ${content.id}`);
+    if (content.type === "intro" || content.type === "office" || content.type === "radio") {
+      assert.equal(content.id, content.type);
+    } else assert.ok(ids[content.type].includes(content.id), `${content.type} ${content.id}`);
     assert.ok(label.length > 0);
   }
   for (const job of jobs) assert.ok(STOPS.some((s) => s.content.type === "job" && s.content.id === job.id));
@@ -75,11 +79,25 @@ test("every stop's content exists in src/data", () => {
 
 test("work comes in CV order, then projects, talks and the wanderer in the forest", () => {
   const order = GROUND_STOPS.map((s) => s.content.type);
-  assert.deepEqual(order, ["office", "intro", "job", "job", "job", "project", "project", "talk", "wanderer"]);
+  assert.deepEqual(order, ["office", "radio", "intro", "job", "job", "job", "project", "project", "talk", "wanderer"]);
   assert.deepEqual(
     GROUND_STOPS.filter((s) => s.content.type === "job").map((s) => s.id),
     jobs.map((j) => j.id),
   );
+});
+
+test("street radio sits left of start, outside initial STOP_RANGE, and clear of the fisherman", () => {
+  const radio = STOPS.find((s) => s.id === "radio");
+  assert.ok(radio);
+  assert.equal(radio.kind, "radio");
+  assert.equal(RADIO_X, 258);
+  assert.ok(Math.abs(START_X - radio.centerX) >= STOP_RANGE, "no E prompt clutters spawn");
+
+  const fishBox = npcBox("fisherman");
+  assert.equal(RADIO_X - FISHERMAN_X, 76);
+  assert.ok(RADIO_X - FISHERMAN_X >= STOP_RANGE, "radio and fisherman are beyond STOP_RANGE of each other");
+  assert.ok(fishBox.right < radio.centerX - radio.halfWidth, "fisherman art clears radio stop footprint");
+  assert.ok(fishBox.right < RADIO_X - RADIO_W / 2, "fisherman art clears radio sprite");
 });
 
 test("the walkable range keeps clear of the end art, which sits inside the world", () => {

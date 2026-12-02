@@ -8,7 +8,7 @@ import { projects } from "../data/projects.ts";
 // Self-contained: its styles are scoped here and two-color only, so it works on a cream page and inside a framed window.
 import { education, skills } from "../data/resume.ts";
 import { talks } from "../data/talks.ts";
-import { jobsNewestFirst, splitDates } from "../lib/resume.ts";
+import { formatRoleHistory, jobsNewestFirst, splitDates } from "../lib/resume.ts";
 
 interface Props {
   /** The level of the name heading. Sections go one level below it. */
@@ -43,6 +43,7 @@ const orderedJobs = jobsNewestFirst(jobs);
       {
         orderedJobs.map((job) => {
           const parts = splitDates(job.dates);
+          const roleHistory = formatRoleHistory(job.role, job.previousRoles);
           return (
             <li class="entry">
               <Item class="entry-title">
@@ -55,7 +56,7 @@ const orderedJobs = jobsNewestFirst(jobs);
                     {part.iso ? <time datetime={part.iso}>{part.text}</time> : part.text}
                   </>
                 ))}
-                {job.previousRole && <> · promoted from {job.previousRole}</>}
+                {roleHistory && <> · {roleHistory}</>}
               </p>
               <ul class="points">
                 {job.points.map((point) => <li>{point}</li>)}

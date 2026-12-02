@@ -4,6 +4,7 @@ export const signLabels = { right: "WORK", left: "OFFICE" } as const;
 
 export const stopLabels = {
   office: "Office",
+  radio: "Radio",
   intro: "Hello",
   talks: "Talks",
   exit: "Exit",
@@ -11,17 +12,12 @@ export const stopLabels = {
   wanderer: "Old warrior",
 } as const;
 
-export type StopAction = "open" | "door" | "talk";
-
-const STOP_ACTION_VERB: Record<StopAction, string> = {
-  open: "open",
-  door: "go through",
-  talk: "talk",
-};
+export type StopAction = "open" | "go through" | "talk" | "turn on" | "turn off";
 
 /** What a screen reader hears when the prompt for a stop appears: its name and what E does. */
-export function stopAnnouncement(label: string, action: StopAction = "open"): string {
-  return `${label}. Press E to ${STOP_ACTION_VERB[action]}.`;
+export function stopAnnouncement(label: string, action: StopAction | boolean = "open"): string {
+  const verb = typeof action === "boolean" ? (action ? "go through" : "open") : action;
+  return `${label}. Press E to ${verb}.`;
 }
 
 /** What a screen reader hears when the player picks up a cat treat. */

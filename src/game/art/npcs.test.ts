@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { QUEST_TREAT_IDS, type QuestNpcId } from "../../data/quests.ts";
-import { GROUND_Y, PINES, PLAY_MAX, PLAY_MIN, STOPS, WANDERER_X } from "../levels/outside.ts";
+import { GROUND_Y, PINES, PLAY_MAX, PLAY_MIN, RADIO_X, STOP_RANGE, STOPS, WANDERER_X } from "../levels/outside.ts";
 import { CREAM, INK } from "../render/palette.ts";
 import { front } from "./character.ts";
 import { PIG_H, PIG_W } from "./mascot.ts";
@@ -25,6 +25,7 @@ import {
   STAGEHAND_X,
   stagehandFrame,
 } from "./npcs.ts";
+import { RADIO_W } from "./radio.ts";
 import { WANDERER_ANCHOR, WANDERER_H, WANDERER_HEAD_DX, WANDERER_W } from "./wanderer.ts";
 
 const ALL_NPCS: readonly QuestNpcId[] = ["fisherman", "stagehand", "pig", "warrior"];
@@ -95,14 +96,18 @@ test("NPC placements stay clear of office, pine trunks, stage left step, and ins
   assert.equal(PIG_NPC_X, 920);
 
   const office = STOPS.find((s) => s.id === "office");
+  const radio = STOPS.find((s) => s.id === "radio");
   const intro = STOPS.find((s) => s.id === "intro");
   const ember = STOPS.find((s) => s.id === "ember");
   const stage = STOPS.find((s) => s.content.type === "talk");
-  assert.ok(office && intro && ember && stage);
+  assert.ok(office && radio && intro && ember && stage);
 
   const fishBox = npcBox("fisherman");
   assert.ok(fishBox.left >= PLAY_MIN && fishBox.right <= PLAY_MAX);
   assert.ok(fishBox.left > office.centerX + office.halfWidth, "fisherman clears office front (110)");
+  assert.ok(fishBox.right < radio.centerX - radio.halfWidth, "fisherman clears radio stop footprint (248)");
+  assert.ok(fishBox.right < RADIO_X - RADIO_W / 2, "fisherman clears radio sprite");
+  assert.ok(RADIO_X - FISHERMAN_X >= STOP_RANGE, "fisherman and radio are clear of each other's STOP_RANGE");
   assert.ok(fishBox.right < intro.centerX - intro.halfWidth, "fisherman clears intro stop");
   // Pine #1 (150) and Pine #2 (215) trunks are 2 px wide at ground.
   assert.ok(fishBox.left > PINES[0].x + 2, "fisherman clears Pine #1 trunk");

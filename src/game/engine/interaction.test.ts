@@ -6,7 +6,7 @@ import { talks } from "../../data/talks.ts";
 import { FISHERMAN_X, PIG_NPC_X, STAGEHAND_X } from "../art/npcs.ts";
 import { catAwake, catSpot } from "../art/secrets.ts";
 import { COMPUTER_STAND_X, OFFICE_GROUND_Y, OFFICE_START_X, OFFICE_STOPS } from "../levels/office.ts";
-import { GROUND_Y, PLATFORMS, PLAY_MAX, STOP_RANGE, STOPS, WANDERER_X } from "../levels/outside.ts";
+import { GROUND_Y, PLATFORMS, PLAY_MAX, RADIO_X, STOP_RANGE, STOPS, WANDERER_X } from "../levels/outside.ts";
 import {
   announcement,
   canOpen,
@@ -25,8 +25,11 @@ test("announcement names the stop and what E does, and is empty with nothing nea
   assert.equal(announcement(undefined), "");
   assert.equal(announcement({ kind: "building", label: "Reyz" }), "Reyz. Press E to open.");
   assert.equal(announcement({ kind: "door", label: "Office" }), "Office. Press E to go through.");
+  assert.equal(announcement({ kind: "office", label: "Office" }), "Office. Press E to go through.");
   assert.equal(announcement({ kind: "cat", label: "Miso" }), "Miso. Press E to talk.");
   assert.equal(announcement({ kind: "npc", label: questNpcs.fisherman.heading }), "Akyaka Fisherman. Press E to talk.");
+  assert.equal(announcement({ kind: "radio", label: "Radio" }, false), "Radio. Press E to turn on.");
+  assert.equal(announcement({ kind: "radio", label: "Radio" }, true), "Radio. Press E to turn off.");
 });
 
 const stops = [
@@ -196,9 +199,10 @@ test("outside quest NPC stops resolve cleanly at fisherman, stagehand, pig on pi
   const pick = (x: number, y: number | null, supportId: string | null) =>
     nearestInteractable(outsideStops, x, STOP_RANGE, y, GROUND_Y, supportId);
 
-  // Standing at FISHERMAN_X (182) selects fisherman (clear of office and intro).
+  // Standing at FISHERMAN_X (182) selects fisherman (clear of office, radio, and intro).
   assert.equal(FISHERMAN_X, 182);
   assert.equal(pick(FISHERMAN_X, GROUND_Y, "ground")?.id, "fisherman");
+  assert.equal(pick(RADIO_X, GROUND_Y, "ground")?.id, "radio");
   assert.equal(pick(70, GROUND_Y, "ground")?.id, "office");
   assert.equal(pick(300, GROUND_Y, "ground"), undefined);
 

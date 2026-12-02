@@ -590,7 +590,11 @@ const EXIT_ARROW = [
       if (current < 0) return;
       if (isFocusKey(e.key)) {
         e.preventDefault();
-        focusIcon(moveFocus(current, icons.length, columns(), e.key));
+        const next = moveFocus(current, icons.length, columns(), e.key);
+        if (next !== current) {
+          focusIcon(next);
+          root.dispatchEvent(new CustomEvent("desktop:sfx", { bubbles: true, detail: { kind: "tick" } }));
+        }
       } else if (e.key === " " && icons[current] instanceof HTMLAnchorElement) {
         e.preventDefault();
         icons[current].click();
@@ -615,6 +619,7 @@ const EXIT_ARROW = [
       win.scrollTop = 0;
       win.querySelector(".body")?.scrollTo(0, 0);
       win.focus();
+      root.dispatchEvent(new CustomEvent("desktop:sfx", { bubbles: true, detail: { kind: "window", open: true } }));
     };
     const close = () => {
       if (!state.open) return;
@@ -626,6 +631,7 @@ const EXIT_ARROW = [
       if (i >= 0) focusIcon(i);
       else if (opener) opener.focus();
       else focusIcon(0);
+      root.dispatchEvent(new CustomEvent("desktop:sfx", { bubbles: true, detail: { kind: "window", open: false } }));
     };
     const shutDown = () => root.dispatchEvent(new CustomEvent("desktop:exit", { bubbles: true }));
 
@@ -704,6 +710,7 @@ const EXIT_ARROW = [
         getSelection()?.addRange(range);
         say("Couldn't copy. The address is selected: press Ctrl+C.", false);
       }
+      root.dispatchEvent(new CustomEvent("desktop:sfx", { bubbles: true, detail: { kind: "copy", ok: result === "copied" } }));
     });
   }
 </script>

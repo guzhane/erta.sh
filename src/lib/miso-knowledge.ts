@@ -20,7 +20,7 @@ import {
   type StopTarget,
   sanitizeMisoAction,
 } from "./miso-allowlist.ts";
-import { jobsNewestFirst } from "./resume.ts";
+import { formatRoleLine, jobsNewestFirst } from "./resume.ts";
 
 export {
   isAllowedAction,
@@ -87,9 +87,7 @@ export function buildMisoKnowledge(): string {
     [
       "[WORK HISTORY (newest first)]",
       ...orderedJobs.map((job) => {
-        const lines = [
-          `- ${job.company} (stop id: ${job.id}) — ${job.role}${job.previousRole ? ` (promoted from ${job.previousRole})` : ""}, ${job.dates}`,
-        ];
+        const lines = [`- ${job.company} (stop id: ${job.id}) — ${formatRoleLine(job.role, job.previousRoles)}, ${job.dates}`];
         if (job.url) lines.push(`  URL: ${job.url}`);
         for (const point of job.points) lines.push(`  * ${point}`);
         return lines.join("\n");

@@ -18,6 +18,8 @@ export type View = {
   foundTreats: ReadonlySet<string>;
   /** Office desk coffee mug visibility and steam state. */
   officeMug?: { visible: boolean; warm: boolean };
+  /** Whether the street radio is currently playing. */
+  radioPlaying: boolean;
 };
 
 export type SceneArt = {
