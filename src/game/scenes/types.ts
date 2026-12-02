@@ -1,6 +1,8 @@
 // What a scene's art looks like to the game loop: it is told the screen size when it changes, and draws everything
 // except the character, the prompt and the transition each frame.
 
+import type { SkyRuntime } from "../levels/sky.ts";
+
 export type View = {
   /** Screen size in art pixels. */
   W: number;
@@ -20,6 +22,8 @@ export type View = {
   officeMug?: { visible: boolean; warm: boolean };
   /** Whether the street radio is currently playing. */
   radioPlaying: boolean;
+  /** Dynamic runtime state for the secret sky stage (moving/wispy clouds and storm-puff hazards). */
+  sky?: SkyRuntime | null;
 };
 
 export type SceneArt = {

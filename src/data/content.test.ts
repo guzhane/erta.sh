@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { OFFICE_TREATS } from "../game/levels/office.ts";
 import { TREATS } from "../game/levels/outside.ts";
+import { SKY_TREATS } from "../game/levels/sky.ts";
 import { TREAT_COUNT } from "../game/treats.ts";
 import { contactNote, privacyNote } from "./desk.ts";
 import { wanderer } from "./forest.ts";
@@ -145,7 +146,7 @@ test("quest NPCs, recruiter questions, announcements, and forest warrior copy ar
 });
 
 test("world treats and quest treat IDs combine to TREAT_COUNT unique entries with zero overlap", () => {
-  const worldIds = [...TREATS.map((t) => t.id), ...OFFICE_TREATS.map((t) => t.id)];
+  const worldIds = [...TREATS.map((t) => t.id), ...OFFICE_TREATS.map((t) => t.id), ...SKY_TREATS.map((t) => t.id)];
   const combined = [...worldIds, ...QUEST_TREAT_IDS];
   assert.equal(QUEST_TREAT_IDS.length, 3);
   assert.equal(combined.length, TREAT_COUNT);

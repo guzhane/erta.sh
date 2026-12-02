@@ -64,12 +64,12 @@ function jumpUntilLanded(level: Level, sim: Sim, direction: -1 | 0 | 1, steerFra
   return current;
 }
 
-test("world treats hold the two rooftop platforming biscuits with unique ids, leaving four daily quest slots", () => {
-  const all = [...LEVELS.outside.treats, ...LEVELS.office.treats];
+test("world treats hold the rooftop and sky-cloud biscuits with unique ids, leaving three daily quest slots", () => {
+  const all = [...LEVELS.outside.treats, ...LEVELS.office.treats, ...LEVELS.sky.treats];
   assert.deepEqual(LEVELS.office.treats, []);
   assert.deepEqual(
     all.map((t) => t.id),
-    ["yonelis-ridge", "reyz-roof"],
+    ["yonelis-ridge", "sky-cloud"],
   );
   assert.equal(new Set(all.map((t) => t.id)).size, all.length);
   assert.equal(TREAT_COUNT - all.length, 3);
@@ -96,19 +96,18 @@ test("every treat sits inside walkable horizontal bounds and validly on its plat
     }
   }
 
-  // yonelis-ridge draws 2 px higher on the gable peak; reyz-roof sits on the clear right side of the Reyz roof.
+  // yonelis-ridge draws 2 px higher on the gable peak; sky-cloud sits centered on the final sky cloud.
   const yonelis = LEVELS.outside.treats.find((t) => t.id === "yonelis-ridge");
   const yonelisPlat = LEVELS.outside.platforms.find((p) => p.id === "yonelis-ridge");
   assert.ok(yonelis && yonelisPlat);
   assert.equal(yonelis.platformId, "yonelis-ridge");
   assert.equal(yonelis.drawY, yonelisPlat.y - 2);
 
-  const reyz = LEVELS.outside.treats.find((t) => t.id === "reyz-roof");
-  const reyzPlat = LEVELS.outside.platforms.find((p) => p.id === "reyz-roof");
-  assert.ok(reyz && reyzPlat);
-  assert.equal(reyz.platformId, "reyz-roof");
-  assert.equal(reyz.x, reyzPlat.x1 + 50);
-  assert.equal(reyz.drawY, undefined);
+  const sky = LEVELS.sky.treats.find((t) => t.id === "sky-cloud");
+  const skyPlat = LEVELS.sky.platforms.find((p) => p.id === "sky-goal");
+  assert.ok(sky && skyPlat);
+  assert.equal(sky.platformId, "sky-goal");
+  assert.equal(sky.drawY, undefined);
 });
 
 test("every treat can be picked up when standing at its spot on its supporting surface", () => {
@@ -158,7 +157,7 @@ test("both rooftop platforming treats can be collected via real advancePlayer mo
   assert.equal(sim.player.supportId, "yonelis-ridge");
   assert.ok(sim.state.found.includes("yonelis-ridge"));
 
-  // 2. reyz-roof: walk down/off Yonelis to pile-b (x=675), climb pile-b-1 -> pile-b-2, running jump to reyz-roof, walk to biscuit.
+  // 2. Climb pile-b -> reyz-roof -> jump onto sky-pine crown to reach the secret sky stage entrance.
   sim = walkTo(outside, sim, 510);
   sim = walkTo(outside, sim, 675);
   sim = jumpUntilLanded(outside, sim, 0, 0);
@@ -170,8 +169,10 @@ test("both rooftop platforming treats can be collected via real advancePlayer mo
   sim = walkTo(outside, sim, top.x2 - 4, 120);
   sim = jumpUntilLanded(outside, sim, 1, 60);
   assert.equal(sim.player.supportId, "reyz-roof");
-  const reyz = outside.treats.find((t) => t.id === "reyz-roof");
-  assert.ok(reyz);
-  sim = walkTo(outside, sim, reyz.x, 120);
-  assert.deepEqual([...sim.state.found].sort(), ["reyz-roof", "yonelis-ridge"]);
+  const reyzRoof = outside.platforms.find((p) => p.id === "reyz-roof");
+  assert.ok(reyzRoof);
+  sim = walkTo(outside, sim, reyzRoof.x2 - 4, 120);
+  sim = jumpUntilLanded(outside, sim, 1, 20);
+  assert.equal(sim.player.supportId, "sky-pine");
+  assert.deepEqual(sim.state.found, ["yonelis-ridge"]);
 });

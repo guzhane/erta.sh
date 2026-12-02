@@ -22,6 +22,7 @@ import {
   PLATFORMS,
   PLAY_MAX,
   PLAY_MIN,
+  SKY_PINE_X,
   START_X,
   STOPS,
   type Stop,
@@ -31,8 +32,21 @@ import {
   WORLD_W,
 } from "./outside.ts";
 import { numberParam } from "./params.ts";
+import {
+  SKY_GROUND_Y,
+  SKY_H,
+  SKY_PLATFORMS,
+  SKY_PLAY_MAX,
+  SKY_PLAY_MIN,
+  SKY_START_PLATFORM_ID,
+  SKY_START_X,
+  SKY_START_Y,
+  SKY_STOPS,
+  SKY_TREATS,
+  SKY_W,
+} from "./sky.ts";
 
-export type SceneId = "outside" | "office";
+export type SceneId = "outside" | "office" | "sky";
 
 export type Level = {
   id: SceneId;
@@ -44,6 +58,9 @@ export type Level = {
   roomFloor?: number;
   groundY: number;
   startX: number;
+  /** Optional starting y & platform id when spawning on a floating platform instead of `groundY` (the sky stage). */
+  startY?: number;
+  startSupportId?: string;
   playMin: number;
   playMax: number;
   platforms: readonly Platform[];
@@ -71,8 +88,8 @@ export const LEVELS: Readonly<Record<SceneId, Level>> = {
     stops: STOPS,
     treats: TREATS,
     doors: { [officeDoor.id]: "office" },
-    // Coming out of the office you stand at its door.
-    arrivals: { office: officeDoor.centerX },
+    // Coming out of the office puts you at its door; falling from the sky lands you under the tall pine.
+    arrivals: { office: officeDoor.centerX, sky: SKY_PINE_X },
   },
   office: {
     id: "office",
@@ -89,6 +106,22 @@ export const LEVELS: Readonly<Record<SceneId, Level>> = {
     treats: OFFICE_TREATS,
     doors: { exit: "outside" },
     arrivals: { outside: OFFICE_START_X },
+  },
+  sky: {
+    id: "sky",
+    worldW: SKY_W,
+    worldH: SKY_H,
+    groundY: SKY_GROUND_Y,
+    startX: SKY_START_X,
+    startY: SKY_START_Y,
+    startSupportId: SKY_START_PLATFORM_ID,
+    playMin: SKY_PLAY_MIN,
+    playMax: SKY_PLAY_MAX,
+    platforms: SKY_PLATFORMS,
+    stops: SKY_STOPS,
+    treats: SKY_TREATS,
+    doors: {},
+    arrivals: { outside: SKY_START_X },
   },
 };
 
@@ -111,13 +144,21 @@ export function eligibleTreats(spots: readonly TreatSpot[], supportId: string | 
   return supportId === "ground" ? spots.filter((spot) => spot.platformId === undefined) : spots;
 }
 
-/** ?at=office starts inside the office (anything else starts outside); ?x= still picks the position there. */
+/** ?at=office starts inside the office, ?at=sky starts on the sky cloud stage; ?x= still picks the position there. */
 export function startFromSearch(search: string): { scene: SceneId; x: number } {
   const params = new URLSearchParams(search);
-  if (params.get("at") !== "office") return { scene: "outside", x: startXFromSearch(search) };
-  const value = numberParam(search, "x");
-  if (value === null) return { scene: "office", x: OFFICE_START_X };
-  return { scene: "office", x: Math.min(OFFICE_PLAY_MAX, Math.max(OFFICE_PLAY_MIN, Math.round(value))) };
+  const at = params.get("at");
+  if (at === "office") {
+    const value = numberParam(search, "x");
+    if (value === null) return { scene: "office", x: OFFICE_START_X };
+    return { scene: "office", x: Math.min(OFFICE_PLAY_MAX, Math.max(OFFICE_PLAY_MIN, Math.round(value))) };
+  }
+  if (at === "sky") {
+    const value = numberParam(search, "x");
+    if (value === null) return { scene: "sky", x: SKY_START_X };
+    return { scene: "sky", x: Math.min(SKY_PLAY_MAX, Math.max(SKY_PLAY_MIN, Math.round(value))) };
+  }
+  return { scene: "outside", x: startXFromSearch(search) };
 }
 
 // --- Switching scenes ------------------------------------------------------------------------

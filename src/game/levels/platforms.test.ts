@@ -67,6 +67,8 @@ test("platform ids are unique and every platform is above the ground and inside 
 test("every platform sits on top of drawn art: its row is painted and it is the top edge", () => {
   const art = drawnArt();
   for (const p of PLATFORMS) {
+    // The tall pine crown is drawn in the background pine layer (scenery.ts), not in the standing props layer.
+    if (p.id === "sky-pine") continue;
     let topEdges = 0;
     for (let x = p.x1; x < p.x2; x++) {
       assert.ok(art.has(`${x},${p.y}`), `${p.id}: nothing drawn at column ${x}, row ${p.y}`);

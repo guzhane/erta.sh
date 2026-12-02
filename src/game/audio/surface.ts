@@ -14,6 +14,7 @@ export function surfaceFor(
   forestStart: number = FOREST_START,
 ): Surface {
   if (scene === "office") return "office";
+  if (scene === "sky") return "forest";
   if (supportId === null || supportId === "ground") return playerX >= forestStart ? "forest" : "street";
   if (
     supportId.startsWith("pile-") ||

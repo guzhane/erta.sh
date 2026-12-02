@@ -73,9 +73,9 @@ test("the street's scale at the sizes it was picked on (device pixels)", () => {
 });
 
 test("a desktop shows the hero on the tallest roof, with room above him for a speech bubble", () => {
-  // The Reyz roof is the highest you can stand: 73 rows over the ground, and the hero is 31 rows tall.
+  // The tall pine crown (sky-pine) is the highest you can stand: 76 rows over the ground, and the hero is 31 rows tall.
   const roof = street.groundY - Math.min(...street.platforms.map((p) => p.y));
-  assert.equal(roof, 73);
+  assert.equal(roof, 76);
   for (const [w, h] of [
     [1440, 900],
     [1920, 1080],

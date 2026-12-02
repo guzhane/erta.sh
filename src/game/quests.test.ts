@@ -309,7 +309,7 @@ test("collecting both rooftop treats and completing all four storyline treats yi
   let treats = emptyTreats(DAY);
   let quests = emptyQuests(DAY);
 
-  for (const spot of LEVELS.outside.treats) {
+  for (const spot of [...LEVELS.outside.treats, ...LEVELS.sky.treats]) {
     treats = pickUp(treats, spot.id).state;
   }
 

@@ -48,6 +48,7 @@ import { frameWork } from "./engine/pause.ts";
 import { advancePlayer, clearControlIntent, createPlayer, interpolatedPosition, type PlayerState } from "./engine/physics.ts";
 import { COMPUTER_SCREEN } from "./levels/office.ts";
 import {
+  isSkyEntryJump,
   RADIO_X,
   SIGN_LEFT,
   SIGN_RIGHT,
@@ -70,6 +71,7 @@ import {
   startFromSearch,
   stepTransition,
 } from "./levels/scenes.ts";
+import { createSkyRuntime, SKY_FALL_Y, type SkyRuntime, solidSkyPlatforms, stepSkyRuntime } from "./levels/sky.ts";
 import { startZoom, stepZoom, type Zoom, zoomFactor, zoomFactors, zoomOrigin } from "./levels/zoom.ts";
 import {
   askMiso,
@@ -99,6 +101,7 @@ import { CREAM, INK } from "./render/palette.ts";
 import { spriteToCanvas, thinHalo } from "./render/sprite.ts";
 import { createOfficeArt } from "./scenes/office.ts";
 import { createOutsideArt } from "./scenes/outside.ts";
+import { createSkyArt } from "./scenes/sky.ts";
 import type { SceneArt } from "./scenes/types.ts";
 import { setupTouchControls } from "./touch-controls.ts";
 import {
@@ -203,6 +206,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   let foundSet = new Set(treatState.found);
   let quests: QuestState = seededTreats === null ? loadQuests(storage, treatState.day) : emptyQuests(treatState.day);
   let activeNpcBubble: { id: QuestNpcId; lines: readonly string[] } | null = null;
+  let skyRuntime: SkyRuntime = createSkyRuntime();
 
   function saveTreatState() {
     if (seededTreats === null) saveTreats(storage, treatState);
@@ -245,7 +249,11 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const walking = [walkingRight, walkingRight.map(mirrored)];
   const rising = bothWays(jumpRise);
   const falling = bothWays(jumpFall);
-  const art: Record<SceneId, SceneArt> = { outside: createOutsideArt(), office: createOfficeArt() };
+  const art: Record<SceneId, SceneArt> = {
+    outside: createOutsideArt(),
+    office: createOfficeArt(),
+    sky: createSkyArt(),
+  };
   const keys = new Set<string>();
 
   let layout: Layout = { scale: 1, W: 0, H: 0, artY: 0 };
@@ -254,7 +262,15 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   let sceneState = sceneAt(start.scene);
   // ?y= (street only) starts on a platform; the spot is always on a platform or the ground, never inside the art.
   const height = start.scene === "outside" ? startHeightFromSearch(window.location.search) : null;
-  const spot = standingStart(start.x, height, level.platforms, level.groundY);
+  const spot =
+    level.startY !== undefined
+      ? (() => {
+          const under = level.platforms.find((p) => start.x >= p.x1 && start.x <= p.x2);
+          return under
+            ? { x: start.x, y: under.y, supportId: under.id }
+            : { x: start.x, y: level.startY, supportId: level.startSupportId ?? "ground" };
+        })()
+      : standingStart(start.x, height, level.platforms, level.groundY);
   let player: PlayerState = { ...createPlayer(spot.x, spot.y), supportId: spot.supportId };
   let previousPlayer: PlayerState = player;
   const startX = player.x;
@@ -540,12 +556,39 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     stale = false;
     let landedThisFrame = false;
     if (work === "play") {
+      let activePlatforms = level.platforms;
+      if (level.id === "sky") {
+        const skyStep = stepSkyRuntime(skyRuntime, player, delta, reducedMotion.matches);
+        skyRuntime = skyStep.runtime;
+        if (skyStep.carry.dx !== 0 || skyStep.carry.dy !== 0) {
+          player = {
+            ...player,
+            x: Math.min(level.playMax, Math.max(level.playMin, player.x + skyStep.carry.dx)),
+            y: player.y + skyStep.carry.dy,
+          };
+        }
+        if (skyStep.dissolvedUnderfoot) {
+          player = { ...player, grounded: false, supportId: null };
+          audio.sfx.drop();
+        }
+        if (skyStep.hazardKnockback) {
+          player = {
+            ...player,
+            vx: skyStep.hazardKnockback.vx,
+            vy: skyStep.hazardKnockback.vy,
+            grounded: false,
+            supportId: null,
+          };
+          audio.sfx.drop();
+        }
+        activePlatforms = solidSkyPlatforms(skyRuntime, reducedMotion.matches);
+      }
       const advanced = advancePlayer(
         player,
         stepRemainder,
         { horizontal: direction, jumpPressed, jumpHeld: jumpHeld(keys) || (touch?.jumpHeld() ?? false), dropPressed },
         delta,
-        level.platforms,
+        activePlatforms,
         { minX: level.playMin, maxX: level.playMax },
         level.groundY,
       );
@@ -558,6 +601,12 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         audio.sfx.land(surfaceFor(level.id, player.supportId, player.x), landingIntensity(advanced.events.landedSpeed));
       }
       if (advanced.events.jumped) audio.sfx.jump();
+      if (level.id === "outside" && isSkyEntryJump(player)) {
+        activeNpcBubble = null;
+        goTo("sky");
+      } else if (level.id === "sky" && player.y > SKY_FALL_Y) {
+        goTo("outside");
+      }
       // A frame shorter than a step (screens over 120 Hz) runs none; the press waits for the next one.
       if (advanced.steps > 0) {
         jumpPressed = false;
@@ -640,6 +689,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         warm: false,
       },
       radioPlaying,
+      sky: level.id === "sky" ? skyRuntime : null,
     };
     art[level.id].draw(ctx, view);
 
@@ -914,10 +964,12 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const arriveX = pendingArrivalX ?? arrivalX(from, to);
     pendingArrivalX = null;
     activeNpcBubble = null;
+    if (to === "sky") skyRuntime = createSkyRuntime();
     level = LEVELS[to];
     // Each scene picks its own scale (the office is scaled to fit the room), so the layout is rebuilt here.
     resize(true);
-    player = createPlayer(arriveX, level.groundY);
+    const arriveY = level.startY ?? level.groundY;
+    player = { ...createPlayer(arriveX, arriveY), supportId: level.startSupportId ?? "ground" };
     previousPlayer = player;
     facing = 1;
     interaction = idleInteraction;

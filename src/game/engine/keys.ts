@@ -25,7 +25,7 @@ export type KeyState = {
   /** The zoom into or out of the computer is running. */
   zooming: boolean;
   panelOpen: boolean;
-  scene: "outside" | "office";
+  scene: "outside" | "office" | "sky";
   /** A scene change is running. */
   transition: boolean;
 };

@@ -201,9 +201,35 @@ export const PILES: readonly Pile[] = [
   },
 ];
 
+/** World x of the tall pine between Reyz and Pinlet whose crown leads up to the secret sky stage. */
+export const SKY_PINE_X = 830;
+/** Standable crown platform on top of the tall pine (reachable by jumping right from the Reyz roof). */
+export const SKY_PINE_PLATFORM: Platform = {
+  id: "sky-pine",
+  x1: SKY_PINE_X - 16,
+  x2: SKY_PINE_X + 18,
+  y: GROUND_Y - 76,
+};
+/** Rising above this world y while jumping off the tall pine triggers the secret sky stage. */
+export const SKY_ENTRY_Y = SKY_PINE_PLATFORM.y - 34;
+
+/** True when the player does a full high jump off the tall pine between Reyz and Pinlet. */
+export function isSkyEntryJump(player: { x: number; y: number; vy: number; grounded: boolean }): boolean {
+  return (
+    !player.grounded &&
+    player.vy < 0 &&
+    player.y <= SKY_ENTRY_Y &&
+    player.x >= SKY_PINE_PLATFORM.x1 - 6 &&
+    player.x <= SKY_PINE_PLATFORM.x2 + 6
+  );
+}
+
 const stage = GROUND_STOPS.find((stop) => stop.content.type === "talk");
 if (!stage) throw new Error("The street has no talks stage");
-export const PLATFORMS: readonly Platform[] = buildPlatforms(layoutFromStops(GROUND_STOPS, stage.centerX, PILES), GROUND_Y);
+export const PLATFORMS: readonly Platform[] = [
+  ...buildPlatforms(layoutFromStops(GROUND_STOPS, stage.centerX, PILES), GROUND_Y),
+  SKY_PINE_PLATFORM,
+];
 
 function platformTreat(id: string, platformId: string, xAt: (platform: Platform) => number, drawYOffset = 0): TreatSpot {
   const platform = PLATFORMS.find((entry) => entry.id === platformId);
@@ -220,7 +246,6 @@ function platformTreat(id: string, platformId: string, xAt: (platform: Platform)
 export const TREATS: readonly TreatSpot[] = [
   // The gable peak sits 2 px above the standable ridge ledge (art/buildings.ts).
   platformTreat("yonelis-ridge", "yonelis-ridge", (p) => Math.round((p.x1 + p.x2) / 2), -2),
-  platformTreat("reyz-roof", "reyz-roof", (p) => p.x1 + 50),
 ];
 
 // Left to right.
