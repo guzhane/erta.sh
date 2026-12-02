@@ -4,6 +4,7 @@
 import { jobs } from "../data/jobs.ts";
 import { projects } from "../data/projects.ts";
 import { talks } from "../data/talks.ts";
+import { formatRoleLine } from "../lib/resume.ts";
 import ExternalLink from "./ExternalLink.astro";
 
 interface Props {
@@ -30,10 +31,7 @@ const talk = type === "talk" ? talks.find((item) => item.id === id) : undefined;
   job && (
     <>
       <Heading id={titleId} tabindex={tabindex} data-panel-title>{job.company}</Heading>
-      <p class="panel-meta">
-        {job.role}
-        {job.previousRole && <span> (promoted from {job.previousRole})</span>}
-      </p>
+      <p class="panel-meta">{formatRoleLine(job.role, job.previousRoles)}</p>
       <p class="panel-meta">{job.dates}</p>
       <ul>{job.points.map((point) => <li>{point}</li>)}</ul>
       {job.url && <p><ExternalLink href={job.url}>{job.url.replace(/^https?:\/\/(www\.)?/, "")}</ExternalLink></p>}

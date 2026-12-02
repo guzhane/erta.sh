@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { jobsNewestFirst, monthToIso, splitDates } from "./resume.ts";
+import { formatRoleHistory, formatRoleLine, jobsNewestFirst, monthToIso, splitDates } from "./resume.ts";
 
 test("jobsNewestFirst reverses without changing the input", () => {
   const jobs = ["old", "middle", "new"];
@@ -27,4 +27,21 @@ test("splitDates splits a range into its ends", () => {
     { text: "Oct 2026", iso: "2026-10" },
     { text: "Present", iso: null },
   ]);
+});
+
+test("formatRoleLine shows a plain role, a single promotion, or a full arrow journey", () => {
+  assert.equal(formatRoleLine("AI Engineer"), "AI Engineer");
+  assert.equal(formatRoleLine("AI Engineer", []), "AI Engineer");
+  assert.equal(formatRoleLine("Frontend Team Lead", ["UI Developer"]), "Frontend Team Lead (promoted from UI Developer)");
+  assert.equal(formatRoleLine("Software Developer", ["Intern", "Product Owner"]), "Intern → Product Owner → Software Developer");
+});
+
+test("formatRoleHistory returns null with no prior roles, a promotion phrase for one, or a full journey for several", () => {
+  assert.equal(formatRoleHistory("AI Engineer"), null);
+  assert.equal(formatRoleHistory("AI Engineer", []), null);
+  assert.equal(formatRoleHistory("Frontend Team Lead", ["UI Developer"]), "promoted from UI Developer");
+  assert.equal(
+    formatRoleHistory("Software Developer", ["Intern", "Product Owner"]),
+    "Intern → Product Owner → Software Developer",
+  );
 });
