@@ -48,7 +48,9 @@ type QuestNpcMap = {
   readonly warrior: BaseQuestNpc & {
     readonly id: "warrior";
     readonly treatId: "quest-warrior";
+    readonly waiting: readonly string[];
     readonly forgotMug: readonly string[];
+    readonly hasMug: readonly string[];
   };
 };
 
@@ -115,9 +117,11 @@ export const questNpcs = {
       "Twelve hundred pixels from the nearest mug of coffee, and a pinecone took out my left knee.",
       "Head back to the Office, boot Oğuzhan's 1984 computer so its exhaust fan reheats the mug on his desk, and bring it here. You can have this suspiciously fishy biscuit from my pack.",
     ],
+    waiting: ["Still waiting on that coffee, friend. Boot the 1984 computer in the Office to warm the mug on the desk."],
     forgotMug: [
       "So the old beige machine still boots? Marvelous. You forgot the steaming coffee mug sitting right beside it, friend.",
     ],
+    hasMug: ["Wait—is that steaming coffee I smell? Hand it over, friend!"],
     reward: [
       "By Sakar Mountain—steaming hot! Reheated by a 1984 CRT exhaust fan, no less. Exquisite.",
       "Take this fish biscuit. The forest squirrels have been eyeing my pack since noon.",

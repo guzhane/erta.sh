@@ -1,6 +1,7 @@
 // Daily NPC quest state, localStorage persistence, desk mug logic, and NPC dialogue transitions.
 // Pure logic (no DOM or window references) so it runs in node --test.
 
+import { wanderer } from "../data/forest.ts";
 import { type QuestItem, type QuestNpcId, questNpcs } from "../data/quests.ts";
 import { talks } from "../data/talks.ts";
 import { hasFound, pickUp, type TreatState } from "./treats.ts";
@@ -11,6 +12,7 @@ export type QuestState = {
   day: string;
   openedStops: string[];
   stoodOnPodium: boolean;
+  warriorAsked: boolean;
   mugPickedUp: boolean;
   hasMug: boolean;
   hasLure: boolean;
@@ -42,6 +44,7 @@ export function emptyQuests(day: string): QuestState {
     day,
     openedStops: [],
     stoodOnPodium: false,
+    warriorAsked: false,
     mugPickedUp: false,
     hasMug: false,
     hasLure: false,
@@ -80,6 +83,7 @@ export function loadQuests(storage: Pick<Storage, "getItem"> | null | undefined,
       day,
       openedStops,
       stoodOnPodium: record.stoodOnPodium === true,
+      warriorAsked: record.warriorAsked === true,
       mugPickedUp: record.mugPickedUp === true,
       hasMug: record.hasMug === true,
       hasLure: record.hasLure === true,
@@ -99,6 +103,7 @@ export function saveQuests(storage: Pick<Storage, "setItem"> | null | undefined,
         day: state.day,
         openedStops: [...state.openedStops],
         stoodOnPodium: state.stoodOnPodium,
+        warriorAsked: state.warriorAsked,
         mugPickedUp: state.mugPickedUp,
         hasMug: state.hasMug,
         hasLure: state.hasLure,
@@ -210,14 +215,24 @@ function talkToStagehand(quests: QuestState, treats: TreatState): TalkResult {
 function talkToWarrior(quests: QuestState, treats: TreatState): TalkResult {
   if (quests.hasMug) {
     return rewardQuest("warrior", quests, treats, {
-      nextQuests: { ...quests, hasMug: false },
+      nextQuests: { ...quests, warriorAsked: true, hasMug: false },
       tradedItem: "warm-mug",
     });
   }
+  const nextQuests = quests.warriorAsked ? quests : { ...quests, warriorAsked: true };
   if (quests.openedStops.includes("computer")) {
-    return talkResult(quests, treats, questNpcs.warrior.forgotMug, "forgot-mug");
+    return talkResult(nextQuests, treats, questNpcs.warrior.forgotMug, "forgot-mug");
   }
-  return talkResult(quests, treats, questNpcs.warrior.ask, "ask");
+  return talkResult(nextQuests, treats, questNpcs.warrior.ask, "ask");
+}
+
+/** Lines for the old warrior's automatic approach bubble, reflecting active quest progress. */
+export function warriorGreetingLines(quests: QuestState, treats: TreatState): readonly string[] {
+  if (hasFound(treats, questNpcs.warrior.treatId)) return questNpcs.warrior.afterward;
+  if (quests.hasMug) return questNpcs.warrior.hasMug;
+  if (quests.openedStops.includes("computer")) return questNpcs.warrior.forgotMug;
+  if (quests.warriorAsked) return questNpcs.warrior.waiting;
+  return wanderer.lines;
 }
 
 /** Advance dialogue and quest/treat state when talking to an NPC. */

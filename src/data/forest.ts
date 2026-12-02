@@ -6,6 +6,6 @@ export const wanderer = {
   heading: "Old warrior",
   lines: [
     "I used to walk the whole level like you. Then I took a pinecone to the knee.",
-    "Press E if you've got good knees and time for an errand.",
+    "Got good knees and time for an errand?",
   ],
 };

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { wanderer } from "../data/forest.ts";
 import { questNpcs } from "../data/quests.ts";
 import { talks } from "../data/talks.ts";
 import { LEVELS } from "./levels/scenes.ts";
@@ -17,6 +18,7 @@ import {
   resetQuestsIfNewDay,
   saveQuests,
   talkToNpc,
+  warriorGreetingLines,
 } from "./quests.ts";
 import { available, emptyTreats, pickUp, resetIfNewDay, TREAT_COUNT } from "./treats.ts";
 
@@ -41,6 +43,7 @@ test("QUESTS_STORAGE_KEY and emptyQuests match specification", () => {
     day: DAY,
     openedStops: [],
     stoodOnPodium: false,
+    warriorAsked: false,
     mugPickedUp: false,
     hasMug: false,
     hasLure: false,
@@ -92,6 +95,7 @@ test("resetQuestsIfNewDay keeps state on same day and resets on rollover", () =>
     day: DAY,
     openedStops: ["pinlet", "computer"],
     stoodOnPodium: true,
+    warriorAsked: true,
     mugPickedUp: true,
     hasMug: true,
     hasLure: true,
@@ -111,6 +115,7 @@ test("loadQuests and saveQuests handle valid round-trips, corrupt payloads, and 
     day: DAY,
     openedStops: ["pinlet", "computer"],
     stoodOnPodium: true,
+    warriorAsked: true,
     mugPickedUp: true,
     hasMug: false,
     hasLure: true,
@@ -152,6 +157,7 @@ test("loadQuests and saveQuests handle valid round-trips, corrupt payloads, and 
       day: DAY,
       openedStops: ["pinlet", "ember"],
       stoodOnPodium: false,
+      warriorAsked: false,
       mugPickedUp: false,
       hasMug: true,
       hasLure: false,
@@ -309,27 +315,31 @@ test("warrior quest and office desk mug flow handle cold, warmed, forgot-mug, pi
   const q0 = emptyQuests(DAY);
   const t0 = emptyTreats(DAY);
 
-  // Initially mug sits on desk cold; pickup fails; warrior asks.
+  // Initially mug sits on desk cold; pickup fails; warrior greets with intro and asks on talk.
   assert.equal(isMugVisibleOnDesk(q0, new Set(t0.found)), true);
   assert.equal(isMugWarm(q0, new Set(t0.found)), false);
   assert.equal(pickUpWarmMug(q0, t0).pickedUp, false);
+  assert.deepEqual(warriorGreetingLines(q0, t0), wanderer.lines);
 
   const ask = talkToNpc("warrior", q0, t0);
   assert.equal(ask.phase, "ask");
   assert.deepEqual(ask.lines, questNpcs.warrior.ask);
   assert.equal(ask.rewardTreat, false);
+  assert.equal(ask.quests.warriorAsked, true);
+  assert.deepEqual(warriorGreetingLines(ask.quests, t0), questNpcs.warrior.waiting);
 
-  // Boot computer -> mug warms on desk; visiting warrior without mug triggers forgotMug.
-  const qComputer = recordStopOpened(q0, "computer").state;
+  // Boot computer -> mug warms on desk; visiting warrior without mug triggers forgotMug both on approach and talk.
+  const qComputer = recordStopOpened(ask.quests, "computer").state;
   assert.equal(isMugVisibleOnDesk(qComputer, new Set(t0.found)), true);
   assert.equal(isMugWarm(qComputer, new Set(t0.found)), true);
+  assert.deepEqual(warriorGreetingLines(qComputer, t0), questNpcs.warrior.forgotMug);
 
   const forgot = talkToNpc("warrior", qComputer, t0);
   assert.equal(forgot.phase, "forgot-mug");
   assert.deepEqual(forgot.lines, questNpcs.warrior.forgotMug);
   assert.equal(forgot.rewardTreat, false);
 
-  // Pick up warm mug once; second pickup is idempotent.
+  // Pick up warm mug once; second pickup is idempotent; warrior spots the steaming mug on approach.
   const picked = pickUpWarmMug(qComputer, t0);
   assert.equal(picked.pickedUp, true);
   assert.equal(picked.quests.mugPickedUp, true);
@@ -338,6 +348,7 @@ test("warrior quest and office desk mug flow handle cold, warmed, forgot-mug, pi
   assert.equal(isMugVisibleOnDesk(picked.quests, new Set(t0.found)), false);
   assert.equal(isMugWarm(picked.quests, new Set(t0.found)), false);
   assert.equal(pickUpWarmMug(picked.quests, t0).pickedUp, false);
+  assert.deepEqual(warriorGreetingLines(picked.quests, t0), questNpcs.warrior.hasMug);
 
   // Deliver to warrior -> treat granted, mug removed from inventory and stays off desk.
   const delivered = talkToNpc("warrior", picked.quests, t0);
@@ -349,6 +360,7 @@ test("warrior quest and office desk mug flow handle cold, warmed, forgot-mug, pi
   assert.equal(delivered.quests.mugPickedUp, true);
   assert.deepEqual(heldQuestItems(delivered.quests), []);
   assert.deepEqual(delivered.treats.found, ["quest-warrior"]);
+  assert.deepEqual(warriorGreetingLines(delivered.quests, delivered.treats), questNpcs.warrior.afterward);
 
   const foundSet = new Set(delivered.treats.found);
   assert.equal(isMugVisibleOnDesk(delivered.quests, foundSet), false);

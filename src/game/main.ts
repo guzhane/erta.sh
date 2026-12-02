@@ -93,6 +93,7 @@ import {
   resetQuestsIfNewDay,
   saveQuests,
   talkToNpc,
+  warriorGreetingLines,
 } from "./quests.ts";
 import { context2d, createCanvas } from "./render/canvas.ts";
 import { drawIris } from "./render/iris.ts";
@@ -105,7 +106,6 @@ import { setupTouchControls } from "./touch-controls.ts";
 import {
   available,
   findPickedTreats,
-  hasFound,
   loadTreats,
   localDay,
   pickUp,
@@ -809,7 +809,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         y: artY + head.y,
       });
     } else if (bubbleStop?.id === wanderer.id) {
-      const lines = hasFound(treatState, questNpcs.warrior.treatId) ? questNpcs.warrior.afterward : wanderer.lines;
+      const lines = warriorGreetingLines(quests, treatState);
       syncNpcBubble(wanderer.id, lines);
       const warriorBox = npcScreenBox("warrior");
       const head = npcHead("warrior");

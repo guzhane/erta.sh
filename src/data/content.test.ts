@@ -106,8 +106,11 @@ test("quest NPCs, item labels, announcements, and forest warrior copy are comple
   assert.equal(wanderer.heading, "Old warrior");
   assert.deepEqual(wanderer.lines, [
     "I used to walk the whole level like you. Then I took a pinecone to the knee.",
-    "Press E if you've got good knees and time for an errand.",
+    "Got good knees and time for an errand?",
   ]);
+  for (const line of wanderer.lines) {
+    assert.doesNotMatch(line, /\bpress e\b/i);
+  }
 
   assert.deepEqual(questItemLabels, { "warm-mug": "WARM MUG", "brass-lure": "BRASS LURE" });
   for (const label of Object.values(questItemLabels)) {
