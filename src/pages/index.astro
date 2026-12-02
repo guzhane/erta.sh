@@ -66,6 +66,14 @@ const person = {
 			<div id="game-focus" class="sr-only" tabindex="-1" role="group" aria-label="Game"></div>
 			<p id="game-status" class="sr-only" role="status" aria-live="polite"></p>
 			<canvas id="scene" aria-hidden="true"></canvas>
+			<a
+				id="plain-site-link"
+				class="plain-link"
+				href={profile.plainSite}
+				aria-label="Skip the game and open the plain portfolio"
+			>
+				Plain site
+			</a>
 			<div class="top-bar">
 				<div class="hud">
 					<div id="treat-counter" class="treat-counter" hidden></div>
@@ -204,6 +212,7 @@ const person = {
 	.panel,
 	.touch-button,
 	.mute-button,
+	.plain-link,
 	.treat-counter,
 	.spar-hud,
 	.quest-badge {
@@ -240,6 +249,7 @@ const person = {
 	html:not(.js) .touch,
 	html:not(.js) .top-bar,
 	html:not(.js) .mute-button,
+	html:not(.js) .plain-link,
 	html:not(.js) .hud,
 	html:not(.js) .treat-counter,
 	html:not(.js) .spar-hud,
@@ -336,6 +346,46 @@ const person = {
 		inset: 0;
 		display: block;
 		image-rendering: pixelated;
+	}
+
+	/* Top-left escape hatch to the plain one-page portfolio (plain.erta.sh), matching the mute button's notched frame. */
+	.plain-link {
+		position: fixed;
+		z-index: 2;
+		top: max(12px, env(safe-area-inset-top, 0px));
+		left: max(12px, env(safe-area-inset-left, 0px));
+		display: inline-flex;
+		align-items: center;
+		box-sizing: border-box;
+		height: 36px;
+		margin: var(--px);
+		padding: 0 12px;
+		background: var(--cream);
+		color: var(--ink);
+		font-family: "Jersey 15", system-ui, sans-serif;
+		font-size: 20px;
+		line-height: 1;
+		text-decoration: none;
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	@media (pointer: coarse) {
+		.plain-link {
+			height: 44px;
+			padding: 0 14px;
+		}
+	}
+
+	@media (hover: hover) {
+		.plain-link:hover {
+			background: var(--ink);
+			color: var(--cream);
+		}
+	}
+
+	.plain-link:focus-visible {
+		outline: var(--px) solid var(--ink);
+		outline-offset: var(--px);
 	}
 
 	/* Top-right HUD stack (treat counter + quest badges) beside the two-color pixel mute toggle. */

@@ -570,6 +570,28 @@ test("non-/api/* paths delegate directly to ASSETS.fetch", async () => {
   }
 });
 
+test("plain subdomain root rewrites to /plain/ while subpaths delegate unchanged", async () => {
+  for (const [input, expected] of [
+    ["https://plain.erta.sh/", "https://plain.erta.sh/plain/"],
+    ["https://plain.erta.sh/index.html", "https://plain.erta.sh/plain/"],
+    ["https://plain.staging.erta.sh/", "https://plain.staging.erta.sh/plain/"],
+    ["https://plain.erta.sh/blog/hello/", "https://plain.erta.sh/blog/hello/"],
+    ["https://plain.erta.sh/resume/", "https://plain.erta.sh/resume/"],
+  ]) {
+    const assetResponse = new Response(`asset:${expected}`, {
+      status: 200,
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    });
+    const { env, assetsCalls } = createTestEnv({
+      assetsFetch: async () => assetResponse,
+    });
+    const res = await handleRequest(new Request(input), env);
+    assert.equal(res, assetResponse);
+    assert.equal(assetsCalls.length, 1);
+    assert.equal(assetsCalls[0].url, expected);
+  }
+});
+
 test("missing MISO_DB, throwing countQuestionsToday, and invalid MISO_DAILY_CAP fail closed with 503 without calling Gemini", async () => {
   let askCalls = 0;
   const askMiso = async () => {

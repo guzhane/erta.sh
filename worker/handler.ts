@@ -9,6 +9,7 @@ import type { D1DatabaseBinding, WorkerDeps, WorkerEnv, WorkerExecutionContext }
 export const MISO_ENDPOINT_PATH = "/api/miso";
 export const MISO_MAX_BODY_BYTES = 2048;
 export const MISO_RATE_LIMIT_RETRY_SECONDS = "60";
+export const PLAIN_HOSTS = new Set(["plain.erta.sh", "plain.staging.erta.sh"]);
 
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
@@ -31,6 +32,10 @@ function jsonResponse(body: Record<string, unknown>, status: number, extraHeader
 
 function isApiPath(pathname: string): boolean {
   return pathname === "/api" || pathname.startsWith("/api/");
+}
+
+function isPlainHost(hostname: string): boolean {
+  return PLAIN_HOSTS.has(hostname.toLowerCase());
 }
 
 function isJsonContentType(header: string | null): boolean {
@@ -250,14 +255,15 @@ async function handleMisoRequest(
   }
 }
 
-/** Routes `/api/*` requests to Worker handlers and delegates everything else to static assets (`ASSETS`). */
+/** Routes `/api/*` requests to Worker handlers, rewrites plain-subdomain root to `/plain/`, and delegates everything else to static assets (`ASSETS`). */
 export async function handleRequest(
   request: Request,
   env: WorkerEnv,
   deps: WorkerDeps = {},
   ctx?: WorkerExecutionContext,
 ): Promise<Response> {
-  const { pathname } = new URL(request.url);
+  const url = new URL(request.url);
+  const { pathname } = url;
 
   if (pathname === MISO_ENDPOINT_PATH) {
     return handleMisoRequest(request, env, deps, ctx);
@@ -265,6 +271,12 @@ export async function handleRequest(
 
   if (isApiPath(pathname)) {
     return jsonResponse({ error: "Not found" }, 404);
+  }
+
+  if (isPlainHost(url.hostname) && (pathname === "/" || pathname === "/index.html")) {
+    const rewritten = new URL(url);
+    rewritten.pathname = "/plain/";
+    return env.ASSETS.fetch(new Request(rewritten, request));
   }
 
   return env.ASSETS.fetch(request);

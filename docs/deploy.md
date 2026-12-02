@@ -26,9 +26,10 @@ Wrangler runs through `pnpm dlx wrangler@4.169.1` instead of a devDependency. Wr
 The erta.sh zone must be on Cloudflare (nameservers pointed at Cloudflare at the registrar).
 
 1. Cloudflare dashboard, Workers & Pages, the `erta-sh` Worker, Settings, Domains & Routes, **Add**, Custom Domain, enter `erta.sh`. Cloudflare creates the DNS record and issues the certificate itself.
-2. Optional: add `www.erta.sh` the same way, or leave it unset.
-3. Wait for the certificate to go active (minutes), then check https://erta.sh.
-4. Alternative: put `"routes": [{ "pattern": "erta.sh", "custom_domain": true }]` in `wrangler.jsonc` and redeploy. Not done yet, so that the first deploy cannot touch DNS by accident.
+2. Add `plain.erta.sh` the same way on the `erta-sh` Worker (and optionally `plain.staging.erta.sh` on `erta-sh-staging`). `worker/handler.ts` rewrites `/` and `/index.html` on `plain.erta.sh` (and `plain.staging.erta.sh`) to `/plain/`, while `/blog/*`, `/resume/`, `/oguzhan-ertas-cv.pdf` and `/rss.xml` serve directly from static assets.
+3. Optional: add `www.erta.sh` the same way, or leave it unset.
+4. Wait for the certificate to go active (minutes), then check https://erta.sh and https://plain.erta.sh.
+5. Alternative: put `"routes": [{ "pattern": "erta.sh", "custom_domain": true }]` in `wrangler.jsonc` and redeploy. Not done yet, so that the first deploy cannot touch DNS by accident.
 
 ## CI deploys and branch previews (Workers Builds)
 

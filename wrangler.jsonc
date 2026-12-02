@@ -8,7 +8,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/", "/index.html", "/api/*"]
   },
   // Workers Rate Limiting `simple.period` only allows 10 or 60 seconds (not 600).
   "ratelimits": [
@@ -47,7 +47,7 @@
         "directory": "./dist",
         "binding": "ASSETS",
         "not_found_handling": "404-page",
-        "run_worker_first": ["/api/*"]
+        "run_worker_first": ["/", "/index.html", "/api/*"]
       },
       "routes": [{ "pattern": "staging.erta.sh", "custom_domain": true }],
       "ratelimits": [
