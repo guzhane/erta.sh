@@ -1,0 +1,98 @@
+---
+// The Tech Recruiter's career screening quiz panel, opened with E after the three Work buildings.
+// Built in the same notched ink frame as Panel.astro; hidden completely when JS is disabled.
+import { questNpcs } from "../data/quests.ts";
+---
+
+<section class="panel recruiter-quiz" data-panel="recruiter" aria-labelledby="recruiter-quiz-title">
+	<button class="panel-close" type="button" data-panel-close aria-label="Close">
+		<span aria-hidden="true">X</span>
+	</button>
+	<div class="panel-body">
+		<h2 id="recruiter-quiz-title" tabindex="-1" data-panel-title>{questNpcs.recruiter.heading}</h2>
+		<p class="quiz-intro">{questNpcs.recruiter.intro}</p>
+		<p class="quiz-question" data-quiz-question></p>
+		<div class="quiz-choices" data-quiz-choices>
+			<button class="quiz-choice" type="button" data-quiz-choice="0"></button>
+			<button class="quiz-choice" type="button" data-quiz-choice="1"></button>
+			<button class="quiz-choice" type="button" data-quiz-choice="2"></button>
+		</div>
+		<p class="quiz-feedback" data-quiz-feedback role="status" aria-live="polite" hidden></p>
+	</div>
+</section>
+
+<style is:global>
+	/* Without JS there are no treats or quiz interaction, so keep the no-JS document unchanged. */
+	html:not(.js) .recruiter-quiz {
+		display: none;
+	}
+
+	.js .panel.recruiter-quiz {
+		bottom: auto;
+		margin-top: 16px;
+	}
+
+	.js .panel.recruiter-quiz[data-panel] .panel-body {
+		max-height: calc(100vh - 32px);
+		max-height: calc(100dvh - 32px);
+		padding: 18px 20px;
+	}
+
+	.recruiter-quiz .quiz-intro {
+		margin: 0 0 12px;
+		font-size: 18.75px;
+		line-height: 1.25;
+	}
+
+	.recruiter-quiz .quiz-question {
+		margin: 0 0 14px;
+		font-size: 22px;
+		line-height: 1.2;
+	}
+
+	.quiz-choices {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.quiz-choice {
+		display: block;
+		width: 100%;
+		min-height: 38px;
+		padding: 8px 12px;
+		border: 2px solid var(--ink);
+		border-radius: 0;
+		appearance: none;
+		-webkit-appearance: none;
+		background: var(--cream);
+		color: var(--ink);
+		font: inherit;
+		font-size: 20px;
+		line-height: 1.15;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.quiz-choice:focus-visible {
+		outline: 3px solid var(--ink);
+		outline-offset: 2px;
+	}
+
+	@media (hover: hover) {
+		.quiz-choice:hover {
+			background: var(--ink);
+			color: var(--cream);
+		}
+	}
+
+	.recruiter-quiz .quiz-feedback {
+		margin: 14px 0 0;
+		padding: 10px 12px;
+		border: 2px solid var(--ink);
+		background: var(--ink);
+		color: var(--cream);
+		font-size: 18.75px;
+		line-height: 1.25;
+	}
+</style>

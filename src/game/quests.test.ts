@@ -1,22 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { wanderer } from "../data/forest.ts";
-import { questNpcs } from "../data/quests.ts";
+import { questNpcs, RECRUITER_QUESTIONS } from "../data/quests.ts";
 import { talks } from "../data/talks.ts";
 import { LEVELS } from "./levels/scenes.ts";
 import {
+  answerRecruiterQuiz,
   emptyQuests,
-  heldQuestItems,
-  isMugVisibleOnDesk,
-  isMugWarm,
+  fishermanGreetingLines,
   loadQuests,
-  pickUpWarmMug,
+  npcGreetingLines,
+  pigGreetingLines,
   QUESTS_STORAGE_KEY,
   type QuestState,
-  recordPodiumVisited,
+  recordMetMiso,
   recordStopOpened,
+  recruiterGreetingLines,
+  recruiterQuestionForDay,
   resetQuestsIfNewDay,
   saveQuests,
+  stagehandGreetingLines,
   talkToNpc,
   warriorGreetingLines,
 } from "./quests.ts";
@@ -38,15 +40,11 @@ function memoryStorage(initial: Record<string, string> = {}) {
 }
 
 test("QUESTS_STORAGE_KEY and emptyQuests match specification", () => {
-  assert.equal(QUESTS_STORAGE_KEY, "erta.miso.quests.v1");
+  assert.equal(QUESTS_STORAGE_KEY, "erta.miso.quests.v2");
   assert.deepEqual(emptyQuests(DAY), {
     day: DAY,
+    metMiso: false,
     openedStops: [],
-    stoodOnPodium: false,
-    warriorAsked: false,
-    mugPickedUp: false,
-    hasMug: false,
-    hasLure: false,
   });
 });
 
@@ -70,35 +68,23 @@ test("recordStopOpened deduplicates, trims, ignores blanks, and preserves immuta
   assert.deepEqual(second.state.openedStops, ["pinlet", "ember"]);
 });
 
-test("recordPodiumVisited is idempotent and immutable", () => {
+test("recordMetMiso is idempotent and immutable", () => {
   const q0 = emptyQuests(DAY);
-  const first = recordPodiumVisited(q0);
+  const first = recordMetMiso(q0);
   assert.equal(first.changed, true);
-  assert.equal(first.state.stoodOnPodium, true);
-  assert.equal(q0.stoodOnPodium, false);
+  assert.equal(first.state.metMiso, true);
+  assert.equal(q0.metMiso, false);
 
-  const second = recordPodiumVisited(first.state);
+  const second = recordMetMiso(first.state);
   assert.equal(second.changed, false);
   assert.equal(second.state, first.state);
-});
-
-test("heldQuestItems returns held items in deterministic order", () => {
-  const q0 = emptyQuests(DAY);
-  assert.deepEqual(heldQuestItems(q0), []);
-  assert.deepEqual(heldQuestItems({ ...q0, hasMug: true }), ["warm-mug"]);
-  assert.deepEqual(heldQuestItems({ ...q0, hasLure: true }), ["brass-lure"]);
-  assert.deepEqual(heldQuestItems({ ...q0, hasLure: true, hasMug: true }), ["warm-mug", "brass-lure"]);
 });
 
 test("resetQuestsIfNewDay keeps state on same day and resets on rollover", () => {
   const active: QuestState = {
     day: DAY,
-    openedStops: ["pinlet", "computer"],
-    stoodOnPodium: true,
-    warriorAsked: true,
-    mugPickedUp: true,
-    hasMug: true,
-    hasLure: true,
+    metMiso: true,
+    openedStops: ["pinlet", "ember"],
   };
   const same = resetQuestsIfNewDay(active, DAY);
   assert.equal(same.reset, false);
@@ -113,12 +99,8 @@ test("loadQuests and saveQuests handle valid round-trips, corrupt payloads, and 
   const storage = memoryStorage();
   const active: QuestState = {
     day: DAY,
-    openedStops: ["pinlet", "computer"],
-    stoodOnPodium: true,
-    warriorAsked: true,
-    mugPickedUp: true,
-    hasMug: false,
-    hasLure: true,
+    metMiso: true,
+    openedStops: ["pinlet", "ember"],
   };
 
   assert.equal(saveQuests(storage, active), true);
@@ -138,29 +120,22 @@ test("loadQuests and saveQuests handle valid round-trips, corrupt payloads, and 
     emptyQuests(DAY),
   );
 
-  // Cleans openedStops array and coerces non-boolean flags safely to false.
+  // Cleans openedStops array and coerces non-boolean metMiso safely to false.
   assert.deepEqual(
     loadQuests(
       memoryStorage({
         [QUESTS_STORAGE_KEY]: JSON.stringify({
           day: DAY,
+          metMiso: "yes",
           openedStops: [" pinlet ", "", 123, null, "pinlet", "   ", "ember", "ember"],
-          stoodOnPodium: "yes",
-          mugPickedUp: 1,
-          hasMug: true,
-          hasLure: null,
         }),
       }),
       DAY,
     ),
     {
       day: DAY,
+      metMiso: false,
       openedStops: ["pinlet", "ember"],
-      stoodOnPodium: false,
-      warriorAsked: false,
-      mugPickedUp: false,
-      hasMug: true,
-      hasLure: false,
     },
   );
 
@@ -193,7 +168,61 @@ test("loadQuests and saveQuests handle valid round-trips, corrupt payloads, and 
   );
 });
 
-test("pig quest handles ask, partial nudges, reward with lure, and repeat afterward", () => {
+test("fisherman guides player to Miso first, then east after meeting Miso, then back once holding treats", () => {
+  const q0 = emptyQuests(DAY);
+  const t0 = emptyTreats(DAY);
+
+  assert.deepEqual(fishermanGreetingLines(q0, t0), questNpcs.fisherman.beforeMiso);
+  const beforeTalk = talkToNpc("fisherman", q0, t0);
+  assert.equal(beforeTalk.phase, "before-miso");
+  assert.deepEqual(beforeTalk.lines, questNpcs.fisherman.beforeMisoTalk);
+  assert.equal(beforeTalk.rewardTreat, false);
+
+  const qMet = recordMetMiso(q0).state;
+  assert.deepEqual(fishermanGreetingLines(qMet, t0), questNpcs.fisherman.afterMiso);
+  const afterMetTalk = talkToNpc("fisherman", qMet, t0);
+  assert.equal(afterMetTalk.phase, "after-miso");
+  assert.deepEqual(afterMetTalk.lines, questNpcs.fisherman.afterMiso);
+
+  const tOne = pickUp(t0, "quest-recruiter").state;
+  assert.deepEqual(fishermanGreetingLines(qMet, tOne), questNpcs.fisherman.hasTreats);
+  const hasTreatsTalk = talkToNpc("fisherman", qMet, tOne);
+  assert.equal(hasTreatsTalk.phase, "has-treats");
+  assert.deepEqual(hasTreatsTalk.lines, questNpcs.fisherman.hasTreats);
+});
+
+test("recruiter career quiz rotates deterministically, hints on wrong choice, and rewards once on right choice", () => {
+  const q0 = emptyQuests(DAY);
+  const t0 = emptyTreats(DAY);
+  const question = recruiterQuestionForDay(DAY);
+  assert.ok(RECRUITER_QUESTIONS.includes(question));
+  assert.equal(recruiterQuestionForDay(DAY), question);
+
+  const wrongIdx = (question.correctIndex + 1) % 3;
+  const wrong = answerRecruiterQuiz(q0, t0, DAY, wrongIdx);
+  assert.equal(wrong.correct, false);
+  assert.equal(wrong.rewardTreat, false);
+  assert.deepEqual(wrong.lines, [question.wrongHint]);
+  assert.deepEqual(wrong.treats.found, []);
+
+  const right = answerRecruiterQuiz(q0, t0, DAY, question.correctIndex);
+  assert.equal(right.correct, true);
+  assert.equal(right.rewardTreat, true);
+  assert.deepEqual(right.lines, questNpcs.recruiter.reward);
+  assert.deepEqual(right.treats.found, ["quest-recruiter"]);
+
+  // Repeat answer or talk after earning treat gives afterward without duplicate treat.
+  const repeat = answerRecruiterQuiz(right.quests, right.treats, DAY, question.correctIndex);
+  assert.equal(repeat.correct, true);
+  assert.equal(repeat.rewardTreat, false);
+  assert.deepEqual(repeat.lines, questNpcs.recruiter.afterward);
+
+  const afterTalk = talkToNpc("recruiter", right.quests, right.treats);
+  assert.equal(afterTalk.phase, "afterward");
+  assert.deepEqual(afterTalk.lines, questNpcs.recruiter.afterward);
+});
+
+test("pig quest handles ask, partial nudges, reward, and repeat afterward", () => {
   const q0 = emptyQuests(DAY);
   const t0 = emptyTreats(DAY);
 
@@ -201,79 +230,31 @@ test("pig quest handles ask, partial nudges, reward with lure, and repeat afterw
   assert.equal(ask.phase, "ask");
   assert.deepEqual(ask.lines, questNpcs.pig.ask);
   assert.equal(ask.rewardTreat, false);
-  assert.equal(ask.receivedItem, undefined);
-  assert.equal(ask.quests.hasLure, false);
 
-  // Read Pinlet only -> needEmber.
   const qPinlet = recordStopOpened(q0, "pinlet").state;
   const needEmber = talkToNpc("pig", qPinlet, t0);
   assert.equal(needEmber.phase, "need-ember");
   assert.deepEqual(needEmber.lines, questNpcs.pig.needEmber);
-  assert.equal(needEmber.rewardTreat, false);
 
-  // Read Ember only -> needPinlet.
   const qEmber = recordStopOpened(q0, "ember").state;
   const needPinlet = talkToNpc("pig", qEmber, t0);
   assert.equal(needPinlet.phase, "need-pinlet");
   assert.deepEqual(needPinlet.lines, questNpcs.pig.needPinlet);
-  assert.equal(needPinlet.rewardTreat, false);
 
-  // Read both -> reward + lure + treat.
   const qBoth = recordStopOpened(qPinlet, "ember").state;
   const reward = talkToNpc("pig", qBoth, t0);
   assert.equal(reward.phase, "reward");
   assert.deepEqual(reward.lines, questNpcs.pig.reward);
   assert.equal(reward.rewardTreat, true);
-  assert.equal(reward.receivedItem, "brass-lure");
-  assert.equal(reward.quests.hasLure, true);
   assert.deepEqual(reward.treats.found, ["quest-pig"]);
 
-  // Repeat talk -> afterward, no duplicate treat or item.
   const after = talkToNpc("pig", reward.quests, reward.treats);
   assert.equal(after.phase, "afterward");
   assert.deepEqual(after.lines, questNpcs.pig.afterward);
   assert.equal(after.rewardTreat, false);
-  assert.equal(after.receivedItem, undefined);
-  assert.deepEqual(after.treats.found, ["quest-pig"]);
 });
 
-test("pig and fisherman trading chain works in both standard and pre-visited order", () => {
-  // Standard: talk to fisherman first -> talk to pig after reading -> return lure to fisherman.
-  const q0 = emptyQuests(DAY);
-  const t0 = emptyTreats(DAY);
-
-  const fishAsk = talkToNpc("fisherman", q0, t0);
-  assert.equal(fishAsk.phase, "ask");
-  assert.deepEqual(fishAsk.lines, questNpcs.fisherman.ask);
-  assert.equal(fishAsk.rewardTreat, false);
-
-  const qReadBoth = recordStopOpened(recordStopOpened(q0, "ember").state, "pinlet").state;
-  const pigDone = talkToNpc("pig", qReadBoth, t0);
-  assert.equal(pigDone.phase, "reward");
-  assert.deepEqual(heldQuestItems(pigDone.quests), ["brass-lure"]);
-
-  const fishDone = talkToNpc("fisherman", pigDone.quests, pigDone.treats);
-  assert.equal(fishDone.phase, "reward");
-  assert.deepEqual(fishDone.lines, questNpcs.fisherman.reward);
-  assert.equal(fishDone.rewardTreat, true);
-  assert.equal(fishDone.tradedItem, "brass-lure");
-  assert.equal(fishDone.quests.hasLure, false);
-  assert.deepEqual(heldQuestItems(fishDone.quests), []);
-  assert.deepEqual(fishDone.treats.found, ["quest-pig", "quest-fisherman"]);
-
-  // Pig still says afterward even after lure has been traded away.
-  const pigAfterTrade = talkToNpc("pig", fishDone.quests, fishDone.treats);
-  assert.equal(pigAfterTrade.phase, "afterward");
-  assert.equal(pigAfterTrade.rewardTreat, false);
-
-  const fishAfter = talkToNpc("fisherman", fishDone.quests, fishDone.treats);
-  assert.equal(fishAfter.phase, "afterward");
-  assert.deepEqual(fishAfter.lines, questNpcs.fisherman.afterward);
-  assert.equal(fishAfter.rewardTreat, false);
-  assert.equal(fishAfter.tradedItem, undefined);
-});
-
-test("stagehand quest handles ask, need-podium, need-talk, pre-visited completion, and repeat afterward", () => {
+test("stagehand quest handles ask, reward after reading talk, and repeat afterward", () => {
   const talkId = talks[0].id;
   const q0 = emptyQuests(DAY);
   const t0 = emptyTreats(DAY);
@@ -283,23 +264,8 @@ test("stagehand quest handles ask, need-podium, need-talk, pre-visited completio
   assert.deepEqual(ask.lines, questNpcs.stagehand.ask);
   assert.equal(ask.rewardTreat, false);
 
-  // Talk opened without standing on podium -> needPodium.
-  const qTalkOnly = recordStopOpened(q0, talkId).state;
-  const needPodium = talkToNpc("stagehand", qTalkOnly, t0);
-  assert.equal(needPodium.phase, "need-podium");
-  assert.deepEqual(needPodium.lines, questNpcs.stagehand.needPodium);
-  assert.equal(needPodium.rewardTreat, false);
-
-  // Podium visited without opening talk -> needTalk.
-  const qPodiumOnly = recordPodiumVisited(q0).state;
-  const needTalk = talkToNpc("stagehand", qPodiumOnly, t0);
-  assert.equal(needTalk.phase, "need-talk");
-  assert.deepEqual(needTalk.lines, questNpcs.stagehand.needTalk);
-  assert.equal(needTalk.rewardTreat, false);
-
-  // Both completed before talking -> immediate reward regardless of visit order.
-  const qBoth = recordPodiumVisited(qTalkOnly).state;
-  const reward = talkToNpc("stagehand", qBoth, t0);
+  const qTalk = recordStopOpened(q0, talkId).state;
+  const reward = talkToNpc("stagehand", qTalk, t0);
   assert.equal(reward.phase, "reward");
   assert.deepEqual(reward.lines, questNpcs.stagehand.reward);
   assert.equal(reward.rewardTreat, true);
@@ -311,89 +277,35 @@ test("stagehand quest handles ask, need-podium, need-talk, pre-visited completio
   assert.equal(after.rewardTreat, false);
 });
 
-test("warrior quest and office desk mug flow handle cold, warmed, forgot-mug, pickup idempotency, and delivery", () => {
+test("warrior is a forest easter egg whose interaction offers a shortcut straight back to the office", () => {
   const q0 = emptyQuests(DAY);
   const t0 = emptyTreats(DAY);
 
-  // Initially mug sits on desk cold; pickup fails; warrior greets with intro and asks on talk.
-  assert.equal(isMugVisibleOnDesk(q0, new Set(t0.found)), true);
-  assert.equal(isMugWarm(q0, new Set(t0.found)), false);
-  assert.equal(pickUpWarmMug(q0, t0).pickedUp, false);
-  assert.deepEqual(warriorGreetingLines(q0, t0), wanderer.lines);
+  assert.deepEqual(warriorGreetingLines(q0, t0), questNpcs.warrior.greeting);
 
-  const ask = talkToNpc("warrior", q0, t0);
-  assert.equal(ask.phase, "ask");
-  assert.deepEqual(ask.lines, questNpcs.warrior.ask);
-  assert.equal(ask.rewardTreat, false);
-  assert.equal(ask.quests.warriorAsked, true);
-  assert.deepEqual(warriorGreetingLines(ask.quests, t0), questNpcs.warrior.waiting);
-
-  // Boot computer -> mug warms on desk; visiting warrior without mug triggers forgotMug both on approach and talk.
-  const qComputer = recordStopOpened(ask.quests, "computer").state;
-  assert.equal(isMugVisibleOnDesk(qComputer, new Set(t0.found)), true);
-  assert.equal(isMugWarm(qComputer, new Set(t0.found)), true);
-  assert.deepEqual(warriorGreetingLines(qComputer, t0), questNpcs.warrior.forgotMug);
-
-  const forgot = talkToNpc("warrior", qComputer, t0);
-  assert.equal(forgot.phase, "forgot-mug");
-  assert.deepEqual(forgot.lines, questNpcs.warrior.forgotMug);
-  assert.equal(forgot.rewardTreat, false);
-
-  // Pick up warm mug once; second pickup is idempotent; warrior spots the steaming mug on approach.
-  const picked = pickUpWarmMug(qComputer, t0);
-  assert.equal(picked.pickedUp, true);
-  assert.equal(picked.quests.mugPickedUp, true);
-  assert.equal(picked.quests.hasMug, true);
-  assert.deepEqual(heldQuestItems(picked.quests), ["warm-mug"]);
-  assert.equal(isMugVisibleOnDesk(picked.quests, new Set(t0.found)), false);
-  assert.equal(isMugWarm(picked.quests, new Set(t0.found)), false);
-  assert.equal(pickUpWarmMug(picked.quests, t0).pickedUp, false);
-  assert.deepEqual(warriorGreetingLines(picked.quests, t0), questNpcs.warrior.hasMug);
-
-  // Deliver to warrior -> treat granted, mug removed from inventory and stays off desk.
-  const delivered = talkToNpc("warrior", picked.quests, t0);
-  assert.equal(delivered.phase, "reward");
-  assert.deepEqual(delivered.lines, questNpcs.warrior.reward);
-  assert.equal(delivered.rewardTreat, true);
-  assert.equal(delivered.tradedItem, "warm-mug");
-  assert.equal(delivered.quests.hasMug, false);
-  assert.equal(delivered.quests.mugPickedUp, true);
-  assert.deepEqual(heldQuestItems(delivered.quests), []);
-  assert.deepEqual(delivered.treats.found, ["quest-warrior"]);
-  assert.deepEqual(warriorGreetingLines(delivered.quests, delivered.treats), questNpcs.warrior.afterward);
-
-  const foundSet = new Set(delivered.treats.found);
-  assert.equal(isMugVisibleOnDesk(delivered.quests, foundSet), false);
-  assert.equal(isMugWarm(delivered.quests, foundSet), false);
-  assert.equal(pickUpWarmMug(delivered.quests, delivered.treats).pickedUp, false);
-
-  // Repeat talk -> afterward.
-  const after = talkToNpc("warrior", delivered.quests, delivered.treats);
-  assert.equal(after.phase, "afterward");
-  assert.deepEqual(after.lines, questNpcs.warrior.afterward);
-  assert.equal(after.rewardTreat, false);
-  assert.equal(after.tradedItem, undefined);
+  const shortcut = talkToNpc("warrior", q0, t0);
+  assert.equal(shortcut.phase, "shortcut");
+  assert.equal(shortcut.rewardTreat, false);
+  assert.equal(shortcut.shortcutTo, "office");
+  assert.deepEqual(shortcut.lines, questNpcs.warrior.greeting);
 });
 
 test("quest completion anchors on TreatState and resets in lockstep on a new day", () => {
-  // Even if QuestState is fresh, an already-found quest treat prevents duplicate reward.
   const qFresh = emptyQuests(DAY);
   const tAlready = pickUp(emptyTreats(DAY), "quest-pig").state;
   const repeat = talkToNpc("pig", qFresh, tAlready);
   assert.equal(repeat.phase, "afterward");
   assert.equal(repeat.rewardTreat, false);
-  assert.equal(isMugVisibleOnDesk(qFresh, new Set(pickUp(tAlready, "quest-warrior").state.found)), false);
 
-  // Day rollover resets both QuestState and TreatState so quests are repeatable next day.
   const nextDay = "2026-12-03";
-  const qNext = resetQuestsIfNewDay(recordStopOpened(qFresh, "computer").state, nextDay);
+  const qNext = resetQuestsIfNewDay(recordMetMiso(qFresh).state, nextDay);
   const tNext = resetIfNewDay(tAlready, nextDay);
   assert.equal(qNext.reset, true);
   assert.deepEqual(tNext, emptyTreats(nextDay));
   assert.equal(talkToNpc("pig", qNext.state, tNext).phase, "ask");
 });
 
-test("collecting both rooftop treats and completing all four NPC quests yields all 6 daily treats", () => {
+test("collecting both rooftop treats and completing all four storyline treats yields all 6 daily treats", () => {
   let treats = emptyTreats(DAY);
   let quests = emptyQuests(DAY);
 
@@ -401,15 +313,19 @@ test("collecting both rooftop treats and completing all four NPC quests yields a
     treats = pickUp(treats, spot.id).state;
   }
 
-  // Complete prerequisites in reverse/mixed order before talking to NPCs.
-  quests = recordStopOpened(quests, "ember").state;
-  quests = recordStopOpened(quests, "pinlet").state;
-  quests = recordPodiumVisited(quests).state;
-  quests = recordStopOpened(quests, talks[0].id).state;
-  quests = recordStopOpened(quests, "computer").state;
-  quests = pickUpWarmMug(quests, treats).quests;
+  // Recruiter quiz
+  const question = recruiterQuestionForDay(DAY);
+  const quiz = answerRecruiterQuiz(quests, treats, DAY, question.correctIndex);
+  assert.equal(quiz.rewardTreat, true);
+  quests = quiz.quests;
+  treats = quiz.treats;
 
-  for (const npcId of ["pig", "fisherman", "stagehand", "warrior"] as const) {
+  // Pig, Stagehand, Warrior
+  quests = recordStopOpened(quests, "pinlet").state;
+  quests = recordStopOpened(quests, "ember").state;
+  quests = recordStopOpened(quests, talks[0].id).state;
+
+  for (const npcId of ["pig", "stagehand"] as const) {
     const result = talkToNpc(npcId, quests, treats);
     assert.equal(result.phase, "reward");
     assert.equal(result.rewardTreat, true);
@@ -419,5 +335,27 @@ test("collecting both rooftop treats and completing all four NPC quests yields a
 
   assert.equal(treats.found.length, TREAT_COUNT);
   assert.equal(available(treats), TREAT_COUNT);
-  assert.deepEqual(heldQuestItems(quests), []);
+});
+
+test("all street NPCs holler progress-aware hints automatically on approach", () => {
+  const q0 = emptyQuests(DAY);
+  const t0 = emptyTreats(DAY);
+
+  // Recruiter hollers screening prompt, then points to pig afterward.
+  assert.deepEqual(recruiterGreetingLines(q0, t0), questNpcs.recruiter.greeting);
+  assert.deepEqual(npcGreetingLines("recruiter", q0, pickUp(t0, "quest-recruiter").state), questNpcs.recruiter.afterward);
+
+  // Pig hollers from above Pinlet across all 4 progress states.
+  assert.deepEqual(pigGreetingLines(q0, t0), questNpcs.pig.greeting);
+  assert.deepEqual(pigGreetingLines(recordStopOpened(q0, "pinlet").state, t0), questNpcs.pig.needEmber);
+  assert.deepEqual(pigGreetingLines(recordStopOpened(q0, "ember").state, t0), questNpcs.pig.needPinlet);
+  const qBothProjects = recordStopOpened(recordStopOpened(q0, "pinlet").state, "ember").state;
+  assert.deepEqual(pigGreetingLines(qBothProjects, t0), questNpcs.pig.greetingReady);
+  assert.deepEqual(npcGreetingLines("pig", qBothProjects, pickUp(t0, "quest-pig").state), questNpcs.pig.afterward);
+
+  // Stagehand hollers before talk, ready after talk, then points to warrior afterward.
+  assert.deepEqual(stagehandGreetingLines(q0, t0), questNpcs.stagehand.greeting);
+  const qTalk = recordStopOpened(q0, talks[0].id).state;
+  assert.deepEqual(stagehandGreetingLines(qTalk, t0), questNpcs.stagehand.greetingReady);
+  assert.deepEqual(npcGreetingLines("stagehand", qTalk, pickUp(t0, "quest-stagehand").state), questNpcs.stagehand.afterward);
 });

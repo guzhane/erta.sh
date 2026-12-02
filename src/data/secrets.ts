@@ -4,14 +4,16 @@
 export const cat = {
   id: "cat",
   heading: "Miso",
-  lines: ["Mrrp. I'm Miso.", "This office is mine, but you may stay a while."],
+  lines: ["Mrrp. I'm Miso.", "Talk to me if you want to ask anything about Oğuzhan."],
+  hasTreatsLines: ["Mrrp! Fish biscuits?", "Talk to me—ask anything about Oğuzhan."],
 };
 
-// Placeholder copy until Oguzhan writes Miso's catchphrases.
 export const miso = {
   title: "Ask Miso",
-  noTreat: "No treat, no talk. Check the high roofs—or ask the locals around the street, office, and forest.",
-  inputLabel: "Ask Miso about Oguzhan or this site",
+  noTreat: "No biscuit, no secrets. Walk Oğuzhan's street outside to earn fish biscuits—then come back and ask me anything.",
+  lockedPlaceholder: "e.g. What is Oğuzhan building at Reyz?",
+  lockedButton: "Needs 1 fish biscuit",
+  inputLabel: "Ask Miso about Oğuzhan or this site",
   askButton: "Ask (1 treat)",
   waiting: "Miso is chewing…",
   showMe: "Show me",

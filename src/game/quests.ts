@@ -1,31 +1,27 @@
-// Daily NPC quest state, localStorage persistence, desk mug logic, and NPC dialogue transitions.
+// Single-storyline quest state, localStorage persistence, career quiz logic, and NPC dialogue transitions.
 // Pure logic (no DOM or window references) so it runs in node --test.
 
-import { wanderer } from "../data/forest.ts";
-import { type QuestItem, type QuestNpcId, questNpcs } from "../data/quests.ts";
+import { type QuestNpcId, questNpcs, RECRUITER_QUESTIONS, type RecruiterQuestion } from "../data/quests.ts";
 import { talks } from "../data/talks.ts";
-import { hasFound, pickUp, type TreatState } from "./treats.ts";
+import { available, hasFound, pickUp, type TreatState } from "./treats.ts";
 
-export const QUESTS_STORAGE_KEY = "erta.miso.quests.v1";
+export const QUESTS_STORAGE_KEY = "erta.miso.quests.v2";
 
 export type QuestState = {
   day: string;
+  metMiso: boolean;
   openedStops: string[];
-  stoodOnPodium: boolean;
-  warriorAsked: boolean;
-  mugPickedUp: boolean;
-  hasMug: boolean;
-  hasLure: boolean;
 };
 
 export type QuestTalkPhase =
+  | "before-miso"
+  | "after-miso"
+  | "has-treats"
   | "ask"
   | "need-ember"
   | "need-pinlet"
-  | "need-podium"
-  | "need-talk"
-  | "forgot-mug"
   | "reward"
+  | "shortcut"
   | "afterward";
 
 export type TalkResult = {
@@ -34,20 +30,23 @@ export type TalkResult = {
   lines: readonly string[];
   phase: QuestTalkPhase;
   rewardTreat: boolean;
-  receivedItem?: QuestItem;
-  tradedItem?: QuestItem;
+  shortcutTo?: "office";
+};
+
+export type RecruiterAnswerResult = {
+  quests: QuestState;
+  treats: TreatState;
+  correct: boolean;
+  rewardTreat: boolean;
+  lines: readonly string[];
 };
 
 /** Fresh quest state for `day`. */
 export function emptyQuests(day: string): QuestState {
   return {
     day,
+    metMiso: false,
     openedStops: [],
-    stoodOnPodium: false,
-    warriorAsked: false,
-    mugPickedUp: false,
-    hasMug: false,
-    hasLure: false,
   };
 }
 
@@ -81,12 +80,8 @@ export function loadQuests(storage: Pick<Storage, "getItem"> | null | undefined,
 
     return {
       day,
+      metMiso: record.metMiso === true,
       openedStops,
-      stoodOnPodium: record.stoodOnPodium === true,
-      warriorAsked: record.warriorAsked === true,
-      mugPickedUp: record.mugPickedUp === true,
-      hasMug: record.hasMug === true,
-      hasLure: record.hasLure === true,
     };
   } catch {
     return emptyQuests(day);
@@ -101,18 +96,20 @@ export function saveQuests(storage: Pick<Storage, "setItem"> | null | undefined,
       QUESTS_STORAGE_KEY,
       JSON.stringify({
         day: state.day,
+        metMiso: state.metMiso,
         openedStops: [...state.openedStops],
-        stoodOnPodium: state.stoodOnPodium,
-        warriorAsked: state.warriorAsked,
-        mugPickedUp: state.mugPickedUp,
-        hasMug: state.hasMug,
-        hasLure: state.hasLure,
       }),
     );
     return true;
   } catch {
     return false;
   }
+}
+
+/** Record that the visitor has met Miso in the office (e.g. opened her dialog or talked to her). */
+export function recordMetMiso(state: QuestState): { state: QuestState; changed: boolean } {
+  if (state.metMiso) return { state, changed: false };
+  return { state: { ...state, metMiso: true }, changed: true };
 }
 
 /** Record opening a stop once; ignores blank or duplicate IDs without mutating `state`. */
@@ -122,130 +119,173 @@ export function recordStopOpened(state: QuestState, stopId: string): { state: Qu
   return { state: { ...state, openedStops: [...state.openedStops, trimmed] }, changed: true };
 }
 
-/** Mark that the visitor has stood on the talks stage podium today. */
-export function recordPodiumVisited(state: QuestState): { state: QuestState; changed: boolean } {
-  if (state.stoodOnPodium) return { state, changed: false };
-  return { state: { ...state, stoodOnPodium: true }, changed: true };
+/** Deterministically pick today's career screening question from `RECRUITER_QUESTIONS`. */
+export function recruiterQuestionForDay(day: string): RecruiterQuestion {
+  let hash = 0;
+  for (let i = 0; i < day.length; i++) {
+    hash = (hash * 31 + day.charCodeAt(i)) >>> 0;
+  }
+  return RECRUITER_QUESTIONS[hash % RECRUITER_QUESTIONS.length];
 }
 
-/** Whether the office coffee mug has been warmed by the 1984 computer and still sits on the desk. */
-export function isMugWarm(quests: QuestState, foundTreats: ReadonlySet<string>): boolean {
-  return quests.openedStops.includes("computer") && !quests.mugPickedUp && !foundTreats.has(questNpcs.warrior.treatId);
-}
-
-/** Whether the coffee mug is still sitting on the office desk (cold or warm). */
-export function isMugVisibleOnDesk(quests: QuestState, foundTreats: ReadonlySet<string>): boolean {
-  return !quests.mugPickedUp && !foundTreats.has(questNpcs.warrior.treatId);
-}
-
-/** Pick up the warmed coffee mug from the office desk; only succeeds once the computer has warmed it. */
-export function pickUpWarmMug(quests: QuestState, treats: TreatState): { quests: QuestState; pickedUp: boolean } {
-  if (!isMugWarm(quests, new Set(treats.found))) return { quests, pickedUp: false };
-  return {
-    quests: { ...quests, mugPickedUp: true, hasMug: true },
-    pickedUp: true,
-  };
-}
-
-/** Currently carried quest items in deterministic display order. */
-export function heldQuestItems(quests: QuestState): QuestItem[] {
-  const items: QuestItem[] = [];
-  if (quests.hasMug) items.push("warm-mug");
-  if (quests.hasLure) items.push("brass-lure");
-  return items;
-}
-
-function talkResult(quests: QuestState, treats: TreatState, lines: readonly string[], phase: QuestTalkPhase): TalkResult {
-  return { quests, treats, lines, phase, rewardTreat: false };
-}
-
-function rewardQuest(
-  npcId: QuestNpcId,
+/** Evaluate a choice for today's recruiter quiz; awards the recruiter treat on a correct answer. */
+export function answerRecruiterQuiz(
   quests: QuestState,
   treats: TreatState,
-  options: { nextQuests?: QuestState; receivedItem?: QuestItem; tradedItem?: QuestItem } = {},
-): TalkResult {
-  const npc = questNpcs[npcId];
-  const { state: nextTreats, picked } = pickUp(treats, npc.treatId);
+  day: string,
+  choiceIndex: number,
+): RecruiterAnswerResult {
+  if (hasFound(treats, questNpcs.recruiter.treatId)) {
+    return {
+      quests,
+      treats,
+      correct: true,
+      rewardTreat: false,
+      lines: questNpcs.recruiter.afterward,
+    };
+  }
+  const question = recruiterQuestionForDay(day);
+  if (choiceIndex !== question.correctIndex) {
+    return {
+      quests,
+      treats,
+      correct: false,
+      rewardTreat: false,
+      lines: [question.wrongHint],
+    };
+  }
+  const { state: nextTreats, picked } = pickUp(treats, questNpcs.recruiter.treatId);
   return {
-    quests: options.nextQuests ?? quests,
+    quests,
     treats: nextTreats,
-    lines: npc.reward,
-    phase: "reward",
+    correct: true,
     rewardTreat: picked,
-    ...(options.receivedItem !== undefined ? { receivedItem: options.receivedItem } : {}),
-    ...(options.tradedItem !== undefined ? { tradedItem: options.tradedItem } : {}),
+    lines: questNpcs.recruiter.reward,
   };
+}
+
+/** Lines for the fisherman's automatic callout bubble (visible on load and when passing him). */
+export function fishermanGreetingLines(quests: QuestState, treats: TreatState): readonly string[] {
+  if (available(treats) > 0) return questNpcs.fisherman.hasTreats;
+  if (quests.metMiso) return questNpcs.fisherman.afterMiso;
+  return questNpcs.fisherman.beforeMiso;
+}
+
+/** Lines for the recruiter's automatic holler bubble when walking past after the Work buildings. */
+export function recruiterGreetingLines(_quests: QuestState, treats: TreatState): readonly string[] {
+  if (hasFound(treats, questNpcs.recruiter.treatId)) return questNpcs.recruiter.afterward;
+  return questNpcs.recruiter.greeting;
+}
+
+/** Lines for the flying pig's automatic holler bubble from above Pinlet (visible even from the ground). */
+export function pigGreetingLines(quests: QuestState, treats: TreatState): readonly string[] {
+  if (hasFound(treats, questNpcs.pig.treatId)) return questNpcs.pig.afterward;
+  const readPinlet = quests.openedStops.includes("pinlet");
+  const readEmber = quests.openedStops.includes("ember");
+  if (readPinlet && readEmber) return questNpcs.pig.greetingReady;
+  if (readPinlet) return questNpcs.pig.needEmber;
+  if (readEmber) return questNpcs.pig.needPinlet;
+  return questNpcs.pig.greeting;
+}
+
+/** Lines for the stagehand's automatic holler bubble beside the Talks Stage. */
+export function stagehandGreetingLines(quests: QuestState, treats: TreatState): readonly string[] {
+  if (hasFound(treats, questNpcs.stagehand.treatId)) return questNpcs.stagehand.afterward;
+  const readTalk = talks.some((talk) => quests.openedStops.includes(talk.id));
+  if (readTalk) return questNpcs.stagehand.greetingReady;
+  return questNpcs.stagehand.greeting;
+}
+
+/** Lines for the old warrior's automatic approach bubble. */
+export function warriorGreetingLines(_quests: QuestState, _treats: TreatState): readonly string[] {
+  return questNpcs.warrior.greeting;
+}
+
+/** Automatic holler lines for any street NPC. */
+export function npcGreetingLines(npcId: QuestNpcId, quests: QuestState, treats: TreatState): readonly string[] {
+  switch (npcId) {
+    case "fisherman":
+      return fishermanGreetingLines(quests, treats);
+    case "recruiter":
+      return recruiterGreetingLines(quests, treats);
+    case "pig":
+      return pigGreetingLines(quests, treats);
+    case "stagehand":
+      return stagehandGreetingLines(quests, treats);
+    case "warrior":
+      return warriorGreetingLines(quests, treats);
+  }
+}
+
+function talkResult(
+  quests: QuestState,
+  treats: TreatState,
+  lines: readonly string[],
+  phase: QuestTalkPhase,
+  shortcutTo?: "office",
+): TalkResult {
+  return {
+    quests,
+    treats,
+    lines,
+    phase,
+    rewardTreat: false,
+    ...(shortcutTo !== undefined ? { shortcutTo } : {}),
+  };
+}
+
+function talkToFisherman(quests: QuestState, treats: TreatState): TalkResult {
+  if (available(treats) > 0) {
+    return talkResult(quests, treats, questNpcs.fisherman.hasTreats, "has-treats");
+  }
+  if (quests.metMiso) {
+    return talkResult(quests, treats, questNpcs.fisherman.afterMiso, "after-miso");
+  }
+  return talkResult(quests, treats, questNpcs.fisherman.beforeMisoTalk, "before-miso");
 }
 
 function talkToPig(quests: QuestState, treats: TreatState): TalkResult {
+  if (hasFound(treats, questNpcs.pig.treatId)) {
+    return talkResult(quests, treats, questNpcs.pig.afterward, "afterward");
+  }
   const readPinlet = quests.openedStops.includes("pinlet");
   const readEmber = quests.openedStops.includes("ember");
   if (readPinlet && readEmber) {
-    return rewardQuest("pig", quests, treats, {
-      nextQuests: quests.hasLure ? quests : { ...quests, hasLure: true },
-      receivedItem: "brass-lure",
-    });
+    const { state: nextTreats, picked } = pickUp(treats, questNpcs.pig.treatId);
+    return { quests, treats: nextTreats, lines: questNpcs.pig.reward, phase: "reward", rewardTreat: picked };
   }
   if (readPinlet) return talkResult(quests, treats, questNpcs.pig.needEmber, "need-ember");
   if (readEmber) return talkResult(quests, treats, questNpcs.pig.needPinlet, "need-pinlet");
   return talkResult(quests, treats, questNpcs.pig.ask, "ask");
 }
 
-function talkToFisherman(quests: QuestState, treats: TreatState): TalkResult {
-  if (quests.hasLure) {
-    return rewardQuest("fisherman", quests, treats, {
-      nextQuests: { ...quests, hasLure: false },
-      tradedItem: "brass-lure",
-    });
-  }
-  return talkResult(quests, treats, questNpcs.fisherman.ask, "ask");
-}
-
 function talkToStagehand(quests: QuestState, treats: TreatState): TalkResult {
-  const readTalk = talks.some((talk) => quests.openedStops.includes(talk.id));
-  if (quests.stoodOnPodium && readTalk) {
-    return rewardQuest("stagehand", quests, treats);
+  if (hasFound(treats, questNpcs.stagehand.treatId)) {
+    return talkResult(quests, treats, questNpcs.stagehand.afterward, "afterward");
   }
-  if (readTalk) return talkResult(quests, treats, questNpcs.stagehand.needPodium, "need-podium");
-  if (quests.stoodOnPodium) return talkResult(quests, treats, questNpcs.stagehand.needTalk, "need-talk");
+  const readTalk = talks.some((talk) => quests.openedStops.includes(talk.id));
+  if (readTalk) {
+    const { state: nextTreats, picked } = pickUp(treats, questNpcs.stagehand.treatId);
+    return { quests, treats: nextTreats, lines: questNpcs.stagehand.reward, phase: "reward", rewardTreat: picked };
+  }
   return talkResult(quests, treats, questNpcs.stagehand.ask, "ask");
 }
 
 function talkToWarrior(quests: QuestState, treats: TreatState): TalkResult {
-  if (quests.hasMug) {
-    return rewardQuest("warrior", quests, treats, {
-      nextQuests: { ...quests, warriorAsked: true, hasMug: false },
-      tradedItem: "warm-mug",
-    });
-  }
-  const nextQuests = quests.warriorAsked ? quests : { ...quests, warriorAsked: true };
-  if (quests.openedStops.includes("computer")) {
-    return talkResult(nextQuests, treats, questNpcs.warrior.forgotMug, "forgot-mug");
-  }
-  return talkResult(nextQuests, treats, questNpcs.warrior.ask, "ask");
-}
-
-/** Lines for the old warrior's automatic approach bubble, reflecting active quest progress. */
-export function warriorGreetingLines(quests: QuestState, treats: TreatState): readonly string[] {
-  if (hasFound(treats, questNpcs.warrior.treatId)) return questNpcs.warrior.afterward;
-  if (quests.hasMug) return questNpcs.warrior.hasMug;
-  if (quests.openedStops.includes("computer")) return questNpcs.warrior.forgotMug;
-  if (quests.warriorAsked) return questNpcs.warrior.waiting;
-  return wanderer.lines;
+  return talkResult(quests, treats, questNpcs.warrior.greeting, "shortcut", "office");
 }
 
 /** Advance dialogue and quest/treat state when talking to an NPC. */
 export function talkToNpc(npcId: QuestNpcId, quests: QuestState, treats: TreatState): TalkResult {
-  const npc = questNpcs[npcId];
-  if (hasFound(treats, npc.treatId)) {
-    return talkResult(quests, treats, npc.afterward, "afterward");
-  }
   switch (npcId) {
-    case "pig":
-      return talkToPig(quests, treats);
     case "fisherman":
       return talkToFisherman(quests, treats);
+    case "recruiter":
+      return hasFound(treats, questNpcs.recruiter.treatId)
+        ? talkResult(quests, treats, questNpcs.recruiter.afterward, "afterward")
+        : talkResult(quests, treats, [questNpcs.recruiter.intro], "ask");
+    case "pig":
+      return talkToPig(quests, treats);
     case "stagehand":
       return talkToStagehand(quests, treats);
     case "warrior":

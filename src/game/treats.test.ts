@@ -39,7 +39,7 @@ function memoryStorage(initial: Record<string, string> = {}): StorageLike & { da
 
 test("constants match the treat specification", () => {
   assert.equal(TREATS_STORAGE_KEY, "erta.treats");
-  assert.equal(TREAT_COUNT, 6);
+  assert.equal(TREAT_COUNT, 5);
   assert.equal(TREAT_PICKUP_RX, 10);
   assert.equal(TREAT_PICKUP_H, 6);
   assert.equal(HERO_PICKUP_H, 31);

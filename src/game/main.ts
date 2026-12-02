@@ -3,12 +3,12 @@
 
 import { wanderer } from "../data/forest.ts";
 import { treatCounterText, treatFoundAnnouncement } from "../data/labels.ts";
-import { type QuestNpcId, questAnnouncements, questItemLabels, questNpcs } from "../data/quests.ts";
+import { type QuestNpcId, questAnnouncements, questNpcs } from "../data/quests.ts";
 import { cat, miso, misoCharCount, misoTreatsLeft } from "../data/secrets.ts";
 import { MISO_ALLOWLIST } from "../lib/miso-allowlist.ts";
 import { jumpFall, jumpRise, palette, side, walk } from "./art/character.ts";
 import { markerHeight } from "./art/markers.ts";
-import { FISHERMAN_X, npcBox, npcHead, npcPromptSpot, STAGEHAND_X } from "./art/npcs.ts";
+import { FISHERMAN_X, npcBox, npcHead, npcPromptSpot, RECRUITER_X, STAGEHAND_X } from "./art/npcs.ts";
 import { drawPrompt } from "./art/prompt.ts";
 import { catAwake, catBox, catPromptSpot, catSpeaking, catSpot } from "./art/secrets.ts";
 import { signpostBounds } from "./art/signpost.ts";
@@ -46,7 +46,7 @@ import {
 import { activeStop, cameraForPlayer, jumpHeld, movementDirection, updateMovementKeys } from "./engine/movement.ts";
 import { frameWork } from "./engine/pause.ts";
 import { advancePlayer, clearControlIntent, createPlayer, interpolatedPosition, type PlayerState } from "./engine/physics.ts";
-import { COMPUTER_SCREEN, OFFICE_MUG } from "./levels/office.ts";
+import { COMPUTER_SCREEN } from "./levels/office.ts";
 import {
   RADIO_X,
   SIGN_LEFT,
@@ -81,19 +81,17 @@ import {
   validateAction,
 } from "./miso-client.ts";
 import {
+  answerRecruiterQuiz,
   emptyQuests,
-  heldQuestItems,
-  isMugVisibleOnDesk,
-  isMugWarm,
   loadQuests,
-  pickUpWarmMug,
+  npcGreetingLines,
   type QuestState,
-  recordPodiumVisited,
+  recordMetMiso,
   recordStopOpened,
+  recruiterQuestionForDay,
   resetQuestsIfNewDay,
   saveQuests,
   talkToNpc,
-  warriorGreetingLines,
 } from "./quests.ts";
 import { context2d, createCanvas } from "./render/canvas.ts";
 import { drawIris } from "./render/iris.ts";
@@ -106,6 +104,7 @@ import { setupTouchControls } from "./touch-controls.ts";
 import {
   available,
   findPickedTreats,
+  hasFound,
   loadTreats,
   localDay,
   pickUp,
@@ -178,7 +177,6 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const prompt = document.getElementById("controls");
   const hud = document.querySelector<HTMLElement>(".hud");
   const treatCounter = document.getElementById("treat-counter");
-  const questItems = document.getElementById("quest-items");
   const touchRoot = document.getElementById("touch");
   // Where focus goes when a panel closes: the canvas is not focusable, so a hidden focusable region stands in for the game.
   const gameFocus = document.getElementById("game-focus") ?? document.body;
@@ -186,7 +184,6 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const gameStatus = document.getElementById("game-status");
   let announcedStopText = "";
   let announcedStop: Stop | CatStop | NpcStop | undefined;
-  let preserveStatusAfterDesktop = false;
   const mockMode = isMockEnabled(window.location.search, import.meta.env.DEV);
   const seededTreats = mockTreatsFromSearch(window.location.search, import.meta.env.DEV);
   const mockAction = mockActionFromSearch(window.location.search, import.meta.env.DEV);
@@ -221,20 +218,6 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     treatCounter.textContent = treatCounterText(available(treatState));
   }
 
-  function syncQuestHud() {
-    if (!questItems) return;
-    const items = heldQuestItems(quests);
-    questItems.hidden = items.length === 0;
-    questItems.replaceChildren(
-      ...items.map((item) => {
-        const badge = document.createElement("span");
-        badge.className = "quest-badge";
-        badge.textContent = questItemLabels[item];
-        return badge;
-      }),
-    );
-  }
-
   function ensureCurrentDay() {
     const today = localDay();
     const resetTreats = resetIfNewDay(treatState, today);
@@ -245,20 +228,16 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       foundSet = new Set();
       saveTreatState();
       updateTreatCounter();
-      if (interaction.open === cat.id && !misoBusy && misoTreats) {
-        misoTreats.textContent = misoTreatsLeft(available(treatState));
-      }
+      if (interaction.open === cat.id && !misoBusy) syncMisoLocked();
     }
     if (resetQuests.reset) {
       quests = resetQuests.state;
       saveQuestState();
-      syncQuestHud();
       activeNpcBubble = null;
     }
     stale = true;
   }
   updateTreatCounter();
-  syncQuestHud();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const standing = bothWays(side);
@@ -401,6 +380,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const pinletBoard = LEVELS.outside.platforms.find((platform) => platform.id === "pinlet-board");
   const npcStops: readonly NpcStop[] = [
     { id: "fisherman", centerX: FISHERMAN_X, kind: "npc", label: questNpcs.fisherman.heading },
+    { id: "recruiter", centerX: RECRUITER_X, kind: "npc", label: questNpcs.recruiter.heading },
     { id: "stagehand", centerX: STAGEHAND_X, kind: "npc", label: questNpcs.stagehand.heading },
     ...(pinletBoard
       ? [
@@ -463,7 +443,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
 
   function syncMisoBubble() {
     const nextAction = misoBubbleMode === "answer" ? misoAction : null;
-    const nextText = misoBubbleMode === "answer" ? misoAnswerText : "";
+    const greetingKey = available(treatState) > 0 ? "treats" : "empty";
+    const nextText = misoBubbleMode === "answer" ? misoAnswerText : misoBubbleMode === "greeting" ? greetingKey : "";
     const nextActionKey = nextAction ? `${nextAction.type}:${nextAction.target}` : "";
     if (renderedMisoMode === misoBubbleMode && renderedMisoText === nextText && renderedMisoActionKey === nextActionKey) {
       return;
@@ -472,7 +453,14 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     renderedMisoText = nextText;
     renderedMisoActionKey = nextActionKey;
     if (misoActionButton) misoActionButton.hidden = !(misoBubbleMode === "answer" && misoAction !== null);
-    const lines = misoBubbleMode === "no-treat" ? [miso.noTreat] : misoBubbleMode === "answer" ? [misoAnswerText] : cat.lines;
+    const lines =
+      misoBubbleMode === "no-treat"
+        ? [miso.noTreat]
+        : misoBubbleMode === "answer"
+          ? [misoAnswerText]
+          : available(treatState) > 0
+            ? cat.hasTreatsLines
+            : cat.lines;
     setMisoBubble(lines);
   }
 
@@ -594,7 +582,6 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     if (sceneState.scene !== previousScene) enterScene(sceneState.scene, previousScene);
 
     let announcedPickupThisFrame = false;
-    let mugPickedThisFrame = false;
     if (work === "play" && !changing && interaction.open === null) {
       const picked = findPickedTreats(player, eligibleTreats(level.treats, player.supportId), treatState);
       for (const spot of picked) {
@@ -609,34 +596,12 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         if (gameStatus) gameStatus.textContent = treatFoundAnnouncement(treatState.found.length, TREAT_COUNT);
       }
     }
-    if (!changing && interaction.open === null) {
-      if (level.id === "outside" && player.grounded && player.supportId === "stage-podium") {
-        const visited = recordPodiumVisited(quests);
-        if (visited.changed) {
-          quests = visited.state;
-          saveQuestState();
-        }
-      }
-      if (level.id === "office" && player.grounded && Math.abs(player.x - OFFICE_MUG.x) <= 14 && isMugWarm(quests, foundSet)) {
-        const pickedMug = pickUpWarmMug(quests, treatState);
-        if (pickedMug.pickedUp) {
-          quests = pickedMug.quests;
-          saveQuestState();
-          syncQuestHud();
-          mugPickedThisFrame = true;
-          announcedPickupThisFrame = true;
-          audio.sfx.copyFeedback(true);
-          stale = true;
-        }
-      }
-    }
 
     // The hint and counter stay out of the way during scene changes, the zoom and while the desktop is open.
     const busy = sceneState.transition !== null || zoom !== null || desktopOpen;
     prompt?.classList.toggle("is-busy", busy);
     hud?.classList.toggle("is-busy", busy);
     treatCounter?.classList.toggle("is-busy", busy);
-    questItems?.classList.toggle("is-busy", busy);
     if (direction !== 0) facing = direction;
     const prevWalked = walked;
     walked += Math.abs(player.x - previousX);
@@ -671,8 +636,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       player,
       foundTreats: foundSet,
       officeMug: {
-        visible: isMugVisibleOnDesk(quests, foundSet),
-        warm: isMugWarm(quests, foundSet),
+        visible: true,
+        warm: false,
       },
       radioPlaying,
     };
@@ -712,7 +677,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         null,
     );
     const nearStop = stops.find((item) => item.id === interaction.near);
-    const hideNpcPrompt = nearStop?.kind === "npc" && activeNpcBubble?.id === nearStop.id;
+    const hideNpcPrompt = nearStop?.kind === "npc" && activeNpcBubble?.id === nearStop.id && nearStop.id !== "warrior";
     touch?.setPaused(interaction.open !== null || changing);
     touch?.setAction(promptVisible(interaction) && !changing && !hideNpcPrompt);
     const promptStop = nearStop && promptVisible(interaction) && !changing ? nearStop : undefined;
@@ -720,20 +685,12 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     announcedStop = changing ? undefined : keepAnnounced(announcedStop, promptStop, player.grounded, player.x, STOP_RANGE);
     const heard = announcement(announcedStop, radioPlaying);
     if (heard !== announcedStopText) {
-      // Do not clear a fresh treat, mug-warmed, or mug pickup announcement on this frame or when leaving a stop's range.
-      const keepWarmMugNotice = preserveStatusAfterDesktop && announcedStop?.id === "computer";
-      if (keepWarmMugNotice) preserveStatusAfterDesktop = false;
-      if (
-        !announcedPickupThisFrame &&
-        !keepWarmMugNotice &&
-        gameStatus &&
-        (heard !== "" || gameStatus.textContent === announcedStopText)
-      ) {
+      // Do not clear a fresh treat pickup announcement on this frame or when leaving a stop's range.
+      if (!announcedPickupThisFrame && gameStatus && (heard !== "" || gameStatus.textContent === announcedStopText)) {
         gameStatus.textContent = heard;
       }
       announcedStopText = heard;
     }
-    if (mugPickedThisFrame && gameStatus) gameStatus.textContent = questAnnouncements.mugPickedUp;
     const catPrompt = nearStop?.kind === "cat" && promptVisible(interaction) && !changing ? catPromptSpot() : undefined;
     const npcSpot =
       nearStop?.kind === "npc" && promptVisible(interaction) && !changing && !hideNpcPrompt
@@ -808,21 +765,40 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         x: offsetX + head.x,
         y: artY + head.y,
       });
-    } else if (bubbleStop?.id === wanderer.id) {
-      const lines = warriorGreetingLines(quests, treatState);
-      syncNpcBubble(wanderer.id, lines);
-      const warriorBox = npcScreenBox("warrior");
-      const head = npcHead("warrior");
-      const warriorHead = { x: offsetX + head.x, y: artY + head.y };
-      const warriorPrompt = nearStop?.id === "warrior" ? npcPrompt : undefined;
-      // Keep the wanderer's automatic greeting clear of his E prompt and the hero's head before talking to him.
-      const aboveY = warriorPrompt
-        ? Math.min(head.y, level.groundY - spriteH - 3, warriorPrompt.y - 16)
-        : Math.min(head.y, level.groundY - spriteH - 3);
-      const avoidBox = warriorPrompt ? { ...warriorBox, top: Math.min(warriorBox.top, artY + warriorPrompt.y - 16) } : warriorBox;
-      updateBubbles(wanderer.id, { x: offsetX + head.x, y: artY + aboveY }, [heroBox, avoidBox], warriorHead);
     } else {
-      updateBubbles(bubbleStop?.id ?? null, { x: heroX + HERO_HALF_W, y: feetY - spriteH }, [heroBox]);
+      // Every street NPC hollers automatically on approach (and the Fisherman hollers right on load at the start zone),
+      // giving progress-aware hints about what to do or who to talk to next.
+      let hollerNpc: QuestNpcId | null = null;
+      if (level.id === "outside" && interaction.open === null && !changing) {
+        if (bubbleStop?.id === "intro") {
+          hollerNpc = "fisherman";
+        } else {
+          let bestDist = STOP_RANGE;
+          for (const stop of npcStops) {
+            const dist = Math.abs(player.x - stop.centerX);
+            if (dist < bestDist) {
+              bestDist = dist;
+              hollerNpc = stop.id;
+            }
+          }
+        }
+      }
+      if (hollerNpc) {
+        const stopId = npcBubbleStopId(hollerNpc);
+        const lines = npcGreetingLines(hollerNpc, quests, treatState);
+        syncNpcBubble(stopId, lines);
+        const box = npcScreenBox(hollerNpc);
+        const head = npcHead(hollerNpc);
+        const headScreen = { x: offsetX + head.x, y: artY + head.y };
+        const prompt = nearStop?.id === hollerNpc ? npcPrompt : undefined;
+        const groundNpc = npcStops.find((stop) => stop.id === hollerNpc)?.y === undefined;
+        const baseY = groundNpc ? Math.min(head.y, level.groundY - spriteH - 3) : head.y;
+        const aboveY = prompt ? Math.min(baseY, prompt.y - 16) : baseY;
+        const avoidBox = prompt ? { ...box, top: Math.min(box.top, artY + prompt.y - 16) } : box;
+        updateBubbles(stopId, { x: offsetX + head.x, y: artY + aboveY }, [heroBox, avoidBox], headScreen);
+      } else {
+        updateBubbles(bubbleStop?.id ?? null, { x: heroX + HERO_HALF_W, y: feetY - spriteH }, [heroBox]);
+      }
     }
     drawIris(ctx, layout.W, layout.H, heroX + HERO_HALF_W, feetY - spriteH / 2, irisOpenness(sceneState));
     if (zoom) drawZoom(zoom, offsetX, artY);
@@ -884,17 +860,6 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     activeNpcBubble = null;
     desktopOpen = true;
     stale = true;
-    if (!quests.openedStops.includes("computer") && !foundSet.has(questNpcs.warrior.treatId)) {
-      const recorded = recordStopOpened(quests, "computer");
-      if (recorded.changed) {
-        quests = recorded.state;
-        saveQuestState();
-        if (isMugWarm(quests, foundSet) && gameStatus) {
-          gameStatus.textContent = questAnnouncements.mugWarmed;
-          preserveStatusAfterDesktop = true;
-        }
-      }
-    }
     if (desktop) {
       desktop.setAttribute("role", "dialog");
       desktop.setAttribute("aria-modal", "true");
@@ -971,19 +936,83 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const misoInput = misoPanel?.querySelector<HTMLInputElement>("#ask-miso-input") ?? null;
   const misoCount = misoPanel?.querySelector<HTMLElement>("[data-miso-count]") ?? null;
   const misoTreats = misoPanel?.querySelector<HTMLElement>("[data-miso-treats]") ?? null;
+  const misoLockedNote = misoPanel?.querySelector<HTMLElement>("[data-miso-locked-note]") ?? null;
   const misoSubmit = misoPanel?.querySelector<HTMLButtonElement>("[data-miso-submit]") ?? null;
   let misoBusy = false;
   let misoAbort: AbortController | null = null;
 
+  function syncMisoLocked() {
+    const locked = available(treatState) === 0;
+    misoPanel?.toggleAttribute("data-locked", locked);
+    if (misoLockedNote) misoLockedNote.hidden = !locked;
+    if (misoInput) {
+      misoInput.disabled = locked;
+      misoInput.readOnly = misoBusy;
+    }
+    if (misoSubmit) misoSubmit.disabled = locked || misoBusy;
+    if (misoTreats) {
+      const shown = misoBusy ? Math.max(0, available(treatState) - 1) : available(treatState);
+      misoTreats.textContent = misoTreatsLeft(shown);
+    }
+  }
+
   function setMisoWaiting(waiting: boolean) {
     misoBusy = waiting;
     misoPanel?.toggleAttribute("data-waiting", waiting);
-    if (misoInput) misoInput.readOnly = waiting;
-    if (misoSubmit) misoSubmit.disabled = waiting;
-    if (misoTreats) {
-      const shown = waiting ? Math.max(0, available(treatState) - 1) : available(treatState);
-      misoTreats.textContent = misoTreatsLeft(shown);
+    syncMisoLocked();
+  }
+
+  const recruiterPanel = panelFor("recruiter");
+  const quizQuestion = recruiterPanel?.querySelector<HTMLElement>("[data-quiz-question]") ?? null;
+  const quizChoices = recruiterPanel ? [...recruiterPanel.querySelectorAll<HTMLButtonElement>("[data-quiz-choice]")] : [];
+  const quizFeedback = recruiterPanel?.querySelector<HTMLElement>("[data-quiz-feedback]") ?? null;
+
+  function populateRecruiterQuiz() {
+    const q = recruiterQuestionForDay(treatState.day);
+    if (quizQuestion) quizQuestion.textContent = q.prompt;
+    quizChoices.forEach((button, index) => {
+      button.textContent = q.choices[index] ?? "";
+    });
+    if (quizFeedback) {
+      quizFeedback.hidden = true;
+      quizFeedback.textContent = "";
     }
+  }
+
+  for (const button of quizChoices) {
+    button.addEventListener("click", () => {
+      if (interaction.open !== "recruiter") return;
+      ensureCurrentDay();
+      const idx = Number(button.dataset.quizChoice);
+      const result = answerRecruiterQuiz(quests, treatState, treatState.day, idx);
+      quests = result.quests;
+      treatState = result.treats;
+      foundSet = new Set(treatState.found);
+      saveQuestState();
+      saveTreatState();
+      updateTreatCounter();
+      if (!result.correct) {
+        if (quizFeedback) {
+          quizFeedback.textContent = result.lines[0] ?? "";
+          quizFeedback.hidden = false;
+        }
+        audio.sfx.bubble("wanderer");
+        return;
+      }
+      closePanelUi(false);
+      activeNpcBubble = { id: "recruiter", lines: result.lines };
+      stale = true;
+      if (result.rewardTreat) audio.sfx.copyFeedback(true);
+      else audio.sfx.bubble("wanderer");
+      const recruiterStop = npcStops.find((stop) => stop.id === "recruiter");
+      announcedStop = recruiterStop;
+      announcedStopText = announcement(recruiterStop, radioPlaying);
+      if (gameStatus) {
+        gameStatus.textContent = result.rewardTreat
+          ? questAnnouncements.treatReward(questNpcs.recruiter.heading, available(treatState))
+          : result.lines.join(" ");
+      }
+    });
   }
 
   function updateMisoCount() {
@@ -1126,7 +1155,22 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     }
     const nearStop = currentStops(false).find((item) => item.id === next.open);
     if (nearStop?.kind === "npc") {
-      if (activeNpcBubble?.id === nearStop.id) return;
+      if (nearStop.id === "recruiter" && !hasFound(treatState, questNpcs.recruiter.treatId)) {
+        const quizPanel = panelFor("recruiter");
+        if (quizPanel) {
+          activeNpcBubble = null;
+          interaction = next;
+          populateRecruiterQuiz();
+          stale = true;
+          clearKeys();
+          touch?.clear();
+          quizPanel.classList.add("is-open");
+          audio.sfx.panelOpen("recruiter");
+          quizPanel.querySelector<HTMLElement>("[data-panel-title]")?.focus();
+          return;
+        }
+      }
+      if (activeNpcBubble?.id === nearStop.id && nearStop.id !== "warrior") return;
       const result = talkToNpc(nearStop.id, quests, treatState);
       quests = result.quests;
       treatState = result.treats;
@@ -1134,7 +1178,12 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       saveQuestState();
       saveTreatState();
       updateTreatCounter();
-      syncQuestHud();
+      if (result.shortcutTo) {
+        activeNpcBubble = null;
+        if (gameStatus) gameStatus.textContent = questAnnouncements.warriorShortcut;
+        goTo(result.shortcutTo);
+        return;
+      }
       activeNpcBubble = { id: nearStop.id, lines: result.lines };
       stale = true;
       if (result.rewardTreat) audio.sfx.copyFeedback(true);
@@ -1144,9 +1193,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       announcedStopText = announcement(nearStop, radioPlaying);
       if (gameStatus) {
         if (result.rewardTreat) {
-          const treatText = questAnnouncements.treatReward(questNpcs[nearStop.id].heading, available(treatState));
-          gameStatus.textContent =
-            result.receivedItem === "brass-lure" ? `${treatText} ${questAnnouncements.lureReceived}` : treatText;
+          gameStatus.textContent = questAnnouncements.treatReward(questNpcs[nearStop.id].heading, available(treatState));
         } else if (result.lines[0]) {
           gameStatus.textContent = result.lines.join(" ");
         }
@@ -1154,15 +1201,10 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       return;
     }
     if (next.open === cat.id) {
-      if (available(treatState) === 0) {
-        const alreadyNoTreat = misoBubbleMode === "no-treat";
-        misoBubbleMode = "no-treat";
-        misoAnswerText = "";
-        misoAction = null;
-        syncMisoBubble();
-        if (!alreadyNoTreat) audio.sfx.bubble("intro");
-        if (gameStatus) gameStatus.textContent = miso.noTreat;
-        return;
+      const met = recordMetMiso(quests);
+      if (met.changed) {
+        quests = met.state;
+        saveQuestState();
       }
     }
     const panel = panelFor(next.open);
@@ -1184,11 +1226,15 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     audio.sfx.panelOpen(openedStop?.content.type === "talk" ? "talk" : next.open);
     if (next.open === cat.id) {
       setMisoWaiting(false);
-      if (misoInput) {
+      if (misoInput && available(treatState) > 0) {
         misoInput.value = "";
         updateMisoCount();
         misoInput.focus();
       } else {
+        if (misoInput) {
+          misoInput.value = "";
+          updateMisoCount();
+        }
         panel.querySelector<HTMLElement>("[data-panel-title]")?.focus();
       }
     } else {

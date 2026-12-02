@@ -7,7 +7,7 @@ import { drawForestEnd, drawLeftWall } from "../art/boundaries.ts";
 import { drawCanopy } from "../art/forest.ts";
 import { drawMarker } from "../art/markers.ts";
 import { drawPig } from "../art/mascot.ts";
-import { drawFisherman, drawStagehand } from "../art/npcs.ts";
+import { drawFisherman, drawRecruiter, drawStagehand } from "../art/npcs.ts";
 import { drawRadio } from "../art/radio.ts";
 import {
   CLOUD_BAND,
@@ -140,6 +140,7 @@ export function createOutsideArt(): SceneArt {
       blit(ctx, world.standing, offsetX - world.pad, artY, W);
       drawTreats(ctx, TREATS, foundTreats, offsetX, artY, time, reducedMotion);
       drawFisherman(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
+      drawRecruiter(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
       drawStagehand(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
       drawWanderer(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
       drawRadio(ctx, offsetX, artY + GROUND_Y, RADIO_X, time, reducedMotion, radioPlaying);

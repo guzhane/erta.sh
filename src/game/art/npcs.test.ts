@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { QUEST_TREAT_IDS, type QuestNpcId } from "../../data/quests.ts";
+import type { QuestNpcId } from "../../data/quests.ts";
 import { GROUND_Y, PINES, PLAY_MAX, PLAY_MIN, RADIO_X, STOP_RANGE, STOPS, WANDERER_X } from "../levels/outside.ts";
 import { CREAM, INK } from "../render/palette.ts";
 import { front } from "./character.ts";
 import { PIG_H, PIG_W } from "./mascot.ts";
 import {
   drawFisherman,
+  drawRecruiter,
   drawStagehand,
   FISHERMAN_ANCHOR,
   FISHERMAN_H,
@@ -19,6 +20,11 @@ import {
   npcSprites,
   PIG_NPC_X,
   palette,
+  RECRUITER_ANCHOR,
+  RECRUITER_H,
+  RECRUITER_W,
+  RECRUITER_X,
+  recruiterFrame,
   STAGEHAND_ANCHOR,
   STAGEHAND_H,
   STAGEHAND_W,
@@ -28,10 +34,10 @@ import {
 import { RADIO_W } from "./radio.ts";
 import { WANDERER_ANCHOR, WANDERER_H, WANDERER_HEAD_DX, WANDERER_W } from "./wanderer.ts";
 
-const ALL_NPCS: readonly QuestNpcId[] = ["fisherman", "stagehand", "pig", "warrior"];
+const ALL_NPCS: readonly QuestNpcId[] = ["fisherman", "recruiter", "stagehand", "pig", "warrior"];
 
 test("npcSprites stay strictly two-color (ink and cream) with rectangular, non-empty grids", () => {
-  assert.equal(npcSprites.grids.length, 4);
+  assert.equal(npcSprites.grids.length, 6);
   for (const color of Object.values(npcSprites.palette)) {
     assert.ok(color === INK || color === CREAM, `unexpected NPC color ${color}`);
   }
@@ -47,13 +53,19 @@ test("npcSprites stay strictly two-color (ink and cream) with rectangular, non-e
   }
 });
 
-test("fisherman and stagehand proportions and distinct idle animation frames", () => {
-  const [fishA, fishB, stageA, stageB] = npcSprites.grids;
+test("fisherman, recruiter, and stagehand proportions and distinct idle animation frames", () => {
+  const [fishA, fishB, recA, recB, stageA, stageB] = npcSprites.grids;
   assert.equal(fishA.length, FISHERMAN_H);
   assert.equal(fishA[0].length, FISHERMAN_W);
   assert.equal(fishB.length, FISHERMAN_H);
   assert.equal(fishB[0].length, FISHERMAN_W);
   assert.ok(FISHERMAN_H < front.length, "seated fisherman is shorter than standing hero");
+
+  assert.equal(recA.length, RECRUITER_H);
+  assert.equal(recA[0].length, RECRUITER_W);
+  assert.equal(recB.length, RECRUITER_H);
+  assert.equal(recB[0].length, RECRUITER_W);
+  assert.ok(RECRUITER_H >= 30 && RECRUITER_H <= 31, `expected recruiter 30-31 px tall, got ${RECRUITER_H}`);
 
   assert.equal(stageA.length, STAGEHAND_H);
   assert.equal(stageA[0].length, STAGEHAND_W);
@@ -67,6 +79,11 @@ test("fisherman and stagehand proportions and distinct idle animation frames", (
   assert.notEqual(fishA[FISHERMAN_H - 1].replace(/\./g, ""), "");
   assert.notEqual(fishA[0][FISHERMAN_ANCHOR], ".", "fisherman cap sits over anchor column");
 
+  assert.notDeepEqual(recA, recB);
+  assert.deepEqual(recA.slice(18), recB.slice(18), "recruiter waist, legs, and boots stay anchored during glance");
+  assert.notEqual(recA[RECRUITER_H - 1].replace(/\./g, ""), "");
+  assert.notEqual(recA[0][RECRUITER_ANCHOR], ".", "recruiter head sits over anchor column");
+
   assert.notDeepEqual(stageA, stageB);
   assert.deepEqual(stageA.slice(18), stageB.slice(18), "stagehand waist, legs, and boots stay anchored during check");
   assert.notEqual(stageA[STAGEHAND_H - 1].replace(/\./g, ""), "");
@@ -75,32 +92,41 @@ test("fisherman and stagehand proportions and distinct idle animation frames", (
 
 test("idle animation loops alternate smoothly and hold frameA under reducedMotion", () => {
   const fishSeen = new Set<string>();
+  const recSeen = new Set<string>();
   const stageSeen = new Set<string>();
   for (let t = 0; t < 10; t += 0.1) {
     fishSeen.add(fishermanFrame(t, false));
+    recSeen.add(recruiterFrame(t, false));
     stageSeen.add(stagehandFrame(t, false));
     assert.equal(fishermanFrame(t, true), "frameA");
+    assert.equal(recruiterFrame(t, true), "frameA");
     assert.equal(stagehandFrame(t, true), "frameA");
   }
   assert.deepEqual([...fishSeen].sort(), ["frameA", "frameB"]);
+  assert.deepEqual([...recSeen].sort(), ["frameA", "frameB"]);
   assert.deepEqual([...stageSeen].sort(), ["frameA", "frameB"]);
   assert.equal(fishermanFrame(0, false), "frameA");
   assert.equal(fishermanFrame(1.5, false), "frameB");
+  assert.equal(recruiterFrame(0, false), "frameA");
+  assert.equal(recruiterFrame(1.8, false), "frameB");
   assert.equal(stagehandFrame(0, false), "frameA");
   assert.equal(stagehandFrame(1.6, false), "frameB");
 });
 
-test("NPC placements stay clear of office, pine trunks, stage left step, and inside walkable street bounds", () => {
+test("NPC placements stay clear of office, pine trunks, buildings, stage left step, and inside walkable street bounds", () => {
   assert.equal(FISHERMAN_X, 182);
+  assert.equal(RECRUITER_X, 852);
   assert.equal(STAGEHAND_X, 1096);
   assert.equal(PIG_NPC_X, 920);
 
   const office = STOPS.find((s) => s.id === "office");
   const radio = STOPS.find((s) => s.id === "radio");
   const intro = STOPS.find((s) => s.id === "intro");
+  const reyz = STOPS.find((s) => s.id === "reyz");
+  const pinlet = STOPS.find((s) => s.id === "pinlet");
   const ember = STOPS.find((s) => s.id === "ember");
   const stage = STOPS.find((s) => s.content.type === "talk");
-  assert.ok(office && radio && intro && ember && stage);
+  assert.ok(office && radio && intro && reyz && pinlet && ember && stage);
 
   const fishBox = npcBox("fisherman");
   assert.ok(fishBox.left >= PLAY_MIN && fishBox.right <= PLAY_MAX);
@@ -112,6 +138,13 @@ test("NPC placements stay clear of office, pine trunks, stage left step, and ins
   // Pine #1 (150) and Pine #2 (215) trunks are 2 px wide at ground.
   assert.ok(fishBox.left > PINES[0].x + 2, "fisherman clears Pine #1 trunk");
   assert.ok(fishBox.right < PINES[1].x, "fisherman clears Pine #2 trunk");
+
+  const recBox = npcBox("recruiter");
+  assert.ok(recBox.left >= PLAY_MIN && recBox.right <= PLAY_MAX);
+  assert.ok(recBox.left > PINES[2].x + 2, "recruiter clears Pine #3 trunk (830)");
+  assert.ok(recBox.right < pinlet.centerX - pinlet.halfWidth, "recruiter clears Pinlet footprint (872)");
+  assert.ok(RECRUITER_X - reyz.centerX >= STOP_RANGE, "recruiter clears Reyz STOP_RANGE");
+  assert.ok(pinlet.centerX - RECRUITER_X >= STOP_RANGE, "recruiter clears Pinlet STOP_RANGE");
 
   const stagehandBox = npcBox("stagehand");
   assert.ok(stagehandBox.left >= PLAY_MIN && stagehandBox.right <= PLAY_MAX);
@@ -125,9 +158,7 @@ test("NPC placements stay clear of office, pine trunks, stage left step, and ins
   assert.ok(stagehandBox.right < stageStepLeft, "stagehand clears Talks Stage left step (1111)");
 });
 
-test("npcBox, npcHead, and npcPromptSpot are consistent and non-overlapping for all 4 QuestNpcIds", () => {
-  assert.equal(ALL_NPCS.length, QUEST_TREAT_IDS.length);
-
+test("npcBox, npcHead, and npcPromptSpot are consistent and non-overlapping for all 5 QuestNpcIds", () => {
   const boxes = ALL_NPCS.map((id) => ({ id, box: npcBox(id), head: npcHead(id), prompt: npcPromptSpot(id) }));
 
   for (const { id, box, head, prompt } of boxes) {
@@ -166,7 +197,7 @@ test("npcBox, npcHead, and npcPromptSpot are consistent and non-overlapping for 
   }
 });
 
-test("drawFisherman and drawStagehand paint whole-pixel sprites with 1 px cream halos resting on groundY", () => {
+test("drawFisherman, drawRecruiter, and drawStagehand paint whole-pixel sprites with 1 px cream halos resting on groundY", () => {
   const draws: { width: number; height: number; x: number; y: number }[] = [];
   const noopCtx = { fillStyle: "", fillRect() {} };
   const targetCtx = {
@@ -187,8 +218,9 @@ test("drawFisherman and drawStagehand paint whole-pixel sprites with 1 px cream 
   });
   try {
     drawFisherman(targetCtx, 12, 175, 0.4, false);
+    drawRecruiter(targetCtx, 12, 175, 0.4, false);
     drawStagehand(targetCtx, 12, 175, 0.4, false);
-    assert.equal(draws.length, 2);
+    assert.equal(draws.length, 3);
     assert.deepEqual(draws[0], {
       width: FISHERMAN_W + 2,
       height: FISHERMAN_H + 1,
@@ -196,6 +228,12 @@ test("drawFisherman and drawStagehand paint whole-pixel sprites with 1 px cream 
       y: 175 - (FISHERMAN_H + 1),
     });
     assert.deepEqual(draws[1], {
+      width: RECRUITER_W + 2,
+      height: RECRUITER_H + 1,
+      x: 12 + RECRUITER_X - RECRUITER_ANCHOR - 1,
+      y: 175 - (RECRUITER_H + 1),
+    });
+    assert.deepEqual(draws[2], {
       width: STAGEHAND_W + 2,
       height: STAGEHAND_H + 1,
       x: 12 + STAGEHAND_X - STAGEHAND_ANCHOR - 1,

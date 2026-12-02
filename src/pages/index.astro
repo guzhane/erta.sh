@@ -5,6 +5,7 @@ import AskMiso from "../components/AskMiso.astro";
 import Desktop from "../components/Desktop.astro";
 import Elsewhere from "../components/Elsewhere.astro";
 import Panel from "../components/Panel.astro";
+import RecruiterQuiz from "../components/RecruiterQuiz.astro";
 import SeoHead from "../components/SeoHead.astro";
 import { wanderer } from "../data/forest.ts";
 import { intro, pageIntro } from "../data/intro.ts";
@@ -66,7 +67,6 @@ const person = {
 			<div class="top-bar">
 				<div class="hud">
 					<div id="treat-counter" class="treat-counter" hidden></div>
-					<div id="quest-items" class="quest-items" hidden></div>
 				</div>
 				<button
 					id="mute-toggle"
@@ -127,8 +127,22 @@ const person = {
 						{wanderer.lines.map((line) => <p>{line}</p>)}
 					</div>
 				</article>
+				<article class="bubble" data-stop={questNpcs.fisherman.id}>
+					<h2>{questNpcs.fisherman.heading}</h2>
+					<div data-npc-bubble-body>
+						{questNpcs.fisherman.beforeMiso.map((line) => (
+							<p>{line}</p>
+						))}
+					</div>
+				</article>
+				<article class="bubble" data-stop={questNpcs.recruiter.id}>
+					<h2>{questNpcs.recruiter.heading}</h2>
+					<div data-npc-bubble-body>
+						<p>{questNpcs.recruiter.intro}</p>
+					</div>
+				</article>
 				{
-					[questNpcs.fisherman, questNpcs.stagehand, questNpcs.pig].map((npc) => (
+					[questNpcs.stagehand, questNpcs.pig].map((npc) => (
 						<article class="bubble" data-stop={npc.id}>
 							<h2>{npc.heading}</h2>
 							<div data-npc-bubble-body>
@@ -165,6 +179,7 @@ const person = {
 				</div>
 			</div>
 
+			<RecruiterQuiz />
 			<AskMiso />
 			<Desktop />
 		</main>
@@ -184,6 +199,7 @@ const person = {
 	.touch-button,
 	.mute-button,
 	.treat-counter,
+	.spar-hud,
 	.quest-badge {
 		box-shadow:
 			0 calc(var(--px) * -1) 0 0 var(--frame, var(--ink)),
@@ -220,6 +236,7 @@ const person = {
 	html:not(.js) .mute-button,
 	html:not(.js) .hud,
 	html:not(.js) .treat-counter,
+	html:not(.js) .spar-hud,
 	html:not(.js) .quest-items,
 	html:not(.js) .skip-link,
 	html:not(.js) .stops {
@@ -419,6 +436,7 @@ const person = {
 	}
 
 	.treat-counter,
+	.spar-hud,
 	.quest-badge {
 		margin: var(--px);
 		padding: 4px 10px;
@@ -436,13 +454,20 @@ const person = {
 		gap: 8px;
 	}
 
+	.spar-hud {
+		background: var(--ink);
+		color: var(--cream);
+	}
+
 	#treat-counter[hidden],
+	#spar-hud[hidden],
 	#quest-items[hidden] {
 		display: none;
 	}
 
 	.hud.is-busy,
 	.treat-counter.is-busy,
+	.spar-hud.is-busy,
 	.quest-items.is-busy {
 		pointer-events: none;
 		visibility: hidden;

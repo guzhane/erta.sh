@@ -1,6 +1,6 @@
-// Quest NPC sprites (the Akyaka fisherman and the talks stagehand) plus shared world geometry for all four
-// quest NPCs (fisherman, stagehand, hovering pig, and old warrior). Strictly two-color (ink and cream) with 1 px
-// cream halos so they read cleanly over dithered scenery and trees.
+// Quest NPC sprites (Akyaka Fisherman, Tech Recruiter, and Talks Stagehand) plus shared world geometry for all
+// five street NPCs (fisherman, recruiter, stagehand, hovering pig, and old warrior). Strictly two-color (ink and
+// cream) with 1 px cream halos so they read cleanly over dithered scenery and trees.
 
 import type { QuestNpcId } from "../../data/quests.ts";
 import { GROUND_Y, STOPS, WANDERER_X } from "../levels/outside.ts";
@@ -108,6 +108,110 @@ export function drawFisherman(
 ) {
   const img = sprite(FISHERMAN_FRAMES[fishermanFrame(time, reducedMotion)], palette, HALO);
   ctx.drawImage(img, Math.round(offsetX + FISHERMAN_X - FISHERMAN_ANCHOR) - HALO.side, Math.round(groundY) - img.height);
+}
+
+// --- Tech Recruiter -------------------------------------------------------------------------
+
+/** World x of the Tech Recruiter, standing in the clearing between Pine #3 (830) and Pinlet (872). */
+export const RECRUITER_X = 852;
+
+// 19x31 grid, standing facing left (toward visitors arriving from Reyz), wearing glasses and a blazer/tie,
+// holding a clipboard. Two idle frames perform a subtle clipboard glance/nod every ~2.4 s.
+const RECRUITER_A: string[] = [
+  ".......KKKKKK......",
+  "......KKKKKKKK.....",
+  ".....KKKKKKKKKK....",
+  ".....KCCCCCCKKK....",
+  "....KKCKKCKCCKK....",
+  "....KCCKKCCKCCK....",
+  ".....KCCCCCKKK.....",
+  "......KCCCCKK......",
+  ".......KKKKKK......",
+  ".......KCCCCK......",
+  "......KKKKKKKK.....",
+  "..KK..KKKCCKKK.....",
+  "KKKKK.KKKCCKKKK....",
+  "KCCCK.KKCCCKKKK....",
+  "KCKCK.KKKKKKKCK....",
+  "KCCCKCCKKCCKKKK....",
+  "KCKCKKKCCKKKKKK....",
+  "KKKKK..KKKKKKK.....",
+  "......KKKKKKKK.....",
+  "......KCCCCCCK.....",
+  "......KCCCCCCK.....",
+  "......KCCKKCCK.....",
+  ".....KCCK..KCCK....",
+  ".....KCCK..KCCK....",
+  ".....KCCK..KCCK....",
+  ".....KCCK..KCCK....",
+  ".....KCCK..KCCK....",
+  ".....KCCK..KCCK....",
+  ".....KCCK..KCCK....",
+  "....KKCCK..KKCK....",
+  "....KKKKK..KKKK....",
+];
+
+const RECRUITER_B: string[] = [
+  "...................",
+  ".......KKKKKK......",
+  "......KKKKKKKK.....",
+  ".....KKKKKKKKKK....",
+  ".....KCCCCCCKKK....",
+  "....KKCKKCKCCKK....",
+  "....KCCKKCCKCCK....",
+  ".....KCCCCCKKK.....",
+  "......KCCCCKK......",
+  ".......KKKKKK......",
+  "..KK..KKKKKKKK.....",
+  "KKKKK.KKKCCKKK.....",
+  "KCCCK.KKKCCKKKK....",
+  "KCKCK.KKCCCKKKK....",
+  "KCCCKCCKKCCKKCK....",
+  "KCKCKKKCCKKKKKK....",
+  "KKKKK.KKKKKKKKK....",
+  ".......KKKKKKK.....",
+  "......KKKKKKKK.....",
+  "......KCCCCCCK.....",
+  "......KCCCCCCK.....",
+  "......KCCKKCCK.....",
+  ".....KCCK..KCCK....",
+  ".....KCCK..KCCK....",
+  ".....KCCK..KCCK....",
+  ".....KCCK..KCCK....",
+  ".....KCCK..KCCK....",
+  ".....KCCK..KCCK....",
+  ".....KCCK..KCCK....",
+  "....KKCCK..KKCK....",
+  "....KKKKK..KKKK....",
+];
+
+export const RECRUITER_W = RECRUITER_A[0].length;
+export const RECRUITER_H = RECRUITER_A.length;
+/** Sprite column aligned with RECRUITER_X (center of head). */
+export const RECRUITER_ANCHOR = 9;
+
+/** Recruiter idle loop: subtle clipboard glance every 2.4 s (holds frameA with reduced motion). */
+export function recruiterFrame(time: number, reducedMotion: boolean): NpcIdleFrame {
+  if (reducedMotion) return "frameA";
+  const t = ((time % 2.4) + 2.4) % 2.4;
+  return t < 1.4 ? "frameA" : "frameB";
+}
+
+const RECRUITER_FRAMES: Record<NpcIdleFrame, string[]> = {
+  frameA: RECRUITER_A,
+  frameB: RECRUITER_B,
+};
+
+/** Draws the Tech Recruiter standing after Reyz, boots on `groundY`. */
+export function drawRecruiter(
+  ctx: CanvasRenderingContext2D,
+  offsetX: number,
+  groundY: number,
+  time: number,
+  reducedMotion: boolean,
+) {
+  const img = sprite(RECRUITER_FRAMES[recruiterFrame(time, reducedMotion)], palette, HALO);
+  ctx.drawImage(img, Math.round(offsetX + RECRUITER_X - RECRUITER_ANCHOR) - HALO.side, Math.round(groundY) - img.height);
 }
 
 // --- Talks Stagehand ------------------------------------------------------------------------
@@ -218,7 +322,7 @@ export function drawStagehand(
 
 /** Every sprite grid in this file with its strictly two-color palette (checked by sprites.test.ts). */
 export const npcSprites = {
-  grids: [FISHERMAN_A, FISHERMAN_B, STAGEHAND_A, STAGEHAND_B],
+  grids: [FISHERMAN_A, FISHERMAN_B, RECRUITER_A, RECRUITER_B, STAGEHAND_A, STAGEHAND_B],
   palette,
 };
 
@@ -239,6 +343,10 @@ export function npcBox(id: QuestNpcId): WorldRect {
     case "fisherman": {
       const left = FISHERMAN_X - FISHERMAN_ANCHOR;
       return { left, top: GROUND_Y - FISHERMAN_H, right: left + FISHERMAN_W, bottom: GROUND_Y };
+    }
+    case "recruiter": {
+      const left = RECRUITER_X - RECRUITER_ANCHOR;
+      return { left, top: GROUND_Y - RECRUITER_H, right: left + RECRUITER_W, bottom: GROUND_Y };
     }
     case "stagehand": {
       const left = STAGEHAND_X - STAGEHAND_ANCHOR;
@@ -265,6 +373,8 @@ export function npcHead(id: QuestNpcId): { x: number; y: number } {
   switch (id) {
     case "fisherman":
       return { x: FISHERMAN_X, y: GROUND_Y - FISHERMAN_H };
+    case "recruiter":
+      return { x: RECRUITER_X, y: GROUND_Y - RECRUITER_H };
     case "stagehand":
       return { x: STAGEHAND_X, y: GROUND_Y - STAGEHAND_H };
     case "pig":
@@ -281,6 +391,7 @@ export function npcPromptSpot(id: QuestNpcId): { x: number; y: number } {
     case "pig":
       return { x: head.x, y: head.y - 3 };
     case "fisherman":
+    case "recruiter":
     case "stagehand":
       return { x: head.x, y: head.y - 4 };
     case "warrior":

@@ -5,7 +5,7 @@ export const wanderer = {
   id: "wanderer",
   heading: "Old warrior",
   lines: [
-    "I used to walk the whole level like you. Then I took a pinecone to the knee.",
-    "Got good knees and time for an errand?",
+    "I used to walk the whole resume like you. Then I took a pinecone to the knee.",
+    "Talk to me if you want a shortcut straight back to Miso's office.",
   ],
 };

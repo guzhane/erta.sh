@@ -1,131 +1,109 @@
-// Daily NPC quest copy, quest item labels, treat IDs, and screen-reader announcements.
+// Single-storyline quest copy ("Earn Miso's Trust"), career quiz questions, treat IDs, and screen-reader announcements.
 
-export const QUEST_TREAT_IDS = ["quest-pig", "quest-fisherman", "quest-stagehand", "quest-warrior"] as const;
+export const QUEST_TREAT_IDS = ["quest-recruiter", "quest-pig", "quest-stagehand"] as const;
 
 export type QuestTreatId = (typeof QUEST_TREAT_IDS)[number];
-export type QuestNpcId = "pig" | "fisherman" | "stagehand" | "warrior";
-export type QuestItem = "warm-mug" | "brass-lure";
+export type QuestNpcId = "fisherman" | "recruiter" | "pig" | "stagehand" | "warrior";
 
-export const questItemLabels: Readonly<Record<QuestItem, string>> = {
-  "warm-mug": "WARM MUG",
-  "brass-lure": "BRASS LURE",
+export type RecruiterQuestion = {
+  readonly id: string;
+  readonly prompt: string;
+  readonly choices: readonly [string, string, string];
+  readonly correctIndex: 0 | 1 | 2;
+  readonly wrongHint: string;
 };
+
+export const RECRUITER_QUESTIONS: readonly RecruiterQuestion[] = [
+  {
+    id: "reyz-role",
+    prompt: "What is Oğuzhan's current role at Reyz?",
+    choices: ["AI Engineer", "Product Owner", "Mobile Developer"],
+    correctIndex: 0,
+    wrongHint: "Not quite—peek at the Reyz building right behind you and try again.",
+  },
+  {
+    id: "atolye15-redesign",
+    prompt: "How fast did Oğuzhan's team ship the 3-month UI library redesign at Atölye15?",
+    choices: ["Under 2 months", "6 months", "Over a year"],
+    correctIndex: 0,
+    wrongHint: "Not quite—check the Atölye15 building behind you and try again.",
+  },
+  {
+    id: "yonelis-yip",
+    prompt: "What did Oğuzhan build for Yöneliş's 11,000-product catalog?",
+    choices: ["YIP pricing & quote portal", "A Rust media center", "A Chrome extension"],
+    correctIndex: 0,
+    wrongHint: "Not quite—peek at the Yöneliş building back down the street and try again.",
+  },
+] as const;
 
 export const questAnnouncements = {
-  mugWarmed: "The 1984 computer's exhaust fan warmed up the coffee mug on the desk.",
-  mugPickedUp: "Picked up the warm coffee mug.",
-  lureReceived: "Got the shiny brass lure.",
   treatReward: (npcHeading: string, remaining: number): string =>
-    `${npcHeading} gave you a cat treat. ${remaining} ${remaining === 1 ? "treat" : "treats"} remaining.`,
+    `${npcHeading} gave you a fish biscuit for Miso. ${remaining} ${remaining === 1 ? "treat" : "treats"} remaining.`,
+  warriorShortcut: "Taking the forest shortcut back to Miso's office.",
 } as const;
 
-type BaseQuestNpc = {
-  readonly id: QuestNpcId;
-  readonly heading: string;
-  readonly treatId: QuestTreatId;
-  readonly ask: readonly string[];
-  readonly reward: readonly string[];
-  readonly afterward: readonly string[];
-};
-
-type QuestNpcMap = {
-  readonly pig: BaseQuestNpc & {
-    readonly id: "pig";
-    readonly treatId: "quest-pig";
-    readonly needEmber: readonly string[];
-    readonly needPinlet: readonly string[];
-  };
-  readonly fisherman: BaseQuestNpc & {
-    readonly id: "fisherman";
-    readonly treatId: "quest-fisherman";
-  };
-  readonly stagehand: BaseQuestNpc & {
-    readonly id: "stagehand";
-    readonly treatId: "quest-stagehand";
-    readonly needPodium: readonly string[];
-    readonly needTalk: readonly string[];
-  };
-  readonly warrior: BaseQuestNpc & {
-    readonly id: "warrior";
-    readonly treatId: "quest-warrior";
-    readonly waiting: readonly string[];
-    readonly forgotMug: readonly string[];
-    readonly hasMug: readonly string[];
-  };
-};
-
 export const questNpcs = {
-  pig: {
-    id: "pig",
-    heading: "Flying Pig",
-    treatId: "quest-pig",
-    ask: [
-      "Oink. Yes, I took the fisherman's shiny lure. Also this fish biscuit. Consider it a design review.",
-      "Want them? Go inspect Pinlet below me and Ember next door. I refuse to hand out snacks to someone who skips the PR.",
-    ],
-    needEmber: [
-      "Good, you read Pinlet—so nobody has to ask 'which button?' again.",
-      "Now check the Ember TV next door. Fifty-four megabytes of Rust deserves a look.",
-    ],
-    needPinlet: [
-      "Nice, you checked Ember. Still being rewritten in Rust, obviously.",
-      "Now read the Pinlet board right under your boots.",
-    ],
-    reward: [
-      "LGTM. Approved with one minor nit: you climbed a corkboard to talk to a pig.",
-      "Here's your fish biscuit—and take this shiny lure back to the fisherman. It's not even clickable.",
-    ],
-    afterward: ["Oink. I'm hovering at 0.8% CPU. Don't ruin my benchmarks."],
-  },
   fisherman: {
     id: "fisherman",
     heading: "Akyaka Fisherman",
-    treatId: "quest-fisherman",
-    ask: [
-      "Quiet morning on Gökova Bay. Would be quieter if a flying pig hadn't mugged me for my lucky brass lure.",
-      "It flew down the street toward that noticeboard. Bring my lure back and I'll trade you a fresh fish biscuit.",
+    beforeMiso: ["Psst—Oğuzhan's cat Miso runs the office just to the left. Go say hi; she knows everything about him."],
+    beforeMisoTalk: ["Through that office door on the left. Miso's the grey one with the bossy stare—don't keep her waiting."],
+    afterMiso: [
+      "Met Miso, huh? She won't spill a single secret without fish biscuits.",
+      "Walk east through Oğuzhan's work, projects, and talks—you'll earn biscuits as you learn his story.",
     ],
+    hasTreats: ["Pocket's smelling fishy! Miso's waiting back in the office whenever you're ready to grill her."],
+  },
+  recruiter: {
+    id: "recruiter",
+    heading: "Tech Recruiter",
+    treatId: "quest-recruiter" as QuestTreatId,
+    greeting: ["Psst—earning biscuits for Miso? Stop here for a quick career screen on those three buildings."],
+    intro: "Hold it—earning biscuits for Miso? Quick screening question on Oğuzhan's work history first.",
     reward: [
-      "My lucky lure! Barely even chewed. Wait—did it ask you to review a pull request?",
-      "Never mind. Here's a warm fish biscuit straight from the bucket. Don't tell the cat where I sit.",
+      "Passed the screen! Here's a fish biscuit for Miso.",
+      "Keep heading east—a very opinionated flying pig above Pinlet has the next one.",
     ],
-    afterward: ["Still no fish biting. Though a biscuit-obsessed cat keeps plotting something in that office."],
+    afterward: ["Shortlisted! Keep heading east—a flying pig above Pinlet is guarding the next biscuit."],
+  },
+  pig: {
+    id: "pig",
+    heading: "Flying Pig",
+    treatId: "quest-pig" as QuestTreatId,
+    greeting: ["Oink! Up here! Earning biscuits for Miso? Read Pinlet below and Ember next door, then hop up onto the board."],
+    greetingReady: ["Oink! Both projects checked—hop up onto the Pinlet board and claim your fish biscuit for Miso!"],
+    ask: [
+      "Oink. Miso sent you for biscuits, right? I'm holding one—and I only pay out if you check Oğuzhan's side projects.",
+      "Read Pinlet below me and Ember next door, then come back up.",
+    ],
+    needEmber: ["Good, you saw Pinlet. Now check the Ember TV next door, then hop back up for your biscuit."],
+    needPinlet: ["Nice, you checked Ember. Now read the Pinlet board right below me, then hop back up."],
+    reward: ["Approved! One crisp fish biscuit for Miso.", "Head east to the stage—the stagehand's got the next one."],
+    afterward: ["Oink. Don't tell Miso I ate the crumbs. Stagehand's to your right."],
   },
   stagehand: {
     id: "stagehand",
     heading: "Stagehand",
-    treatId: "quest-stagehand",
+    treatId: "quest-stagehand" as QuestTreatId,
+    greeting: ["Biscuit hunt for Miso? Check Oğuzhan's talk notes up on stage, then talk to me."],
+    greetingReady: ["Saw the talk notes? Talk to me for your green-room fish biscuit!"],
     ask: [
-      "Two minutes to doors and the speaker is still refactoring the button component.",
-      "Hop onto the stage podium and open the Talk notes up there so I know the mic and slides both work. Green-room fish biscuit in it for you.",
+      "Biscuit hunt for Miso? Almost at the end of Oğuzhan's story.",
+      "Check his talk notes on stage and I'll hand over a green-room fish biscuit.",
     ],
-    needPodium: [
-      "Slides look great! Still need a real human on the podium though—the mic only picks up people standing behind it.",
-    ],
-    needTalk: ["Great stage presence, zero slides. Press E on the stage to pull up the talk notes so I can sign off on AV."],
     reward: [
-      "Loud, clear, and nobody broke backward compatibility. You're hired for the next conference.",
-      "Take this fish biscuit from catering. Don't ask why catering has fish biscuits.",
+      "Solid. Take this fish biscuit for Miso—you've got plenty to grill her back in the office.",
+      "Or wander into the pines on the right if you want to meet the old warrior and grab a shortcut back.",
     ],
-    afterward: ["Wait—did someone just rename Button to ActionPrimitive? I need to sit down."],
+    afterward: ["Miso's waiting back in the office—or head into the pines on the right for a shortcut."],
   },
   warrior: {
     id: "warrior",
     heading: "Old warrior",
-    treatId: "quest-warrior",
-    ask: [
-      "Twelve hundred pixels from the nearest mug of coffee, and a pinecone took out my left knee.",
-      "Head back to the Office, boot Oğuzhan's 1984 computer so its exhaust fan reheats the mug on his desk, and bring it here. You can have this suspiciously fishy biscuit from my pack.",
+    greeting: [
+      "I used to walk the whole resume like you. Then I took a pinecone to the knee.",
+      "Talk to me if you want a shortcut straight back to Miso's office.",
     ],
-    waiting: ["Still waiting on that coffee, friend. Boot the 1984 computer in the Office to warm the mug on the desk."],
-    forgotMug: [
-      "So the old beige machine still boots? Marvelous. You forgot the steaming coffee mug sitting right beside it, friend.",
-    ],
-    hasMug: ["Wait—is that steaming coffee I smell? Hand it over, friend!"],
-    reward: [
-      "By Sakar Mountain—steaming hot! Reheated by a 1984 CRT exhaust fan, no less. Exquisite.",
-      "Take this fish biscuit. The forest squirrels have been eyeing my pack since noon.",
-    ],
-    afterward: ["Ah. Warm mug, quiet pines, zero Jira tickets. The knee was worth it."],
   },
-} as const satisfies QuestNpcMap;
+} as const;

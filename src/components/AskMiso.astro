@@ -1,5 +1,6 @@
 ---
-// The "Ask Miso" dialog, opened with E when standing beside awake Miso with at least one treat.
+// The "Ask Miso" dialog, opened with E when standing beside awake Miso.
+// With 0 treats it opens in a locked preview state so visitors see what Miso can do and why biscuits matter.
 // Built in the same notched ink frame as Panel.astro; hidden completely when JS is disabled.
 import { cat, miso, misoCharCount } from "../data/secrets.ts";
 ---
@@ -11,6 +12,7 @@ import { cat, miso, misoCharCount } from "../data/secrets.ts";
 	<div class="panel-body">
 		<h2 id="ask-miso-title" tabindex="-1" data-panel-title>{miso.title}</h2>
 		<p class="ask-miso-treats" data-miso-treats></p>
+		<p class="ask-miso-locked-note" data-miso-locked-note hidden>{miso.noTreat}</p>
 		<form class="ask-miso-form" data-miso-form>
 			<label class="ask-miso-label" for="ask-miso-input">{miso.inputLabel}</label>
 			<input
@@ -19,12 +21,14 @@ import { cat, miso, misoCharCount } from "../data/secrets.ts";
 				type="text"
 				name="question"
 				maxlength={miso.maxLength}
+				placeholder={miso.lockedPlaceholder}
 				autocomplete="off"
 			/>
 			<div class="ask-miso-row">
 				<span class="ask-miso-count" data-miso-count>{misoCharCount(0, miso.maxLength)}</span>
 				<button class="ask-miso-submit" type="submit" data-miso-submit>
 					<span class="ask-miso-ask-label">{miso.askButton}</span>
+					<span class="ask-miso-locked-label">{miso.lockedButton}</span>
 					<span class="ask-miso-waiting-label">
 						<span class="ask-miso-chew" aria-hidden="true"></span>
 						<span>{miso.waiting}</span>
@@ -59,6 +63,16 @@ import { cat, miso, misoCharCount } from "../data/secrets.ts";
 		line-height: 1.2;
 	}
 
+	.ask-miso .ask-miso-locked-note {
+		margin: 0 0 14px;
+		padding: 10px 12px;
+		border: 2px solid var(--ink);
+		background: var(--cream);
+		color: var(--ink);
+		font-size: 18.75px;
+		line-height: 1.25;
+	}
+
 	.ask-miso-form {
 		display: flex;
 		flex-direction: column;
@@ -87,15 +101,26 @@ import { cat, miso, misoCharCount } from "../data/secrets.ts";
 		line-height: 1.2;
 	}
 
+	.ask-miso-input::placeholder {
+		color: var(--ink);
+		opacity: 1;
+	}
+
 	.ask-miso-input:focus,
 	.ask-miso-input:focus-visible {
 		outline: 3px solid var(--ink);
 		outline-offset: 2px;
 	}
 
-	.ask-miso-input[readonly] {
+	.ask-miso-input[readonly],
+	.ask-miso-input:disabled {
 		background: var(--cream);
 		color: var(--ink);
+	}
+
+	.ask-miso-input:disabled {
+		border-style: dashed;
+		cursor: not-allowed;
 	}
 
 	.ask-miso-row {
@@ -146,22 +171,34 @@ import { cat, miso, misoCharCount } from "../data/secrets.ts";
 		}
 	}
 
+	.ask-miso-locked-label,
 	.ask-miso-waiting-label {
 		display: none;
 		align-items: center;
 		gap: 8px;
 	}
 
+	.ask-miso[data-locked] .ask-miso-ask-label,
 	.ask-miso[data-waiting] .ask-miso-ask-label {
 		display: none;
+	}
+
+	.ask-miso[data-locked] .ask-miso-locked-label {
+		display: inline-flex;
 	}
 
 	.ask-miso[data-waiting] .ask-miso-waiting-label {
 		display: inline-flex;
 	}
 
-	.ask-miso[data-waiting] .ask-miso-submit,
-	.ask-miso-submit:disabled {
+	.ask-miso[data-locked] .ask-miso-submit {
+		background: var(--cream);
+		color: var(--ink);
+		border-style: dashed;
+		cursor: not-allowed;
+	}
+
+	.ask-miso[data-waiting] .ask-miso-submit {
 		background: var(--cream);
 		color: var(--ink);
 		cursor: wait;

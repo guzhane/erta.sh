@@ -2,7 +2,7 @@
 // Pure logic (no DOM or window references) so it runs in node --test.
 
 export const TREATS_STORAGE_KEY = "erta.treats";
-export const TREAT_COUNT = 6;
+export const TREAT_COUNT = 5;
 
 export const TREAT_PICKUP_RX = 10;
 export const TREAT_PICKUP_H = 6;

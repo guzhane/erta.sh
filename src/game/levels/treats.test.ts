@@ -72,7 +72,7 @@ test("world treats hold the two rooftop platforming biscuits with unique ids, le
     ["yonelis-ridge", "reyz-roof"],
   );
   assert.equal(new Set(all.map((t) => t.id)).size, all.length);
-  assert.equal(TREAT_COUNT - all.length, 4);
+  assert.equal(TREAT_COUNT - all.length, 3);
 });
 
 test("every treat sits inside walkable horizontal bounds and validly on its platform or ground", () => {
