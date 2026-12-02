@@ -4,7 +4,7 @@ The portfolio of Oguzhan Ertas, built as a small two-color pixel-art platformer.
 
 Everything on screen is **ink `#1b1b1b`** and **cream `#f2ead8`**. Shading comes from ordered dithering, never from a third color.
 
-> Work in progress. The live site will be at [erta.sh](https://erta.sh).
+Live at [erta.sh](https://erta.sh).
 
 ## Running it
 

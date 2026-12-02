@@ -7,7 +7,7 @@ export const RETENTION_DAYS = 90;
 
 const MS_PER_DAY = 86_400_000;
 
-const COUNT_TODAY_SQL = "SELECT COUNT(*) AS count FROM questions WHERE asked_at >= ?";
+const COUNT_TODAY_SQL = "SELECT COUNT(*) AS count FROM questions WHERE asked_at >= ? AND ok = 1";
 const INSERT_QUESTION_SQL =
   "INSERT INTO questions (asked_at, question, answer, action, model, input_tokens, output_tokens, ok) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 const PRUNE_OLD_QUESTIONS_SQL = "DELETE FROM questions WHERE asked_at < ?";
@@ -48,7 +48,7 @@ export function retentionCutoffIso(now: Date): string {
   return new Date(now.getTime() - RETENTION_DAYS * MS_PER_DAY).toISOString();
 }
 
-/** Counts logged Miso questions since UTC midnight of `now`. */
+/** Counts successful (`ok = 1`) logged Miso questions since UTC midnight of `now`. */
 export async function countQuestionsToday(db: D1DatabaseBinding, now: Date): Promise<number> {
   const row = await db.prepare(COUNT_TODAY_SQL).bind(utcDayStartIso(now)).first<{ count?: unknown }>();
   const raw = row?.count;

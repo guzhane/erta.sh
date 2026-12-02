@@ -22,6 +22,8 @@ export const SKY_START_Y = 176;
 /** Seconds a wispy cloud holds after you land on it before dissolving, and how long until it reforms. */
 export const WISPY_HOLD_S = 0.48;
 export const WISPY_RESPAWN_S = 2.2;
+/** Brief invulnerability window after a storm-puff hit so knockback and SFX fire once per collision. */
+export const HAZARD_COOLDOWN_S = 0.35;
 
 export type SkyCloudKind = "solid" | "wispy" | "moving";
 
@@ -113,6 +115,7 @@ export type SkyRuntime = {
   readonly elapsed: number;
   readonly wispy: Readonly<Record<string, WispyRuntime>>;
   readonly prevPos: Readonly<Record<string, { x: number; y: number }>>;
+  readonly hazardCooldown: number;
 };
 
 export function createSkyRuntime(): SkyRuntime {
@@ -122,7 +125,7 @@ export function createSkyRuntime(): SkyRuntime {
     if (c.kind === "wispy") wispy[c.id] = { status: "solid", timer: 0 };
     prevPos[c.id] = { x: c.x1, y: c.y };
   }
-  return { elapsed: 0, wispy, prevPos };
+  return { elapsed: 0, wispy, prevPos, hazardCooldown: 0 };
 }
 
 function cloudPosAt(cloud: SkyCloudDef, elapsed: number, reducedMotion: boolean): { x1: number; x2: number; y: number } {
@@ -222,18 +225,22 @@ export function stepSkyRuntime(
     }
   }
 
+  let hazardCooldown = Math.max(0, runtime.hazardCooldown - dt);
   let hazardKnockback: { vx: number; vy: number } | null = null;
-  for (const h of activeSkyHazards(elapsed, reducedMotion)) {
-    // Player body box: [player.x - 5, player.x + 5] x [player.y - 26, player.y]; storm-puff radius ~6 px.
-    if (Math.abs(player.x - h.x) <= 9 && player.y >= h.y - 5 && player.y - 26 <= h.y + 5) {
-      const dir = player.x < h.x ? -1 : 1;
-      hazardKnockback = { vx: dir * 135, vy: -140 };
-      break;
+  if (hazardCooldown <= 0) {
+    for (const h of activeSkyHazards(elapsed, reducedMotion)) {
+      // Player body box: [player.x - 5, player.x + 5] x [player.y - 26, player.y]; storm-puff radius ~6 px.
+      if (Math.abs(player.x - h.x) <= 9 && player.y >= h.y - 5 && player.y - 26 <= h.y + 5) {
+        const dir = player.x < h.x ? -1 : 1;
+        hazardKnockback = { vx: dir * 135, vy: -140 };
+        hazardCooldown = HAZARD_COOLDOWN_S;
+        break;
+      }
     }
   }
 
   return {
-    runtime: { elapsed, wispy: nextWispy, prevPos: nextPrevPos },
+    runtime: { elapsed, wispy: nextWispy, prevPos: nextPrevPos, hazardCooldown },
     carry,
     dissolvedUnderfoot,
     hazardKnockback,

@@ -294,6 +294,11 @@ async function shoot() {
     await send("Emulation.setEmulatedMedia", { features: mediaFeatures });
   }
   await send("Page.enable");
+  if (dark) {
+    await send("Page.addScriptToEvaluateOnNewDocument", {
+      source: 'try{localStorage.setItem("erta.theme","dark")}catch(e){}',
+    });
+  }
   const { errorText } = await send("Page.navigate", { url });
   if (errorText) throw new Error(`could not load ${url}: ${errorText}`);
   await sleep(2000);

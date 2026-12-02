@@ -12,7 +12,7 @@ import { cat, miso, misoCharCount } from "../data/secrets.ts";
 	<div class="panel-body">
 		<h2 id="ask-miso-title" tabindex="-1" data-panel-title>{miso.title}</h2>
 		<p class="ask-miso-treats" data-miso-treats></p>
-		<p class="ask-miso-locked-note" data-miso-locked-note hidden>{miso.noTreat}</p>
+		<p id="ask-miso-locked-note" class="ask-miso-locked-note" data-miso-locked-note hidden>{miso.noTreat}</p>
 		<form class="ask-miso-form" data-miso-form>
 			<label class="ask-miso-label" for="ask-miso-input">{miso.inputLabel}</label>
 			<input
@@ -23,9 +23,10 @@ import { cat, miso, misoCharCount } from "../data/secrets.ts";
 				maxlength={miso.maxLength}
 				placeholder={miso.lockedPlaceholder}
 				autocomplete="off"
+				aria-describedby="ask-miso-count ask-miso-locked-note"
 			/>
 			<div class="ask-miso-row">
-				<span class="ask-miso-count" data-miso-count>{misoCharCount(0, miso.maxLength)}</span>
+				<span id="ask-miso-count" class="ask-miso-count" data-miso-count>{misoCharCount(0, miso.maxLength)}</span>
 				<button class="ask-miso-submit" type="submit" data-miso-submit>
 					<span class="ask-miso-ask-label">{miso.askButton}</span>
 					<span class="ask-miso-locked-label">{miso.lockedButton}</span>

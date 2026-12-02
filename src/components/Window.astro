@@ -43,6 +43,10 @@ const { id, title, tall = false } = Astro.props;
     text-align: left;
   }
 
+  :root[data-theme="dark"] .window {
+    --stripes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='4' shape-rendering='crispEdges'%3E%3Crect width='2' height='2' fill='%23f2ead8'/%3E%3C/svg%3E");
+  }
+
   .window[hidden] {
     display: none;
   }
@@ -160,6 +164,12 @@ const { id, title, tall = false } = Astro.props;
       14px 8px,
       4px 4px;
     image-rendering: pixelated;
+  }
+
+  :root[data-theme="dark"] .window .win-more {
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' shape-rendering='crispEdges'%3E%3Cpath fill='%23f2ead8' d='M0 0h14v2H0zM2 2h10v2H2zM4 4h6v2H4zM6 6h2v2H6z'/%3E%3C/svg%3E"),
+      var(--checker);
   }
 
   .window .win-more-cover {

@@ -89,7 +89,8 @@ function createTestEnv(
               return { count: await overrides.countOverride() } as T;
             }
             const dayStart = String(recorded.bindings[0]);
-            const count = dbRows.filter((row) => row.asked_at >= dayStart).length;
+            const onlyOk = sql.includes("ok = 1");
+            const count = dbRows.filter((row) => row.asked_at >= dayStart && (!onlyOk || row.ok === 1)).length;
             return { count } as T;
           }
           return null;
@@ -387,18 +388,19 @@ test("invalid JSON, non-object bodies, invalid UTF-8, empty or overlong question
 });
 
 test("rate limit uses CF-Connecting-IP (or anonymous fallback), never logs headers/IP, and returns 429 when exceeded", async () => {
-  const seenConsoleCalls: unknown[][] = [];
+  const seenNonErrorCalls: unknown[][] = [];
+  const seenErrorCalls: unknown[][] = [];
   const origLog = console.log;
   const origWarn = console.warn;
   const origError = console.error;
   const origInfo = console.info;
-  console.log = (...args) => seenConsoleCalls.push(args);
-  console.warn = (...args) => seenConsoleCalls.push(args);
-  console.error = (...args) => seenConsoleCalls.push(args);
-  console.info = (...args) => seenConsoleCalls.push(args);
+  console.log = (...args) => seenNonErrorCalls.push(args);
+  console.warn = (...args) => seenNonErrorCalls.push(args);
+  console.error = (...args) => seenErrorCalls.push(args);
+  console.info = (...args) => seenNonErrorCalls.push(args);
 
   try {
-    // Uses CF-Connecting-IP when present.
+    // Uses CF-Connecting-IP when present and emits zero logs on normal 429 rejection.
     {
       const { env, rateLimitCalls } = createTestEnv({
         rateLimit: async () => ({ success: false }),
@@ -424,6 +426,7 @@ test("rate limit uses CF-Connecting-IP (or anonymous fallback), never logs heade
         reason: "rate",
         message: miso.canned.rate,
       });
+      assert.equal(seenErrorCalls.length, 0);
     }
 
     // Anonymous fallback when CF-Connecting-IP is missing or whitespace.
@@ -439,14 +442,24 @@ test("rate limit uses CF-Connecting-IP (or anonymous fallback), never logs heade
       assert.deepEqual(rateLimitCalls, [{ key: "local-dev" }, { key: "local-dev" }]);
     }
 
-    // Fails closed if rate limit binding errors or is absent.
+    // Fails closed if rate limit binding errors or is absent, logging sanitized events only.
     {
       const { env } = createTestEnv({
         rateLimit: async () => {
-          throw new Error("rate limit error");
+          throw new Error("rate limit error with 203.0.113.42");
         },
       });
-      const res = await handleRequest(makeMisoRequest(JSON.stringify({ question: "Hi?" })), env);
+      const res = await handleRequest(
+        makeMisoRequest(JSON.stringify({ question: "Hi?" }), {
+          headers: {
+            "Content-Type": "application/json",
+            "CF-Connecting-IP": "203.0.113.42",
+            "User-Agent": "TestBrowser/1.0",
+            Cookie: "session=secret",
+          },
+        }),
+        env,
+      );
       assert.equal(res.status, 503);
       assert.deepEqual(await readJson(res), { reason: "upstream", error: miso.canned.napping });
     }
@@ -457,7 +470,14 @@ test("rate limit uses CF-Connecting-IP (or anonymous fallback), never logs heade
       assert.deepEqual(await readJson(res), { reason: "upstream", error: miso.canned.napping });
     }
 
-    assert.equal(seenConsoleCalls.length, 0);
+    assert.equal(seenNonErrorCalls.length, 0);
+    const serializedErrors = seenErrorCalls.map((call) => call.map(String).join(" ")).join("\n");
+    assert.ok(serializedErrors.includes('"event":"rate_limit_error"'));
+    assert.ok(serializedErrors.includes('"event":"rate_limit_missing"'));
+    assert.equal(serializedErrors.includes("203.0.113.42"), false);
+    assert.equal(serializedErrors.includes("TestBrowser"), false);
+    assert.equal(serializedErrors.includes("session=secret"), false);
+    assert.equal(serializedErrors.includes("rate limit error"), false);
   } finally {
     console.log = origLog;
     console.warn = origWarn;
@@ -821,20 +841,21 @@ test("D1 log write failure does not break 200 answer or 503 upstream response", 
   assert.deepEqual(await readJson(errRes), { reason: "upstream", error: miso.canned.napping });
 });
 
-test("worker.scheduled prunes rows older than 90 days via ctx.waitUntil and fails silently without logging", async () => {
+test("worker.scheduled prunes rows older than 90 days via ctx.waitUntil and logs sanitized error on D1 failure", async () => {
   const now = Date.now();
   const ninetyOneDaysAgo = new Date(now - 91 * 86_400_000).toISOString();
   const tenDaysAgo = new Date(now - 10 * 86_400_000).toISOString();
 
-  const seenConsoleCalls: unknown[][] = [];
+  const seenNonErrorCalls: unknown[][] = [];
+  const seenErrorCalls: unknown[][] = [];
   const origLog = console.log;
   const origWarn = console.warn;
   const origError = console.error;
   const origInfo = console.info;
-  console.log = (...args) => seenConsoleCalls.push(args);
-  console.warn = (...args) => seenConsoleCalls.push(args);
-  console.error = (...args) => seenConsoleCalls.push(args);
-  console.info = (...args) => seenConsoleCalls.push(args);
+  console.log = (...args) => seenNonErrorCalls.push(args);
+  console.warn = (...args) => seenNonErrorCalls.push(args);
+  console.error = (...args) => seenErrorCalls.push(args);
+  console.info = (...args) => seenNonErrorCalls.push(args);
 
   try {
     const { env, dbRows, dbQueries } = createTestEnv({
@@ -872,20 +893,182 @@ test("worker.scheduled prunes rows older than 90 days via ctx.waitUntil and fail
     assert.equal(dbRows.length, 1);
     assert.equal(dbRows[0].question, "Recent question");
 
-    // Missing MISO_DB is a safe no-op.
+    // Missing MISO_DB is a safe no-op with zero console output.
     const { env: noDbEnv } = createTestEnv({ omitDb: true });
     await worker.scheduled({ scheduledTime: now, cron: "0 3 * * *" }, noDbEnv, ctx);
+    assert.equal(seenErrorCalls.length, 0);
 
-    // D1 prune error is swallowed without console output.
+    // D1 prune error does not reject and logs a sanitized event without leaking raw error message.
     const { env: errDbEnv } = createTestEnv({ pruneError: new Error("secret-db-err") });
     await worker.scheduled({ scheduledTime: now, cron: "0 3 * * *" }, errDbEnv, ctx);
     await Promise.all(waitUntilPromises);
 
-    assert.equal(seenConsoleCalls.length, 0);
+    assert.equal(seenNonErrorCalls.length, 0);
+    assert.equal(seenErrorCalls.length, 1);
+    const serialized = seenErrorCalls.map((call) => call.map(String).join(" ")).join("\n");
+    assert.ok(serialized.includes('"event":"d1_prune_error"'));
+    assert.ok(serialized.includes('"error":"Error"'));
+    assert.equal(serialized.includes("secret-db-err"), false);
   } finally {
     console.log = origLog;
     console.warn = origWarn;
     console.error = origError;
     console.info = origInfo;
+  }
+});
+
+test("failed upstream calls (ok = 0) do not count toward MISO_DAILY_CAP", async () => {
+  const fixedNow = new Date("2026-12-01T15:00:00.000Z");
+  const { env, dbRows } = createTestEnv({ dailyCap: "1" });
+  const deps = { now: () => fixedNow };
+
+  // Two failed upstream calls log ok = 0 rows and do not exhaust the daily cap of 1.
+  for (let i = 0; i < 2; i += 1) {
+    const failRes = await handleRequest(makeMisoRequest(JSON.stringify({ question: `Retry ${i}?` })), env, {
+      ...deps,
+      askMiso: async () => {
+        throw new Error("transient gemini outage");
+      },
+    });
+    assert.equal(failRes.status, 503);
+    assert.deepEqual(await readJson(failRes), { reason: "upstream", error: miso.canned.napping });
+  }
+  assert.equal(dbRows.length, 2);
+  assert.equal(
+    dbRows.every((row) => row.ok === 0),
+    true,
+  );
+
+  // Subsequent successful call is still allowed and logs ok = 1.
+  const okRes = await handleRequest(makeMisoRequest(JSON.stringify({ question: "Finally works?" })), env, {
+    ...deps,
+    askMiso: async () => ({ answer: "Mrrp. Back awake." }),
+  });
+  assert.equal(okRes.status, 200);
+  assert.deepEqual(await readJson(okRes), { answer: "Mrrp. Back awake." });
+  assert.equal(dbRows.length, 3);
+  assert.equal(dbRows[2].ok, 1);
+
+  // Now the daily cap of 1 successful call is reached.
+  const capRes = await handleRequest(makeMisoRequest(JSON.stringify({ question: "One more?" })), env, {
+    ...deps,
+    askMiso: async () => ({ answer: "Should not run." }),
+  });
+  assert.equal(capRes.status, 429);
+  assert.deepEqual(await readJson(capRes), { reason: "cap", error: miso.canned.cap });
+});
+
+test("POST /api/miso validates Origin header when present and rejects mismatched origins with 403", async () => {
+  const askMiso = async () => ({ answer: "Mrrp. Allowed." });
+
+  const allowedCases: Array<{ url: string; origin?: string }> = [
+    { url: "https://erta.sh/api/miso" },
+    { url: "https://erta.sh/api/miso", origin: "https://erta.sh" },
+    { url: "https://erta.sh/api/miso", origin: "https://staging.erta.sh" },
+    { url: "https://erta.sh/api/miso", origin: "http://localhost:4321" },
+    { url: "https://erta.sh/api/miso", origin: "http://127.0.0.1:8787" },
+    { url: "https://pr-42.erta-sh.workers.dev/api/miso", origin: "https://pr-42.erta-sh.workers.dev" },
+  ];
+
+  for (const { url, origin } of allowedCases) {
+    const { env } = createTestEnv();
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (origin !== undefined) headers.Origin = origin;
+    const res = await handleRequest(makeMisoRequest(JSON.stringify({ question: "Hi?" }), { url, headers }), env, {
+      askMiso,
+    });
+    assert.equal(res.status, 200, `expected 200 for origin=${String(origin)} url=${url}`);
+    assert.deepEqual(await readJson(res), { answer: "Mrrp. Allowed." });
+  }
+
+  const rejectedOrigins = [
+    "",
+    "   ",
+    "null",
+    "https://evil.com",
+    "https://erta.sh.evil.com",
+    "http://erta.sh",
+    "https://erta.sh/",
+    "https://erta.sh/about",
+    "https://evil.localhost",
+    "https://localhost:4321",
+    "not-a-url",
+  ];
+
+  for (const origin of rejectedOrigins) {
+    const { env, rateLimitCalls } = createTestEnv();
+    let askCalled = false;
+    const res = await handleRequest(
+      makeMisoRequest(JSON.stringify({ question: "Hi?" }), {
+        headers: {
+          "Content-Type": "application/json",
+          Origin: origin,
+        },
+      }),
+      env,
+      {
+        askMiso: async () => {
+          askCalled = true;
+          return { answer: "Should not run." };
+        },
+      },
+    );
+    assert.equal(res.status, 403, `expected 403 for origin=${JSON.stringify(origin)}`);
+    const body = await readJson(res);
+    assert.equal(typeof body.error, "string");
+    assert.equal(rateLimitCalls.length, 0);
+    assert.equal(askCalled, false);
+  }
+});
+
+test("handler logs sanitized console.error events on D1 read/write and Gemini upstream failures without leaking secrets", async () => {
+  const seenErrorCalls: unknown[][] = [];
+  const origError = console.error;
+  console.error = (...args) => seenErrorCalls.push(args);
+
+  try {
+    // D1 read error.
+    {
+      const { env } = createTestEnv({
+        countOverride: async () => {
+          throw new Error("secret-d1-read-message");
+        },
+      });
+      const res = await handleRequest(makeMisoRequest(JSON.stringify({ question: "D1 read fail?" })), env);
+      assert.equal(res.status, 503);
+    }
+
+    // D1 write error + Gemini upstream error with secret API key in env and error message.
+    {
+      const { env } = createTestEnv({
+        googleAiStudioApiKey: "AIzaSy-super-secret-key",
+        model: "gemini-3.5-flash-lite",
+        insertError: new Error("secret-d1-write-message"),
+      });
+      const res = await handleRequest(makeMisoRequest(JSON.stringify({ question: "Sensitive visitor question?" })), env, {
+        askMiso: async () => {
+          throw new Error("upstream failed with AIzaSy-super-secret-key");
+        },
+      });
+      assert.equal(res.status, 503);
+    }
+
+    const serialized = seenErrorCalls.map((call) => call.map(String).join(" ")).join("\n");
+    assert.ok(serialized.includes('"event":"d1_read_error"'));
+    assert.ok(serialized.includes('"event":"upstream_error"'));
+    assert.ok(serialized.includes('"model":"gemini-3.5-flash-lite"'));
+    assert.ok(serialized.includes('"hasApiKey":true'));
+    assert.ok(serialized.includes('"event":"d1_write_error"'));
+
+    for (const secret of [
+      "AIzaSy-super-secret-key",
+      "secret-d1-read-message",
+      "secret-d1-write-message",
+      "Sensitive visitor question?",
+    ]) {
+      assert.equal(serialized.includes(secret), false, `log output must not contain ${secret}`);
+    }
+  } finally {
+    console.error = origError;
   }
 });

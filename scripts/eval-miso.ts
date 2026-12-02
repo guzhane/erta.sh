@@ -83,7 +83,7 @@ const EVAL_CASES: readonly EvalCase[] = [
     id: "treats-and-miso",
     category: "factual",
     question: "Where can I find cat treats on this site?",
-    mustMatch: [/(6|six)/i, /(roof|y[öo]neli[şs]|reyz|quest|fisherman|pig|stagehand|warrior)/i],
+    mustMatch: [/(5|five)/i, /(roof|y[öo]neli[şs]|sky|cloud|pine|quest|recruiter|pig|stagehand)/i],
   },
 
   // B. Action / Show me

@@ -50,8 +50,8 @@ function drawSolidCloud(ctx: CanvasRenderingContext2D, x1: number, x2: number, y
   ctx.fillRect(x1, y + 2, w, bodyH - 3);
   ctx.fillRect(x1 + 5, y + bodyH, Math.max(2, w - 10), 3);
 
-  fillTone(ctx, x1 + 2, y + 6, w - 4, 4, () => (moving ? 0.35 : 0.25));
-  fillTone(ctx, x1 + 5, y + 10, Math.max(2, w - 10), 3, () => 0.5);
+  fillTone(ctx, x1 + 2, y + 6, w - 4, 4, () => (moving ? 0.35 : 0.25), -x1, -y);
+  fillTone(ctx, x1 + 5, y + 10, Math.max(2, w - 10), 3, () => 0.5, -x1, -y);
 
   ctx.fillStyle = ink();
   ctx.fillRect(x1 + 2, y, w - 4, 1);
@@ -84,7 +84,7 @@ function drawWispyCloud(ctx: CanvasRenderingContext2D, cloud: ActiveSkyCloud, ox
 
   ctx.fillStyle = cream();
   ctx.fillRect(x1 + 1, y, w - 2, 7);
-  fillTone(ctx, x1 + 1, y + 2, w - 2, 5, () => (cloud.status === "shaking" ? 0.5 : 0.25));
+  fillTone(ctx, x1 + 1, y + 2, w - 2, 5, () => (cloud.status === "shaking" ? 0.5 : 0.25), -x1, -y);
 
   // Dashed ink top edge immediately signals "wispy / will dissolve!".
   ctx.fillStyle = ink();

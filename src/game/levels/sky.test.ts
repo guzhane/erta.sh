@@ -7,6 +7,7 @@ import {
   activeSkyClouds,
   activeSkyHazards,
   createSkyRuntime,
+  HAZARD_COOLDOWN_S,
   SKY_CLOUDS,
   SKY_FALL_Y,
   SKY_GROUND_Y,
@@ -150,6 +151,43 @@ test("moving clouds glide smoothly and carry a standing player, while storm-puff
 
   const hit = stepSkyRuntime(rt, { x: hazards[0].x, y: hazards[0].y, grounded: false, supportId: null }, 0.016, false);
   assert.ok(hit.hazardKnockback !== null && hit.hazardKnockback.vy < 0);
+});
+
+test("storm-puff knockback only triggers once per collision until hazardCooldown expires", () => {
+  let rt = createSkyRuntime();
+  assert.equal(rt.hazardCooldown, 0);
+
+  // First frame inside a storm-puff hitbox triggers knockback and sets hazardCooldown.
+  const dt = 0.02;
+  const h0 = activeSkyHazards(rt.elapsed + dt, false)[0];
+  const first = stepSkyRuntime(rt, { x: h0.x, y: h0.y, grounded: false, supportId: null }, dt, false);
+  assert.ok(first.hazardKnockback !== null && first.hazardKnockback.vy < 0);
+  rt = first.runtime;
+  assert.equal(rt.hazardCooldown, HAZARD_COOLDOWN_S);
+
+  // Repeated frames overlapping the storm-puff while cooldown > 0 must not re-trigger knockback.
+  const suppressedSteps = Math.floor(HAZARD_COOLDOWN_S / dt) - 1;
+  for (let i = 0; i < suppressedSteps; i++) {
+    const h = activeSkyHazards(rt.elapsed + dt, false)[0];
+    const next = stepSkyRuntime(rt, { x: h.x, y: h.y, grounded: false, supportId: null }, dt, false);
+    assert.equal(next.hazardKnockback, null, `frame ${i + 1} during cooldown should not trigger knockback`);
+    rt = next.runtime;
+    assert.ok(rt.hazardCooldown > 0);
+  }
+
+  // Once enough time elapses to expire hazardCooldown, overlapping the hazard triggers knockback again.
+  let retriggered = false;
+  for (let i = 0; i < 5; i++) {
+    const h = activeSkyHazards(rt.elapsed + dt, false)[0];
+    const next = stepSkyRuntime(rt, { x: h.x, y: h.y, grounded: false, supportId: null }, dt, false);
+    rt = next.runtime;
+    if (next.hazardKnockback !== null) {
+      retriggered = true;
+      assert.equal(rt.hazardCooldown, HAZARD_COOLDOWN_S);
+      break;
+    }
+  }
+  assert.equal(retriggered, true, "knockback should trigger again after hazardCooldown expires");
 });
 
 test("every consecutive jump in the sky gauntlet is physically clearable when timed", () => {

@@ -150,7 +150,18 @@ test("buildMisoSystemInstruction covers persona, safety rules, profile, jobs, pr
   assert.ok(instruction.includes(contactNote.heading));
   for (const line of contactNote.lines) assert.ok(instruction.includes(line));
   for (const line of privacyNote.lines) assert.ok(instruction.includes(line));
-  for (const treatHint of ["yonelis-ridge", "reyz-roof", "Flying Pig", "Akyaka Fisherman", "Stagehand", "Old Warrior"]) {
+  assert.ok(instruction.includes("5 daily treats"));
+  assert.equal(instruction.includes("6 daily treats"), false);
+  assert.equal(instruction.includes("reyz-roof"), false);
+  for (const treatHint of [
+    "yonelis-ridge",
+    "sky-cloud",
+    "Tech Recruiter",
+    "Flying Pig",
+    "Stagehand",
+    "Akyaka Fisherman",
+    "Old Warrior",
+  ]) {
     assert.ok(instruction.includes(treatHint), `expected treat hint "${treatHint}" in system instruction`);
   }
 

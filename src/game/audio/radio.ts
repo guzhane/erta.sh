@@ -490,6 +490,9 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
 
   function pump() {
     if (!running || paused) return;
+    if (nextStepTime < ctx.currentTime - 0.5) {
+      nextStepTime = ctx.currentTime + 0.05;
+    }
     const horizon = ctx.currentTime + SCHEDULE_AHEAD_SEC;
     while (nextStepTime < horizon) {
       scheduleStep(stepIndex, nextStepTime);

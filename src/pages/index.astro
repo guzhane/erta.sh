@@ -63,7 +63,7 @@ const person = {
 				jump. Near a sign, press E or Enter to open it, and Escape to close it. The game says aloud what you are next to.
 				To skip the game and read everything as a plain page, use the first link on this page, or go to the About page.
 			</p>
-			<div id="game-focus" class="sr-only" tabindex="-1" role="group" aria-label="Game"></div>
+			<div id="game-focus" class="sr-only" tabindex="-1" role="group" aria-label="Game" aria-describedby="game-help"></div>
 			<p id="game-status" class="sr-only" role="status" aria-live="polite"></p>
 			<canvas id="scene" aria-hidden="true"></canvas>
 			<a
@@ -213,9 +213,7 @@ const person = {
 	.touch-button,
 	.mute-button,
 	.plain-link,
-	.treat-counter,
-	.spar-hud,
-	.quest-badge {
+	.treat-counter {
 		box-shadow:
 			0 calc(var(--px) * -1) 0 0 var(--frame, var(--ink)),
 			0 var(--px) 0 0 var(--frame, var(--ink)),
@@ -252,8 +250,6 @@ const person = {
 	html:not(.js) .plain-link,
 	html:not(.js) .hud,
 	html:not(.js) .treat-counter,
-	html:not(.js) .spar-hud,
-	html:not(.js) .quest-items,
 	html:not(.js) .skip-link,
 	html:not(.js) .stops {
 		display: none;
@@ -491,7 +487,7 @@ const person = {
 		visibility: hidden;
 	}
 
-	/* Available daily cat treats and held quest item badges: top-right HUD stack. */
+	/* Available daily cat treats: top-right HUD stack. */
 	.hud {
 		display: flex;
 		flex-direction: column;
@@ -500,9 +496,7 @@ const person = {
 		pointer-events: none;
 	}
 
-	.treat-counter,
-	.spar-hud,
-	.quest-badge {
+	.treat-counter {
 		margin: var(--px);
 		padding: 4px 10px;
 		background: var(--cream);
@@ -512,28 +506,12 @@ const person = {
 		line-height: 24px;
 	}
 
-	.quest-items {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
-		gap: 8px;
-	}
-
-	.spar-hud {
-		background: var(--ink);
-		color: var(--cream);
-	}
-
-	#treat-counter[hidden],
-	#spar-hud[hidden],
-	#quest-items[hidden] {
+	#treat-counter[hidden] {
 		display: none;
 	}
 
 	.hud.is-busy,
-	.treat-counter.is-busy,
-	.spar-hud.is-busy,
-	.quest-items.is-busy {
+	.treat-counter.is-busy {
 		pointer-events: none;
 		visibility: hidden;
 	}

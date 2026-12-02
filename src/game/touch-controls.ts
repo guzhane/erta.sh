@@ -56,7 +56,11 @@ export function setupTouchControls(root: HTMLElement, onAction: () => void): Tou
     element.addEventListener("pointerdown", (event) => {
       // Stops the compatibility mouse events, so the tap never focuses the button (focus would pause the keyboard).
       event.preventDefault();
-      element.setPointerCapture(event.pointerId);
+      try {
+        element.setPointerCapture(event.pointerId);
+      } catch {
+        // Synthetic or edge-case pointer events can reject capture.
+      }
       intent = intentDown(intent, event.pointerId, button);
       element.classList.add("is-down");
     });

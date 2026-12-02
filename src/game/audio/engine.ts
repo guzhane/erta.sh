@@ -10,6 +10,7 @@ const MUTE_KEY = "erta-muted";
 export type AudioEngine = {
   unlock: () => void;
   isUnlocked: () => boolean;
+  isRunning: () => boolean;
   isMuted: () => boolean;
   setMuted: (muted: boolean) => void;
   toggleMute: () => boolean;
@@ -55,11 +56,21 @@ export function createAudioEngine(): AudioEngine {
   let radioOn = false;
   let lastMix: RadioMix | null = null;
 
+  function createContext(): AudioContext | null {
+    const Ctor = resolveAudioContext();
+    if (!Ctor) return null;
+    try {
+      return new Ctor();
+    } catch {
+      return null;
+    }
+  }
+
   function ensureContext(): boolean {
     if (ctx) return true;
-    const Ctor = resolveAudioContext();
-    if (!Ctor) return false;
-    ctx = new Ctor();
+    const created = createContext();
+    if (!created) return false;
+    ctx = created;
     master = ctx.createGain();
     master.gain.value = muted ? 0 : 1;
     master.connect(ctx.destination);
@@ -70,7 +81,7 @@ export function createAudioEngine(): AudioEngine {
 
   function unlock() {
     if (!ensureContext() || !ctx) return;
-    if (ctx.state === "suspended" && !hidden) {
+    if (ctx.state !== "running" && ctx.state !== "closed" && !hidden) {
       ctx.resume().catch(() => {});
     }
     unlocked = true;
@@ -135,7 +146,7 @@ export function createAudioEngine(): AudioEngine {
       }
       return;
     }
-    if (ctx && unlocked && ctx.state === "suspended") {
+    if (ctx && unlocked && ctx.state !== "running" && ctx.state !== "closed") {
       ctx.resume().catch(() => {});
     }
     radio?.setPaused(muted);
@@ -168,6 +179,7 @@ export function createAudioEngine(): AudioEngine {
   return {
     unlock,
     isUnlocked: () => unlocked,
+    isRunning: () => ctx?.state === "running",
     isMuted: () => muted,
     setMuted,
     toggleMute,

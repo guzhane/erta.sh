@@ -138,7 +138,7 @@ export function buildMisoKnowledge(): string {
       "[SITE, CONTACT & PRIVACY]",
       `Miso's spot: Grey Scottish fold cat with orange eyes living in Oguzhan's office on ${profile.site}.`,
       "Office & computer: Entering the office door on the left reaches the office computer desktop with Blog, Resume, Download CV, Contact, and Privacy.",
-      "Treats (fish biscuits): 6 daily treats total — 2 on high rooftops (Yöneliş ridge and Reyz roof, spots yonelis-ridge and reyz-roof at stops yonelis and reyz) and 4 from local quests: Flying Pig atop Pinlet, Akyaka Fisherman on the street, Stagehand beside the Talks stage, and the Old Warrior in the forest (warm the office desk coffee mug on the 1984 computer).",
+      "Treats (fish biscuits): 5 daily treats total — 1 on the Yöneliş rooftop ridge (spot yonelis-ridge at stop yonelis), 1 in the secret sky cloud gauntlet above the tall pine between Reyz and Pinlet (spot sky-cloud), and 3 from local quests: Tech Recruiter (quick career quiz on the street), Flying Pig atop Pinlet (check Pinlet and Ember), and Stagehand beside the Talks stage (check the talk notes). Elsewhere on the street, the Akyaka Fisherman points visitors toward Miso's office, and the Old Warrior in the forest offers a shortcut back to the office.",
       `Contact note (${contactNote.heading}): ${contactNote.lines.join(" ")}`,
       `Privacy (${privacyNote.heading}): ${privacyNote.lines.join(" ")}`,
     ].join("\n"),

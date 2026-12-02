@@ -17,8 +17,56 @@ const JSON_HEADERS = {
   "X-Content-Type-Options": "nosniff",
 } as const;
 
+const ALLOWED_ORIGINS = new Set<string>(["https://erta.sh", "https://staging.erta.sh"]);
+const SAFE_ERROR_NAME_RE = /^[A-Za-z0-9_.-]{1,64}$/;
+
 type BodyReadResult = { ok: true; text: string } | { ok: false; reason: "too_large" | "invalid_utf8" | "unreadable" };
 type QuestionParseResult = { ok: true; question: string } | { ok: false; error: string };
+
+function sanitizeErrorName(error: unknown): string {
+  if (error instanceof Error && typeof error.name === "string" && SAFE_ERROR_NAME_RE.test(error.name)) {
+    return error.name;
+  }
+  return "UnknownError";
+}
+
+/** Logs a sanitized structured error event via `console.error` without leaking secrets, IPs, headers, or raw messages. */
+export function logWorkerError(event: string, error?: unknown, meta?: Record<string, string | boolean>): void {
+  const payload: Record<string, string | boolean> = { event };
+  if (error !== undefined) {
+    payload.error = sanitizeErrorName(error);
+  }
+  if (meta) {
+    for (const [key, value] of Object.entries(meta)) {
+      payload[key] = value;
+    }
+  }
+  console.error("[miso]", JSON.stringify(payload));
+}
+
+function isAllowedOrigin(originHeader: string | null, requestUrl: string): boolean {
+  if (originHeader === null) return true;
+  const trimmed = originHeader.trim();
+  if (trimmed.length === 0) return false;
+
+  let parsedOrigin: URL;
+  try {
+    parsedOrigin = new URL(trimmed);
+  } catch {
+    return false;
+  }
+
+  // Require an exact serialized origin (no path, query, fragment, or credentials).
+  if (parsedOrigin.origin !== trimmed) return false;
+
+  if (parsedOrigin.origin === new URL(requestUrl).origin) return true;
+  if (ALLOWED_ORIGINS.has(parsedOrigin.origin)) return true;
+  if (parsedOrigin.protocol === "http:" && (parsedOrigin.hostname === "localhost" || parsedOrigin.hostname === "127.0.0.1")) {
+    return true;
+  }
+
+  return false;
+}
 
 function jsonResponse(body: Record<string, unknown>, status: number, extraHeaders?: Record<string, string>): Response {
   const headers = new Headers(JSON_HEADERS);
@@ -124,7 +172,9 @@ function parseQuestionBody(rawBody: string): QuestionParseResult {
 }
 
 function scheduleLog(db: D1DatabaseBinding, entry: MisoQuestionLogEntry, ctx?: WorkerExecutionContext): Promise<void> {
-  const writePromise = logQuestion(db, entry).catch(() => {});
+  const writePromise = logQuestion(db, entry).catch((error) => {
+    logWorkerError("d1_write_error", error);
+  });
   if (ctx) {
     ctx.waitUntil(writePromise);
     return Promise.resolve();
@@ -140,6 +190,10 @@ async function handleMisoRequest(
 ): Promise<Response> {
   if (request.method !== "POST") {
     return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "POST" });
+  }
+
+  if (!isAllowedOrigin(request.headers.get("Origin"), request.url)) {
+    return jsonResponse({ error: "Origin not allowed" }, 403);
   }
 
   if (env.MISO_ENABLED !== "true") {
@@ -173,6 +227,7 @@ async function handleMisoRequest(
 
   const limiter = env.MISO_RATE_LIMIT;
   if (!limiter) {
+    logWorkerError("rate_limit_missing");
     return jsonResponse({ reason: "upstream", error: miso.canned.napping }, 503);
   }
 
@@ -180,7 +235,8 @@ async function handleMisoRequest(
   try {
     const outcome = await limiter.limit({ key: rateLimitKey(request) });
     allowed = outcome.success;
-  } catch {
+  } catch (error) {
+    logWorkerError("rate_limit_error", error);
     return jsonResponse({ reason: "upstream", error: miso.canned.napping }, 503);
   }
 
@@ -192,11 +248,13 @@ async function handleMisoRequest(
 
   const db = env.MISO_DB;
   if (!db) {
+    logWorkerError("d1_missing");
     return jsonResponse({ reason: "upstream", error: miso.canned.napping }, 503);
   }
 
   const dailyCap = parseDailyCap(env.MISO_DAILY_CAP);
   if (dailyCap === null) {
+    logWorkerError("daily_cap_invalid");
     return jsonResponse({ reason: "upstream", error: miso.canned.napping }, 503);
   }
 
@@ -204,7 +262,8 @@ async function handleMisoRequest(
   let countToday = 0;
   try {
     countToday = await countQuestionsToday(db, now);
-  } catch {
+  } catch (error) {
+    logWorkerError("d1_read_error", error);
     return jsonResponse({ reason: "upstream", error: miso.canned.napping }, 503);
   }
 
@@ -236,7 +295,11 @@ async function handleMisoRequest(
     );
 
     return jsonResponse(payload, 200);
-  } catch {
+  } catch (error) {
+    logWorkerError("upstream_error", error, {
+      model: fallbackModel,
+      hasApiKey: typeof env.GOOGLE_AI_STUDIO_API_KEY === "string" && env.GOOGLE_AI_STUDIO_API_KEY.trim().length > 0,
+    });
     await scheduleLog(
       db,
       {

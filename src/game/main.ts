@@ -275,6 +275,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     if (themePref === null) delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = themePref;
     darkMode = resolveTheme(themePref) === "dark";
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", darkMode ? "#1b1b1b" : "#f2ead8");
     setPaletteInverted(darkMode);
     if (markStale) {
       if (layout.W > 0) art[level.id].resize(layout.W, layout.H, layout.H - (layout.artY + level.groundY));
@@ -876,20 +877,16 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       const aboveY = Math.min(head.y, level.groundY - spriteH - 3);
       updateBubbles(rokeMage.id, { x: offsetX + head.x, y: artY + aboveY }, [heroBox, mageBox], mageHead);
     } else {
-      // Every street NPC hollers automatically on approach (and the Fisherman hollers right on load at the start zone),
-      // giving progress-aware hints about what to do or who to talk to next.
+      // Street NPCs holler automatically on approach within STOP_RANGE, giving progress-aware hints about what to do
+      // or who to talk to next.
       let hollerNpc: QuestNpcId | null = null;
       if (level.id === "outside" && interaction.open === null && !changing) {
-        if (bubbleStop?.id === "intro") {
-          hollerNpc = "fisherman";
-        } else {
-          let bestDist = STOP_RANGE;
-          for (const stop of npcStops) {
-            const dist = Math.abs(player.x - stop.centerX);
-            if (dist < bestDist) {
-              bestDist = dist;
-              hollerNpc = stop.id;
-            }
+        let bestDist = STOP_RANGE;
+        for (const stop of npcStops) {
+          const dist = Math.abs(player.x - stop.centerX);
+          if (dist < bestDist) {
+            bestDist = dist;
+            hollerNpc = stop.id;
           }
         }
       }
@@ -1078,9 +1075,11 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const quizQuestion = recruiterPanel?.querySelector<HTMLElement>("[data-quiz-question]") ?? null;
   const quizChoices = recruiterPanel ? [...recruiterPanel.querySelectorAll<HTMLButtonElement>("[data-quiz-choice]")] : [];
   const quizFeedback = recruiterPanel?.querySelector<HTMLElement>("[data-quiz-feedback]") ?? null;
+  let quizRenderedDay = treatState.day;
 
   function populateRecruiterQuiz() {
-    const q = recruiterQuestionForDay(treatState.day);
+    quizRenderedDay = treatState.day;
+    const q = recruiterQuestionForDay(quizRenderedDay);
     if (quizQuestion) quizQuestion.textContent = q.prompt;
     quizChoices.forEach((button, index) => {
       button.textContent = q.choices[index] ?? "";
@@ -1095,6 +1094,10 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     button.addEventListener("click", () => {
       if (interaction.open !== "recruiter") return;
       ensureCurrentDay();
+      if (treatState.day !== quizRenderedDay) {
+        populateRecruiterQuiz();
+        return;
+      }
       const idx = Number(button.dataset.quizChoice);
       const result = answerRecruiterQuiz(quests, treatState, treatState.day, idx);
       quests = result.quests;
@@ -1146,7 +1149,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   }
 
   misoActionButton?.addEventListener("click", () => {
-    if (sceneState.transition !== null || zoom !== null || desktopOpen) return;
+    if (sceneState.transition !== null || zoom !== null || desktopOpen || interaction.open !== null) return;
     const valid = validateAction(misoAction, MISO_ALLOWLIST);
     if (!valid) return;
 
@@ -1373,7 +1376,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     if (closingId === cat.id) {
       misoAbort?.abort();
       misoAbort = null;
-      misoBusy = false;
+      setMisoWaiting(false);
     }
     interaction = closePanel(interaction);
     closedAt = performance.now();
@@ -1396,7 +1399,12 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       close();
       return;
     }
-    if (event.key === "Tab") trapTab(event, panel, [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)]);
+    if (event.key === "Tab") {
+      const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (item) => item.tabIndex >= 0 && !item.closest("[inert], [hidden]"),
+      );
+      trapTab(event, panel, items);
+    }
   }
 
   function keyAction(event: KeyboardEvent, type: "down" | "up"): KeyAction {
@@ -1486,13 +1494,13 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   });
   muteButton?.addEventListener("click", (event) => toggleMute(event.detail > 0));
   syncMuteButton();
+  const unlockEvents = ["keydown", "pointerdown", "touchend", "click"] as const;
   const unlockAudio = () => {
     audio.unlock();
-    window.removeEventListener("keydown", unlockAudio, true);
-    window.removeEventListener("pointerdown", unlockAudio, true);
+    if (!audio.isRunning()) return;
+    for (const type of unlockEvents) window.removeEventListener(type, unlockAudio, true);
   };
-  window.addEventListener("keydown", unlockAudio, { capture: true });
-  window.addEventListener("pointerdown", unlockAudio, { capture: true });
+  for (const type of unlockEvents) window.addEventListener(type, unlockAudio, { capture: true });
   resize();
   // Later resizes wait for things to settle: a phone's URL bar fires one on every scroll, and each rebuilds the layers.
   let resizeTimer: ReturnType<typeof setTimeout> | undefined;

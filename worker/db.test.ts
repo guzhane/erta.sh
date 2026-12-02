@@ -83,7 +83,7 @@ test("retentionCutoffIso subtracts exactly 90 UTC days across month and year bou
   assert.equal(retentionCutoffIso(new Date("2026-03-01T00:00:00.000Z")), "2025-12-01T00:00:00.000Z");
 });
 
-test("countQuestionsToday queries UTC day start and rejects invalid D1 counts", async () => {
+test("countQuestionsToday queries UTC day start for ok = 1 rows and rejects invalid D1 counts", async () => {
   const now = new Date("2026-12-01T19:45:00.000Z");
   {
     const { db, queries } = createFakeDb({ firstResult: { count: 42 } });
@@ -91,7 +91,7 @@ test("countQuestionsToday queries UTC day start and rejects invalid D1 counts", 
     assert.equal(count, 42);
     assert.deepEqual(queries, [
       {
-        sql: "SELECT COUNT(*) AS count FROM questions WHERE asked_at >= ?",
+        sql: "SELECT COUNT(*) AS count FROM questions WHERE asked_at >= ? AND ok = 1",
         bindings: ["2026-12-01T00:00:00.000Z"],
       },
     ]);

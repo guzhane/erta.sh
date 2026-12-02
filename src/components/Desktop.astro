@@ -6,6 +6,7 @@
 // Without JS it is hidden (the page already shows the same content).
 import { getCollection } from "astro:content";
 import "@fontsource/inter/400.css";
+import "@fontsource/inter/700.css";
 import { contactNote, privacyNote } from "../data/desk.ts";
 import { profile } from "../data/profile.ts";
 import { type IconName, iconRects } from "../desktop/icons.ts";
@@ -194,7 +195,8 @@ const icons: {
   </div>
 
   <footer class="statusbar">
-    <span class="status-hint" id="desktop-status" role="status" aria-live="polite"></span>
+    <span class="status-hint" id="desktop-status"></span>
+    <span class="sr-only" id="desktop-live" role="status" aria-live="polite"></span>
     <span class="status-actions">
       <span class="status-rss"><ExternalLink href="/rss.xml">RSS</ExternalLink></span>
       <button
@@ -231,6 +233,10 @@ const icons: {
     color: var(--ink);
     font-family: var(--pixel);
     overflow: hidden;
+  }
+
+  :root[data-theme="dark"] .desktop {
+    --stipple: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='1' height='1' fill='%23f2ead8'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23f2ead8'/%3E%3C/svg%3E");
   }
 
   .js .desktop:not(.is-open) {
@@ -749,7 +755,14 @@ const icons: {
     font-style: italic;
   }
 
+  .desktop .blog-article hr {
+    border: 0;
+    border-top: 2px solid var(--ink);
+    margin: 2em 0;
+  }
+
   .desktop .blog-article code,
+  .desktop .blog-article kbd,
   .desktop .blog-article pre {
     font-family: var(--mono);
     font-size: 0.875em;
@@ -768,12 +781,52 @@ const icons: {
     line-height: 1.5;
   }
 
+  .desktop .blog-article pre code {
+    font-size: inherit;
+  }
+
+  .desktop .blog-article pre::selection,
+  .desktop .blog-article pre ::selection {
+    background: var(--cream);
+    color: var(--ink);
+  }
+
   .desktop .blog-article img,
   .desktop .blog-article video {
     display: block;
     max-width: 100%;
     height: auto;
     border: 3px solid var(--ink);
+  }
+
+  .desktop .blog-article figcaption {
+    font-size: 0.875rem;
+    margin-top: 0.5em;
+  }
+
+  .desktop .blog-article table {
+    border-collapse: collapse;
+    width: 100%;
+    display: block;
+    overflow-x: auto;
+  }
+
+  .desktop .blog-article th,
+  .desktop .blog-article td {
+    border: 1px solid var(--ink);
+    padding: 0.35em 0.6em;
+    text-align: left;
+  }
+
+  .desktop .blog-article th {
+    background: var(--ink);
+    color: var(--cream);
+  }
+
+  .desktop .blog-article th::selection,
+  .desktop .blog-article th ::selection {
+    background: var(--cream);
+    color: var(--ink);
   }
 
   .desktop .blog-article a {
@@ -954,6 +1007,7 @@ const icons: {
     const windowsBox = document.getElementById("desktop-windows");
     const activeTitle = document.getElementById("desktop-active-title");
     const statusLine = document.getElementById("desktop-status");
+    const statusLive = document.getElementById("desktop-live");
     const muteBtn = document.getElementById("desktop-mute");
     const coarsePointer = window.matchMedia("(pointer: coarse)");
     let state: WindowState = closedState;
@@ -984,10 +1038,12 @@ const icons: {
 
     const flashStatus = (message: string) => {
       transientStatus = message;
+      if (statusLive) statusLive.textContent = message;
       syncChrome();
       clearTimeout(transientTimer);
       transientTimer = setTimeout(() => {
         transientStatus = "";
+        if (statusLive) statusLive.textContent = "";
         syncChrome();
       }, 2500);
     };
@@ -1056,12 +1112,29 @@ const icons: {
       }
     };
 
-    const sanitizePostArticle = (article: HTMLElement): HTMLElement => {
+    const sanitizePostArticle = (article: HTMLElement, postUrl: string): HTMLElement => {
       const clone = article.cloneNode(true) as HTMLElement;
+      const base = new URL(postUrl, window.location.origin);
       for (const bad of clone.querySelectorAll("script, style, iframe, object, embed")) bad.remove();
       for (const link of clone.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+        const raw = link.getAttribute("href")?.trim() ?? "";
+        if (!raw || raw.startsWith("#")) continue;
+        try {
+          link.setAttribute("href", new URL(raw, base).href);
+        } catch {
+          // Leave malformed hrefs untouched.
+        }
         link.target = "_blank";
         link.rel = "noopener";
+      }
+      for (const media of clone.querySelectorAll<HTMLElement>("[src]")) {
+        const raw = media.getAttribute("src")?.trim() ?? "";
+        if (!raw) continue;
+        try {
+          media.setAttribute("src", new URL(raw, base).href);
+        } catch {
+          // Leave malformed src values untouched.
+        }
       }
       return clone;
     };
@@ -1100,7 +1173,7 @@ const icons: {
         const doc = new DOMParser().parseFromString(html, "text/html");
         const article = doc.querySelector("main article");
         if (!(article instanceof HTMLElement)) throw new Error("missing article");
-        const clean = sanitizePostArticle(article);
+        const clean = sanitizePostArticle(article, url);
         postCache.set(slug, clean);
         blogArticle.replaceChildren(clean.cloneNode(true));
       } catch {
@@ -1194,11 +1267,20 @@ const icons: {
       state = closedState;
       transientStatus = "";
       clearTimeout(transientTimer);
+      if (statusLive) statusLive.textContent = "";
+      clearContactStatus();
       syncChrome();
       focusIcon(0);
       startClock();
     });
-    root.addEventListener("desktop:hide", stopClock);
+    root.addEventListener("desktop:hide", () => {
+      stopClock();
+      blogRequestId++;
+      transientStatus = "";
+      clearTimeout(transientTimer);
+      if (statusLive) statusLive.textContent = "";
+      clearContactStatus();
+    });
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || getComputedStyle(root).display === "none" || e.defaultPrevented) return;
       e.preventDefault();
@@ -1232,15 +1314,18 @@ const icons: {
     const email = document.getElementById("contact-email");
     const status = document.getElementById("contact-status");
     let statusTimer: ReturnType<typeof setTimeout> | undefined;
+    function clearContactStatus() {
+      clearTimeout(statusTimer);
+      if (!status) return;
+      status.textContent = "";
+      status.classList.remove("is-ok");
+    }
     const say = (text: string, ok: boolean) => {
       if (!status) return;
       status.textContent = text;
       status.classList.toggle("is-ok", ok);
       clearTimeout(statusTimer);
-      statusTimer = setTimeout(() => {
-        status.textContent = "";
-        status.classList.remove("is-ok");
-      }, 2000);
+      statusTimer = setTimeout(clearContactStatus, 2000);
     };
     document.getElementById("contact-copy")?.addEventListener("click", async () => {
       if (!email) return;
