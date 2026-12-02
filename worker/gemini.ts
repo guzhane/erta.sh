@@ -187,7 +187,11 @@ export function mapGeminiResponse(
 }
 
 /** Calls Gemini (`MISO_MODEL` or `gemini-3.5-flash-lite`) with structured JSON output and returns a validated Miso reply. */
-export async function askGemini(question: string, env: WorkerEnv, options: AskGeminiOptions = {}): Promise<MisoHandlerReply> {
+export async function askGemini(
+  question: string,
+  env: Pick<WorkerEnv, "GOOGLE_AI_STUDIO_API_KEY" | "MISO_MODEL">,
+  options: AskGeminiOptions = {},
+): Promise<MisoHandlerReply> {
   const apiKey = typeof env.GOOGLE_AI_STUDIO_API_KEY === "string" ? env.GOOGLE_AI_STUDIO_API_KEY.trim() : "";
   if (!apiKey) {
     throw new MisoUpstreamError();

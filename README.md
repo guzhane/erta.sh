@@ -32,6 +32,8 @@ pnpm check        # lint, typecheck, tests and build: what CI runs
 | `pnpm lint` / `pnpm format`           | Biome lint, or lint and fix                                                                                       |
 | `pnpm typecheck`                      | `astro check`                                                                                                     |
 | `pnpm run deploy` / `pnpm preview:cf` | Build and deploy to Cloudflare, or build and serve locally the Workers way (see [docs/deploy.md](docs/deploy.md)) |
+| `pnpm run deploy:staging`             | Build and deploy to the isolated staging Worker (`staging.erta.sh`)                                               |
+| `pnpm miso:questions` / `miso:eval`   | Inspect the last 50 anonymous Ask Miso D1 rows, or run the 22-question Gemini quality eval                        |
 | `pnpm shoot <dir> <w>x<h>[@dpr]`      | Screenshot the running site in headless Chromium; fails if a frame has more than two colors                       |
 
 ## How it's built
@@ -44,19 +46,21 @@ src/
   content/blog/ blog posts as MDX; the file name is the slug
   layouts/      Page.astro, the layout for normal (non-game) pages
   styles/       page.css, two-color styles for those pages; tokens.css, the two colors and the checker tile for every page
-  components/   Resume.astro (the /resume page and the desktop's Resume window), Desktop.astro and Window.astro (the retro desktop on the office computer), Panel.astro and StopContent.astro (a stop's text), ExternalLink.astro (a new-tab link with its arrow cue)
-  lib/          small pure helpers (post dates and sorting, resume ordering, the CSP hash check, JSON-LD escaping)
-  data/         the content: jobs, projects, talks, profile, resume extras, and the words shown in the game
+  components/   Resume.astro (the /resume page and the desktop's Resume window), Desktop.astro and Window.astro (the retro desktop on the office computer), AskMiso.astro (the Ask Miso dialog), Panel.astro and StopContent.astro (a stop's text), ExternalLink.astro (a new-tab link with its arrow cue)
+  lib/          small pure helpers (post dates and sorting, resume ordering, the CSP hash check, JSON-LD escaping, Miso knowledge & action allowlist)
+  data/         the content: jobs, projects, talks, profile, resume extras, generated Miso post text, and the words shown in the game
   game/
     main.ts     start-up: canvas, input, the loop, speech bubbles
     engine/     physics, input (keys.ts routes key presses), camera
     render/     palette, dithering, sprites, pixel font, canvas helpers
-    art/        everything drawn: the character, scenery, buildings, the office, the cat and the flying pig
+    art/        everything drawn: the character, scenery, buildings, the office, the cat, treats and the flying pig
     levels/     level definitions: where things are, and the scene state machine
     scenes/     how each scene (the street, the office) is drawn each frame
   desktop/      pure logic and icons for the retro desktop on the office computer
+worker/         Cloudflare Worker for /api/miso (rate limit, D1 daily cap & anonymous log, Gemini call, 90-day prune cron)
+migrations/     D1 SQL schema migrations for Ask Miso
 docs/           architecture, art-style and deploy notes
-scripts/        tooling (screenshots, the apple-touch-icon)
+scripts/        tooling (screenshots, the apple-touch-icon, Miso blog sync and quality eval)
 ```
 
 `pnpm shoot` needs a headless Chromium: it uses `$CHROMIUM` if set, else Playwright's `chrome-headless-shell` if installed

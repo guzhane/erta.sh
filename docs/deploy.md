@@ -1,17 +1,20 @@
 # Deploying to Cloudflare
 
-erta.sh is a static Astro build (`dist/`) served by **Cloudflare Workers static assets**: no Worker script, just files. The config is [`wrangler.jsonc`](../wrangler.jsonc); headers are in [`public/_headers`](../public/_headers); unknown URLs get `dist/404.html` (from `src/pages/404.astro`).
+erta.sh is a static Astro build (`dist/`) served by **Cloudflare Workers static assets** behind a small Worker (`worker/index.ts`) that runs only for `/api/*` (`assets.run_worker_first: ["/api/*"]`). Every other path is served directly from static assets, with headers from [`public/_headers`](../public/_headers) and unknown URLs returning `dist/404.html` (from `src/pages/404.astro`). The config is [`wrangler.jsonc`](../wrangler.jsonc).
 
-Reference: [Workers static assets](https://developers.cloudflare.com/workers/static-assets/) (config keys, `not_found_handling`), [headers](https://developers.cloudflare.com/workers/static-assets/headers/), [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/).
+Reference: [Workers static assets](https://developers.cloudflare.com/workers/static-assets/) (config keys, `not_found_handling`, `run_worker_first`), [headers](https://developers.cloudflare.com/workers/static-assets/headers/), [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/), [D1](https://developers.cloudflare.com/d1/).
 
 ## Scripts
 
-| Command           | What it does                                                                     |
-| ----------------- | -------------------------------------------------------------------------------- |
-| `pnpm run deploy` | `pnpm build`, then `wrangler deploy`: uploads `dist/` to the `erta-sh` Worker    |
-| `pnpm preview:cf` | `pnpm build`, then `wrangler dev`: serves the build locally the way Workers does |
+| Command                   | What it does                                                                                                |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `pnpm run deploy`         | `pnpm build`, then `wrangler deploy`: deploys `worker/index.ts` and `dist/` to the `erta-sh` Worker         |
+| `pnpm run deploy:staging` | `pnpm build`, then `wrangler deploy --env staging`: deploys to the isolated `erta-sh-staging` Worker        |
+| `pnpm preview:cf`         | `pnpm build`, then `wrangler dev`: serves the build and `/api/miso` locally with local D1                   |
+| `pnpm miso:questions`     | Queries the last 50 anonymous rows in the remote `erta-sh-miso` D1 database                                 |
+| `pnpm miso:eval`          | Runs the 22-question Ask Miso evaluation suite against Gemini (uses `GOOGLE_AI_STUDIO_API_KEY` from `.env`) |
 
-Both run Wrangler through `pnpm dlx wrangler@4.169.1` instead of a devDependency. Wrangler pulls in `workerd` and `esbuild`, which added about 880 lines to `pnpm-lock.yaml`, native binaries to every CI install and build-script prompts, for a tool used a few times a year. Bump the pinned version in `package.json` when you want a newer one.
+Wrangler runs through `pnpm dlx wrangler@4.169.1` instead of a devDependency. Wrangler pulls in `workerd` and `esbuild`, which added about 880 lines to `pnpm-lock.yaml`, native binaries to every CI install and build-script prompts, for a tool used a few times a year. Bump the pinned version in `package.json` when you want a newer one.
 
 ## First deploy (by hand)
 
@@ -49,6 +52,37 @@ Dashboard: Worker, Deployments, pick an earlier version, **Rollback**. CLI: `pnp
 Scripts have no `'unsafe-inline'`. The one inline script (the `js` class toggle in `src/pages/index.astro`) is allowed by its SHA-256 hash in `script-src`; bundled scripts are kept out of the HTML by `vite.build.assetsInlineLimit` in `astro.config.mjs`, so they load from `/_astro/` under `'self'`. `pnpm build` fails if a built page has an inline script whose hash is not in `_headers`, and prints the hash to add (`src/lib/csp.ts`).
 
 A file under `/_astro/` matches both the `/*` and the `/_astro/*` rule, and Cloudflare joins a header set by two rules with a comma. The `! Cache-Control` line in the `/_astro/*` block detaches the `/*` value first. After a deploy, check it: `curl -I https://erta.sh/_astro/<file>` must show only `Cache-Control: public, max-age=31536000, immutable`.
+
+## Ask Miso backend (Worker, D1, secrets, cap & kill switch)
+
+`POST /api/miso` runs in `worker/index.ts` and calls Google's Gemini API (`@google/genai/web`). All config lives in `wrangler.jsonc`:
+
+- **Kill switch (`MISO_ENABLED`):** fail-closed. Any value other than `"true"` makes `POST /api/miso` return `503 { reason: "off" }` immediately (refunding the visitor's treat in the client) without touching rate limits, D1 or Gemini. Production starts at `"false"` until the launch gate below is complete. To shut Miso off in an emergency, set `MISO_ENABLED` to `"false"` in `wrangler.jsonc` (or the Worker dashboard) and redeploy.
+- **Model (`MISO_MODEL`):** defaults to `gemini-3.5-flash-lite` (`ThinkingLevel.MINIMAL`). Changing the model is a single var change.
+- **Daily cap (`MISO_DAILY_CAP`):** `300` questions per UTC day in production (`50` in staging), enforced from the D1 `questions` table (`429 { reason: "cap" }` when reached). Invalid or missing D1 config fails closed with `503`.
+- **Rate limit (`MISO_RATE_LIMIT`):** Workers Rate Limiting binding allowing `6` requests per `60` seconds per `CF-Connecting-IP` (`429 { reason: "rate" }`).
+- **D1 database (`MISO_DB`):** stores anonymous rows (`id`, `asked_at`, `question`, `answer`, `action`, `model`, `input_tokens`, `output_tokens`, `ok` — no IP, user agent or cookie). Migrations live in `migrations/0001_miso_questions.sql`. A daily cron trigger (`0 3 * * *`) deletes rows older than 90 days.
+- **Secret (`GOOGLE_AI_STUDIO_API_KEY`):** never committed. Locally, `wrangler dev` reads it from `.env` or `.dev.vars` (both gitignored). In Cloudflare, set it with `wrangler secret put`.
+- **Staging environment (`--env staging`):** deploys to `erta-sh-staging` (`https://staging.erta.sh/`) with its own D1 database (`erta-sh-miso-staging`), rate-limit namespace (`1002`), `MISO_ENABLED: "true"`, and `MISO_DAILY_CAP: "50"`.
+
+### Production launch gate (one-time setup)
+
+Do not enable `MISO_ENABLED: "true"` in production until every step below is done (free-tier Gemini keys allow Google to use prompts to improve products; paid-tier keys do not):
+
+1. Move the Google AI Studio API key's Google Cloud project to the **paid tier** and create a **$10/month budget alert** on the billing account.
+2. Create the production D1 database and copy its `database_id` into `wrangler.jsonc` (replacing the placeholder `00000000-0000-0000-0000-000000000000`):
+
+   ```sh
+   pnpm dlx wrangler@4.169.1 d1 create erta-sh-miso
+   pnpm dlx wrangler@4.169.1 d1 migrations apply erta-sh-miso --remote
+   ```
+3. Upload the paid-tier API key to the production Worker:
+
+   ```sh
+   pnpm dlx wrangler@4.169.1 secret put GOOGLE_AI_STUDIO_API_KEY
+   ```
+4. Set `"MISO_ENABLED": "true"` in `wrangler.jsonc` and deploy (`pnpm run deploy` or merge to `main`).
+5. Smoke-test one question on `https://erta.sh` and verify it appears in `pnpm miso:questions`.
 
 ## Deliberately not done
 

@@ -163,6 +163,37 @@ focus returns to the hidden focusable `#game-focus` region (the canvas can't tak
 plain sections of the page. A panel is centred by layout (`inset: 0; margin: auto`), not by a half-size translate, so it sits on
 whole device pixels. `scripts/shoot.mjs --press e` opens a panel for screenshots.
 
+## Ask Miso, treats and the Worker
+
+Six daily fish-biscuit treats (`src/game/treats.ts`, pure and tested; `art/treats.ts` draws them) live in the world: two
+on street rooftops (`yonelis-ridge` and `reyz-roof`) and four earned from local NPC mini-quests (`src/game/quests.ts`).
+Counts persist in `localStorage` under `erta.treats` keyed by local date so all six return at local midnight; storage
+failures fall back to in-memory state for the session. The HTML treat counter stays hidden until the first treat of the
+day is collected.
+
+Awake in the office, Miso shows an E prompt. With 0 treats she replies with a no-treat line; with 1 or more, E opens
+`src/components/AskMiso.astro` (a modal dialog reusing the panel pause, focus trap and `dvh` mobile layout). Submitting a
+question holds one treat and calls `POST /api/miso` through `src/game/miso-client.ts` (15 s timeout; `?miso=mock` returns
+a canned reply in dev builds for screenshots). On success, one treat is spent, the plain-text answer (`textContent` only)
+appears in Miso's speech bubble and `#game-status`, and an optional allowlisted **Show me** button (`src/lib/miso-allowlist.ts`)
+either navigates to a stop (`go_to_stop`, with an iris transition across scenes) or opens a site page (`open_page`). Every
+error, rate-limit, cap or kill-switch response refunds the treat and shows a canned napping line.
+
+The backend is a Cloudflare Worker (`worker/index.ts`, `worker/handler.ts`, `worker/gemini.ts`, `worker/db.ts`) sitting in
+front of static assets via `assets.run_worker_first: ["/api/*"]` in `wrangler.jsonc`. Non-`/api/*` requests delegate
+directly to `ASSETS.fetch`. For `POST /api/miso`, the Worker enforces:
+
+- `MISO_ENABLED` kill switch (fail-closed `503` when not `"true"`),
+- strict JSON content-type, 1 KB payload cap and 1–200 character trimmed question validation (`400`/`413`/`415`),
+- per-IP rate limiting via the `MISO_RATE_LIMIT` Workers Rate Limiting binding (`6` requests per `60` s, `429`),
+- a global UTC daily cap (`MISO_DAILY_CAP`, default `300`, `429`) counted in Cloudflare D1 (`MISO_DB`, `migrations/0001_miso_questions.sql`),
+- Gemini structured-output calls via `@google/genai/web` (`gemini-3.5-flash-lite`, `ThinkingLevel.MINIMAL`, byte-stable
+  system instruction from `src/lib/miso-knowledge.ts` + generated `src/data/miso-posts.ts` kept in sync by
+  `scripts/sync-miso-posts.mjs`), sanitizing any off-allowlist action back to `{ type: "none" }`,
+- anonymous D1 logging (`asked_at`, `question`, `answer`, `action`, `model`, `input_tokens`, `output_tokens`, `ok` — no IP,
+  cookie or visitor identifier) via `ctx.waitUntil`, with a daily `0 3 * * *` cron pruning rows older than 90 days.
+  See `docs/deploy.md` for D1 setup, secrets, staging and the launch checklist.
+
 ## Normal pages
 
 `/about`, `/blog`, `/blog/<slug>`, `/resume` and the 404 are ordinary pages, not part of the game. Posts are MDX files in
