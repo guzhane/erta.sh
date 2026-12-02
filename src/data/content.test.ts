@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { OFFICE_TREATS } from "../game/levels/office.ts";
+import { TREATS } from "../game/levels/outside.ts";
+import { TREAT_COUNT } from "../game/treats.ts";
 import { contactNote, privacyNote } from "./desk.ts";
+import { wanderer } from "./forest.ts";
 import { intro } from "./intro.ts";
 import { currentJob, jobs } from "./jobs.ts";
 import { treatCounterLabel, treatCounterText, treatFoundAnnouncement } from "./labels.ts";
 import { profile } from "./profile.ts";
 import { projects } from "./projects.ts";
+import { QUEST_TREAT_IDS, questAnnouncements, questItemLabels, questNpcs } from "./quests.ts";
 import { education } from "./resume.ts";
 import { miso } from "./secrets.ts";
 import { talks } from "./talks.ts";
@@ -95,4 +100,54 @@ test("desktop Contact and Privacy notes have headings and non-empty lines", () =
 
 test("Miso copy includes Show me button label", () => {
   assert.equal(miso.showMe, "Show me");
+});
+
+test("quest NPCs, item labels, announcements, and forest warrior copy are complete and non-empty", () => {
+  assert.equal(wanderer.heading, "Old warrior");
+  assert.deepEqual(wanderer.lines, [
+    "I used to walk the whole level like you. Then I took a pinecone to the knee.",
+    "Press E if you've got good knees and time for an errand.",
+  ]);
+
+  assert.deepEqual(questItemLabels, { "warm-mug": "WARM MUG", "brass-lure": "BRASS LURE" });
+  for (const label of Object.values(questItemLabels)) {
+    assert.ok(label.trim().length > 0);
+  }
+
+  assert.ok(questAnnouncements.mugWarmed.trim().length > 0);
+  assert.ok(questAnnouncements.mugPickedUp.trim().length > 0);
+  assert.ok(questAnnouncements.lureReceived.trim().length > 0);
+  const singleReward = questAnnouncements.treatReward("Flying Pig", 1);
+  const multiReward = questAnnouncements.treatReward("Stagehand", 3);
+  assert.match(singleReward, /Flying Pig/);
+  assert.match(singleReward, /\b1 treat\b/);
+  assert.match(multiReward, /Stagehand/);
+  assert.match(multiReward, /\b3 treats\b/);
+
+  const npcList = Object.values(questNpcs);
+  assert.equal(npcList.length, QUEST_TREAT_IDS.length);
+  for (const npc of npcList) {
+    assert.ok(npc.heading.trim().length > 0);
+    assert.ok((QUEST_TREAT_IDS as readonly string[]).includes(npc.treatId));
+    for (const [key, value] of Object.entries(npc)) {
+      if (Array.isArray(value)) {
+        assert.ok(value.length > 0, `${npc.id}.${key} must not be empty`);
+        for (const line of value) {
+          assert.equal(typeof line, "string");
+          assert.ok(line.trim().length > 0, `${npc.id}.${key} contains a blank line`);
+        }
+      }
+    }
+  }
+});
+
+test("world treats and quest treat IDs combine to TREAT_COUNT unique entries with zero overlap", () => {
+  const worldIds = [...TREATS.map((t) => t.id), ...OFFICE_TREATS.map((t) => t.id)];
+  const combined = [...worldIds, ...QUEST_TREAT_IDS];
+  assert.equal(QUEST_TREAT_IDS.length, 4);
+  assert.equal(combined.length, TREAT_COUNT);
+  assert.equal(new Set(combined).size, TREAT_COUNT);
+  for (const id of QUEST_TREAT_IDS) {
+    assert.equal(worldIds.includes(id), false, `${id} must not overlap world treats`);
+  }
 });
