@@ -142,30 +142,36 @@ function yonelis(ctx: CanvasRenderingContext2D, left: number, top: number) {
 const AW = 84;
 const AH = 64;
 const A_ROOF_H = 16;
-// Sawtooth: three teeth, each with a flat cap 8 wide on top (the cap is what you stand on).
+// Sawtooth: three teeth, each with a flat flashing cap 8 wide on top (the cap is what you stand on).
 const A_TOOTH = 26;
 const A_CAP = 8;
 const A_TEETH = [0, 1, 2].map((t) => ({ x1: 3 + t * A_TOOTH, x2: 3 + t * A_TOOTH + A_CAP, top: 0 }));
+const aToothW = (i: number) => Math.round(A_CAP + (A_TOOTH - A_CAP) * (i / (A_ROOF_H - 1)));
 function atolye15(ctx: CanvasRenderingContext2D, left: number, top: number) {
   const p = pen(ctx, left, top);
   const roofH = A_ROOF_H;
-  // Sawtooth roof: three identical teeth. Each has a vertical glazed face on the left (toward the light)
-  // and a dithered sloped back falling to the right, all above one solid ink roof line.
-  const tooth = A_TOOTH;
-  // Solid cream behind the teeth, so nothing from the scenery shows through the roof.
-  p.fill(2, 0, AW - 4, roofH, CREAM);
+  // Sawtooth roof: three identical bays, each rising vertically on the lit left side (clerestory glass)
+  // and sloping smoothly down to the right with a crisp 2px roofline, sitting above one solid ink cornice.
   for (let t = 0; t < 3; t++) {
-    const x0 = 3 + t * tooth;
+    const x0 = 3 + t * A_TOOTH;
     for (let i = 0; i < roofH; i++) {
-      // The first rows are held at the cap width, so the tip is a flat top rather than a point.
-      const w = Math.max(Math.round(tooth * ((i + 1) / roofH)), i < 4 ? A_CAP : 0);
+      const w = aToothW(i);
+      const edge = Math.max(2, w - (i > 0 ? aToothW(i - 1) : A_CAP));
       p.fill(x0, i, w, 1, INK);
-      if (i > 0) {
-        p.tone(x0 + 6, i, Math.max(0, w - 8), 1, 7);
-        p.fill(x0 + 1, i, 4, 1, CREAM);
+      if (i > 0 && i < roofH - 1) {
+        const inner = w - 1 - edge;
+        if (inner > 0) {
+          // Left 2px catches the light as the vertical skylight glazing; the sloped roof behind it shades darker.
+          const glass = Math.min(2, inner);
+          p.fill(x0 + 1, i, glass, 1, i === 5 || i === 10 ? INK : CREAM);
+          if (inner > glass) {
+            const roofX = x0 + 1 + glass;
+            const roofW = inner - glass;
+            p.tone(roofX, i, roofW, 1, (x) => (x > x0 + Math.floor(w * 0.65) ? 10 : 6));
+          }
+        }
       }
     }
-    p.fill(x0 + 3, 1, 1, roofH - 1, INK);
   }
   p.fill(2, roofH - 1, AW - 4, 3, INK);
   // Body.

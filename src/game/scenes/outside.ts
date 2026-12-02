@@ -35,8 +35,6 @@ import {
   SIGN_LEFT,
   SIGN_RIGHT,
   SIGNPOST_X,
-  SKY_PINE_PLATFORM,
-  SKY_PINE_X,
   STOPS,
   TREATS,
   WORLD_H,
@@ -159,14 +157,6 @@ export function createOutsideArt(): SceneArt {
       drawWanderer(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
       drawRadio(ctx, offsetX, artY + GROUND_Y, RADIO_X, time, reducedMotion, radioPlaying);
       if (PINLET_X !== undefined) drawPig(ctx, offsetX, artY, PINLET_X, time, reducedMotion);
-      // Subtle upward cloud-wisp glint above the tall pine between Reyz and Pinlet hinting at the sky stage.
-      const wispBob = reducedMotion ? 0 : Math.floor(time * 2) % 3;
-      const wx = Math.round(offsetX + SKY_PINE_X);
-      const wy = Math.round(artY + SKY_PINE_PLATFORM.y - 36 - wispBob);
-      ctx.fillStyle = ink();
-      ctx.fillRect(wx - 4, wy, 9, 1);
-      ctx.fillRect(wx - 6, wy + 2, 13, 1);
-      ctx.fillRect(wx - 2, wy - 2, 5, 1);
     },
   };
 }

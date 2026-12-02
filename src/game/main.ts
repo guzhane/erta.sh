@@ -185,6 +185,7 @@ function trapTab(event: KeyboardEvent, container: HTMLElement, items: HTMLElemen
 export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], panels: HTMLElement[]) {
   const ctx = context2d(canvas);
   const prompt = document.getElementById("controls");
+  const plainSiteLink = document.getElementById("plain-site-link");
   const hud = document.querySelector<HTMLElement>(".hud");
   const treatCounter = document.getElementById("treat-counter");
   const touchRoot = document.getElementById("touch");
@@ -696,6 +697,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     // The hint and counter stay out of the way during scene changes, the zoom and while the desktop is open.
     const busy = sceneState.transition !== null || zoom !== null || desktopOpen;
     prompt?.classList.toggle("is-busy", busy);
+    plainSiteLink?.classList.toggle("is-busy", busy);
     hud?.classList.toggle("is-busy", busy);
     treatCounter?.classList.toggle("is-busy", busy);
     if (direction !== 0) facing = direction;
@@ -708,6 +710,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     prevCatAwake = nowCatAwake;
     if (radioPlaying) audio.updateRadioMix(radioMix(level.id, player.x, RADIO_X));
     if (Math.abs(player.x - startX) > 8 || !player.grounded) prompt?.classList.add("is-hidden");
+    if (walked > 24 && plainSiteLink && !plainSiteLink.hidden) plainSiteLink.hidden = true;
 
     const renderPos =
       work === "play" ? interpolatedPosition(previousPlayer, player, stepRemainder) : { x: player.x, y: player.y };

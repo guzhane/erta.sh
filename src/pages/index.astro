@@ -388,6 +388,15 @@ const person = {
 		outline-offset: var(--px);
 	}
 
+	.plain-link[hidden] {
+		display: none;
+	}
+
+	.plain-link.is-busy {
+		pointer-events: none;
+		visibility: hidden;
+	}
+
 	/* Top-right HUD stack (treat counter + quest badges) beside the two-color pixel mute toggle. */
 	.top-bar {
 		position: fixed;
