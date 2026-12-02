@@ -27,9 +27,9 @@ Each frame, `main.ts`:
 5. draws the current scene back to front (`scenes/outside.ts` or `scenes/office.ts`). On the street that is the sky wash,
    sun, clouds, parallax layers (`art/scenery.ts`: bay and village only), the red pines and the signpost (world space, in
    the gaps between stops: `PINES` in `levels/outside.ts`), the ground, the static props (baked once into
-   world-sized layers and blitted), the cat and Pinlet's flying pig (`art/mascot.ts`; it flaps and bobs, and holds still
-   with reduced motion), then the character and the E prompt,
-6. opens or positions the speech bubble for the nearest stop (or the cat's, see Levels), and updates the screen-reader
+   world-sized layers and blitted), Pinlet's flying pig (`art/mascot.ts`; it flaps and bobs, and holds still
+   with reduced motion) on the street and the cat (`art/secrets.ts`) on the office floor, then the character and the E prompt,
+6. opens or positions the speech bubble for the nearest stop (or the cat's in the office, see Levels), and updates the screen-reader
    announcement. `bubblePlacement` in `engine/bubble.ts` (pure and tested) puts a bubble above the speaker's head, off the
    signpost; when it cannot fit above with its tail, it goes beside the head instead (right if there is room, else left,
    narrowing to 200 px if it must), clear of the hero and the speaker, with a sideways tail (`.bubble[data-side]`).
@@ -84,10 +84,11 @@ the platforms; `PILES` in `levels/outside.ts` places the stepping crates (`art/c
 reached by jumping only. No stop uses this today (the roof note that did was removed); the engine keeps it, tested. A
 stop can also set `promptX` to draw its prompt somewhere other than its centre (the office computer). A ground stop can list
 platform heights it is also usable from (`alsoAt`: the talks stage's deck and podium), so its prompt stays when you jump
-up onto its art. `art/secrets.ts` draws the crates and Miso, the grey Scottish fold on the Reyz roof (using spot colors
-`MISO_GREY`/`MISO_SHADE` for her coat and `MISO_ORANGE`/`TREAT_GOLD` for her awake eyes): she wakes when you land
-beside her and says hello in a speech bubble (`cat` in `src/data/secrets.ts`, placed by `catSpeaking`), while
-`art/treats.ts` draws her golden-orange fish biscuits (`TREAT_GOLD`/`MISO_ORANGE`) above platforms and floors. The Yöneliş gable
+up onto its art. `art/secrets.ts` draws the street's crates and Miso, the grey Scottish fold on the office floor (using spot colors
+`MISO_GREY`/`MISO_SHADE` for her coat and `MISO_ORANGE`/`TREAT_GOLD` for her awake eyes): she wakes when you walk
+beside her (`OFFICE_CAT_X` in `levels/office.ts`, clear of the desk and plant and disjoint from `computer`'s prompt range) and says
+hello in a speech bubble (`cat` in `src/data/secrets.ts`, placed by `catSpeaking`), while `art/treats.ts` draws her golden-orange fish
+biscuits (`TREAT_GOLD`/`MISO_ORANGE`) above platforms and floors (on the street's `yonelis-ridge` and `reyz-roof` roofs). The Yöneliş gable
 is walkable: its ledges are nested steps derived from the roof's own shape (`buildingLedges` in `art/buildings.ts`).
 `?y=<height above ground>` (with `?x=`) starts the player on the platform at that x nearest the height, for screenshots.
 
@@ -110,7 +111,8 @@ into a canvas) is sized to the 31-row hero: the desk at his waist, the monitor's
 computer are placed from one set of numbers in `levels/office.ts` (`EXIT_X`, `EXIT` with the door and sign heights,
 `DESK_TOP`, `COMPUTER`), which also give the stops, the prompt heights and `COMPUTER_SCREEN`. It has a `computer` stop that
 opens the desktop (below): you use it standing beside the chair (`COMPUTER_STAND_X`), so the monitor stays in view, and its
-prompt floats over the monitor. You walk in at `OFFICE_START_X`, out of range of both stops. The exterior is `art/office.ts`.
+prompt floats over the monitor. You walk in at `OFFICE_START_X`, out of range of both stops, and Miso naps on the floor between the
+desk and the olive tree (`OFFICE_CAT_X`). The exterior is `art/office.ts`.
 
 `?at=office` starts inside the office (the blog and resume pages link to it) and `?x=` picks the position in whichever
 scene starts. Parsing is the pure `startFromSearch` in `levels/scenes.ts`. `scripts/shoot.mjs --delay MS` waits that long

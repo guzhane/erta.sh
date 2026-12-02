@@ -208,13 +208,9 @@ function platformTreat(id: string, platformId: string, xAt: (platform: Platform)
 }
 
 export const TREATS: readonly TreatSpot[] = [
-  platformTreat("pile-a", "pile-a-2", (p) => Math.round((p.x1 + p.x2) / 2)),
   // The gable peak sits 2 px above the standable ridge ledge (art/buildings.ts).
   platformTreat("yonelis-ridge", "yonelis-ridge", (p) => Math.round((p.x1 + p.x2) / 2), -2),
-  platformTreat("pinlet-board", "pinlet-board", (p) => p.x1 + 14),
-  // Placed on the clear right half of the podium slab, right of the mic stand and notes.
-  platformTreat("stage-podium", "stage-podium", (p) => p.x2 - 4),
-  { id: "forest-log", x: PLAY_MAX - 2, y: GROUND_Y },
+  platformTreat("reyz-roof", "reyz-roof", (p) => p.x1 + 50),
 ];
 
 // Left to right.

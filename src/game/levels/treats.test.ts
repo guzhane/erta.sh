@@ -3,7 +3,6 @@ import test from "node:test";
 import { START_REMAINDER } from "../engine/fixed-step.ts";
 import { advancePlayer, createPlayer, type PlayerState } from "../engine/physics.ts";
 import { emptyTreats, findPickedTreats, pickUp, TREAT_COUNT, type TreatState, treatTouched } from "../treats.ts";
-import { COMPUTER_STAND_X } from "./office.ts";
 import { eligibleTreats, LEVELS, type Level } from "./scenes.ts";
 
 type Sim = { player: PlayerState; remainder: number; state: TreatState };
@@ -65,10 +64,15 @@ function jumpUntilLanded(level: Level, sim: Sim, direction: -1 | 0 | 1, steerFra
   return current;
 }
 
-test("all six treats across scenes have unique ids and match TREAT_COUNT", () => {
+test("world treats hold the two rooftop platforming biscuits with unique ids, leaving four daily quest slots", () => {
   const all = [...LEVELS.outside.treats, ...LEVELS.office.treats];
-  assert.equal(all.length, TREAT_COUNT);
-  assert.equal(new Set(all.map((t) => t.id)).size, TREAT_COUNT);
+  assert.deepEqual(LEVELS.office.treats, []);
+  assert.deepEqual(
+    all.map((t) => t.id),
+    ["yonelis-ridge", "reyz-roof"],
+  );
+  assert.equal(new Set(all.map((t) => t.id)).size, all.length);
+  assert.equal(TREAT_COUNT - all.length, 4);
 });
 
 test("every treat sits inside walkable horizontal bounds and validly on its platform or ground", () => {
@@ -92,16 +96,19 @@ test("every treat sits inside walkable horizontal bounds and validly on its plat
     }
   }
 
-  // yonelis-ridge draws 2 px higher on the gable peak; stage-podium sits on the clear right half of the slab.
+  // yonelis-ridge draws 2 px higher on the gable peak; reyz-roof sits on the clear right side of the Reyz roof.
   const yonelis = LEVELS.outside.treats.find((t) => t.id === "yonelis-ridge");
   const yonelisPlat = LEVELS.outside.platforms.find((p) => p.id === "yonelis-ridge");
   assert.ok(yonelis && yonelisPlat);
+  assert.equal(yonelis.platformId, "yonelis-ridge");
   assert.equal(yonelis.drawY, yonelisPlat.y - 2);
 
-  const podium = LEVELS.outside.treats.find((t) => t.id === "stage-podium");
-  const podiumPlat = LEVELS.outside.platforms.find((p) => p.id === "stage-podium");
-  assert.ok(podium && podiumPlat);
-  assert.equal(podium.x, podiumPlat.x2 - 4);
+  const reyz = LEVELS.outside.treats.find((t) => t.id === "reyz-roof");
+  const reyzPlat = LEVELS.outside.platforms.find((p) => p.id === "reyz-roof");
+  assert.ok(reyz && reyzPlat);
+  assert.equal(reyz.platformId, "reyz-roof");
+  assert.equal(reyz.x, reyzPlat.x1 + 50);
+  assert.equal(reyz.drawY, undefined);
 });
 
 test("every treat can be picked up when standing at its spot on its supporting surface", () => {
@@ -120,34 +127,28 @@ test("every treat can be picked up when standing at its spot on its supporting s
   }
 });
 
-test("walking past stage-podium on the ground collects forest-log only, never stage-podium", () => {
+test("walking the ground across the street or office collects no rooftop treats", () => {
   const outside = LEVELS.outside;
-  const podium = outside.treats.find((t) => t.id === "stage-podium");
-  assert.ok(podium);
+  assert.deepEqual(eligibleTreats(outside.treats, "ground"), []);
+  for (const treat of outside.treats) {
+    assert.equal(treatTouched({ x: treat.x, y: outside.groundY }, treat), false);
+  }
 
-  // Raw height overlap alone would touch stage-podium from the ground...
-  assert.equal(treatTouched({ x: podium.x, y: outside.groundY }, podium), true);
-
-  // ...but real ground-level movement across the entire street only picks up forest-log.
   let sim = startSim(outside, outside.playMin);
   sim = walkTo(outside, sim, outside.playMax, 1500);
-  assert.deepEqual(sim.state.found, ["forest-log"]);
-  assert.equal(sim.state.found.includes("stage-podium"), false);
+  assert.deepEqual(sim.state.found, []);
+
+  const office = LEVELS.office;
+  let officeSim = startSim(office, office.playMin);
+  officeSim = walkTo(office, officeSim, office.playMax, 300);
+  assert.deepEqual(officeSim.state.found, []);
 });
 
-test("every treat in both levels can be collected via real advancePlayer movement and jumps", () => {
-  // Outside: start at startX and collect all 5 outside treats using real walks and jumps.
+test("both rooftop platforming treats can be collected via real advancePlayer movement and jumps", () => {
   const outside = LEVELS.outside;
   let sim = startSim(outside, outside.startX);
 
-  // 1. pile-a: walk to x=538 and jump straight up onto pile-a-2.
-  sim = walkTo(outside, sim, 538);
-  sim = jumpUntilLanded(outside, sim, 0, 0);
-  assert.equal(sim.player.supportId, "pile-a-2");
-  assert.ok(sim.state.found.includes("pile-a"));
-
-  // 2. yonelis-ridge: drop/walk to x=468, jump onto awning, jump onto gable, walk up roof steps to ridge.
-  sim = walkTo(outside, sim, 495);
+  // 1. yonelis-ridge: walk to x=468, jump onto awning, jump onto gable, walk up roof steps to ridge.
   sim = walkTo(outside, sim, 468);
   sim = jumpUntilLanded(outside, sim, 0, 0);
   assert.equal(sim.player.supportId, "yonelis-awning");
@@ -157,39 +158,20 @@ test("every treat in both levels can be collected via real advancePlayer movemen
   assert.equal(sim.player.supportId, "yonelis-ridge");
   assert.ok(sim.state.found.includes("yonelis-ridge"));
 
-  // 3. pinlet-board: walk to pile-c-2 (x=961), jump up, jump left to pinlet-board, walk left to treat.
+  // 2. reyz-roof: walk down/off Yonelis to pile-b (x=675), climb pile-b-1 -> pile-b-2, running jump to reyz-roof, walk to biscuit.
   sim = walkTo(outside, sim, 510);
-  sim = walkTo(outside, sim, 961);
+  sim = walkTo(outside, sim, 675);
   sim = jumpUntilLanded(outside, sim, 0, 0);
-  assert.equal(sim.player.supportId, "pile-c-2");
-  sim = jumpUntilLanded(outside, sim, -1, 26);
-  assert.equal(sim.player.supportId, "pinlet-board");
-  sim = walkTo(outside, sim, 891, 200);
-  assert.ok(sim.state.found.includes("pinlet-board"));
-
-  // 4. stage-podium: drop to ground, walk to stage, jump onto stage-deck, jump onto stage-podium.
-  sim = walkTo(outside, sim, 865);
-  sim = walkTo(outside, sim, 1135);
-  sim = jumpUntilLanded(outside, sim, 0, 0, 20);
-  assert.equal(sim.player.supportId, "stage-deck");
-  sim = walkTo(outside, sim, 1179, 150);
-  sim = jumpUntilLanded(outside, sim, 0, 0);
-  assert.equal(sim.player.supportId, "stage-podium");
-  sim = walkTo(outside, sim, 1184, 120);
-  assert.ok(sim.state.found.includes("stage-podium"));
-
-  // 5. forest-log: walk off the stage to PLAY_MAX.
-  sim = walkTo(outside, sim, outside.playMax);
-  assert.equal(sim.state.found.length, 5);
-  assert.deepEqual([...sim.state.found].sort(), ["forest-log", "pile-a", "pinlet-board", "stage-podium", "yonelis-ridge"]);
-
-  // Office: start at OFFICE_START_X; walking to COMPUTER_STAND_X does not collect office-desk, walking further does.
-  const office = LEVELS.office;
-  let officeSim = startSim(office, office.startX);
-  officeSim = walkTo(office, officeSim, COMPUTER_STAND_X, 120);
-  assert.deepEqual(officeSim.state.found, []);
-  officeSim = walkTo(office, officeSim, office.playMax, 200);
-  assert.deepEqual(officeSim.state.found, ["office-desk"]);
-
-  assert.equal(sim.state.found.length + officeSim.state.found.length, TREAT_COUNT);
+  assert.equal(sim.player.supportId, "pile-b-1");
+  sim = jumpUntilLanded(outside, sim, 1, 5);
+  assert.equal(sim.player.supportId, "pile-b-2");
+  const top = outside.platforms.find((p) => p.id === "pile-b-2");
+  assert.ok(top);
+  sim = walkTo(outside, sim, top.x2 - 4, 120);
+  sim = jumpUntilLanded(outside, sim, 1, 60);
+  assert.equal(sim.player.supportId, "reyz-roof");
+  const reyz = outside.treats.find((t) => t.id === "reyz-roof");
+  assert.ok(reyz);
+  sim = walkTo(outside, sim, reyz.x, 120);
+  assert.deepEqual([...sim.state.found].sort(), ["reyz-roof", "yonelis-ridge"]);
 });

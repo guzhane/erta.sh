@@ -307,7 +307,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   let renderedMisoMode: MisoBubbleMode = "greeting";
   let renderedMisoText = "";
   let renderedMisoActionKey = "";
-  const misoSpot = catSpot(LEVELS.outside.platforms);
+  const misoSpot = catSpot();
 
   function setMisoBubble(lines: readonly string[]) {
     if (!catBubble || !misoBubbleBody) return;
@@ -505,8 +505,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     ctx.drawImage(sprite, heroX - 1, feetY - sprite.height);
 
     const catStop =
-      level.id === "outside" && interaction.open === null && !changing
-        ? catInteractable(cat, misoSpot, Boolean(misoSpot && catAwake(player, misoSpot)))
+      level.id === "office" && interaction.open === null && !changing
+        ? catInteractable(cat, misoSpot, catAwake(player, misoSpot))
         : undefined;
     const stops: readonly (Stop | CatStop)[] = catStop ? [...level.stops, catStop] : level.stops;
     interaction = enterRange(
@@ -553,12 +553,12 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       { x: heroX + HERO_HALF_W, y: feetY - spriteH },
       { x: offsetX + WANDERER_X + WANDERER_HEAD_DX, y: artY + level.groundY - WANDERER_H },
     );
-    // The cat on the Reyz roof speaks once you have landed beside her; no ground bubble is in range up there.
-    const catAwakeSpot = level.id === "outside" ? catSpeaking(player) : undefined;
+    // Miso speaks on the office floor once you walk right beside her; no ground bubble exists in the office.
+    const catAwakeSpot = level.id === "office" ? catSpeaking(player) : undefined;
     const catHead = interaction.open === null && !changing ? catAwakeSpot : undefined;
-    // Reset only when leaving the street or standing/landing outside Miso's wake distance (not mid-jump on the roof,
+    // Reset only when leaving the office or standing/landing outside Miso's wake distance (not mid-jump beside her,
     // and not while Ask Miso is open so cancelling with Esc preserves an existing bubble).
-    if (level.id !== "outside" || (player.grounded && !catAwakeSpot)) {
+    if (level.id !== "office" || (player.grounded && !catAwakeSpot)) {
       misoBubbleMode = "greeting";
       misoAnswerText = "";
       misoAction = null;
@@ -739,7 +739,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     syncMisoBubble();
     close();
     // Preserve Miso's answer in #game-status across the next frame by syncing the current stop announcement first.
-    announcedStop = catInteractable(cat, misoSpot, Boolean(misoSpot && catAwake(player, misoSpot)));
+    announcedStop = catInteractable(cat, misoSpot, level.id === "office" && catAwake(player, misoSpot));
     announcedStopText = announcement(announcedStop);
     if (gameStatus) gameStatus.textContent = text;
   }

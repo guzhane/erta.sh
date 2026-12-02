@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PLATFORMS } from "../levels/outside.ts";
+import { OFFICE_CAT_X, OFFICE_GROUND_Y } from "../levels/office.ts";
 import { INK, MISO_GREY, MISO_ORANGE, MISO_SHADE, TREAT_GOLD } from "../render/palette.ts";
-import { CAT_OFFSET, catAwake, catBox, catFrame, catSpeaking, catSpot, secretSprites } from "./secrets.ts";
+import { catAwake, catBox, catFrame, catPromptSpot, catSpeaking, catSpot, secretSprites } from "./secrets.ts";
 
-test("the cat lies on the Reyz roof and wakes only for someone standing on it nearby", () => {
-  const spot = catSpot(PLATFORMS);
-  assert.ok(spot);
-  const roof = PLATFORMS.find((p) => p.id === "reyz-roof");
-  assert.equal(spot.x, (roof?.x1 ?? 0) + CAT_OFFSET);
-  assert.equal(catAwake({ x: spot.x + 20, supportId: "reyz-roof" }, spot), true);
-  assert.equal(catAwake({ x: spot.x + 60, supportId: "reyz-roof" }, spot), false);
-  assert.equal(catAwake({ x: spot.x, supportId: "ground" }, spot), false);
+test("the cat lies on the office floor and wakes only for someone standing on the floor nearby", () => {
+  const spot = catSpot();
+  assert.deepEqual(spot, { x: OFFICE_CAT_X, y: OFFICE_GROUND_Y, platformId: "ground" });
+  assert.equal(catAwake({ x: spot.x - 20, supportId: "ground" }, spot), true);
+  assert.equal(catAwake({ x: spot.x - 29, supportId: "ground" }, spot), true);
+  assert.equal(catAwake({ x: spot.x - 30, supportId: "ground" }, spot), false);
+  assert.equal(catAwake({ x: spot.x - 40, supportId: "ground" }, spot), false);
+  assert.equal(catAwake({ x: spot.x, supportId: "reyz-roof" }, spot), false);
   assert.equal(catAwake({ x: spot.x, supportId: null }, spot), false);
 });
 
@@ -94,9 +94,12 @@ test("Miso's sprite frames share consistent dimensions, closed ink outline, grey
   assert.equal(box.right - box.left, width);
   assert.equal(box.bottom - box.top, height);
 
-  const spot = catSpot(PLATFORMS);
-  assert.ok(spot);
-  assert.equal(catSpeaking({ x: spot.x - 45, supportId: "reyz-roof" }), undefined);
-  const head = catSpeaking({ x: spot.x - 10, supportId: "reyz-roof" });
+  const spot = catSpot();
+  assert.equal(catSpeaking({ x: spot.x - 35, supportId: "ground" }), undefined);
+  const head = catSpeaking({ x: spot.x - 10, supportId: "ground" });
   assert.ok(head && head.y < box.top);
+
+  const prompt = catPromptSpot();
+  assert.equal(prompt.x, spot.x);
+  assert.equal(prompt.y, box.top - 3);
 });

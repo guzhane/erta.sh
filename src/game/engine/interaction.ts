@@ -30,7 +30,7 @@ export function canOpen(busy: { transition: boolean; zooming: boolean; desktopOp
   return !busy.transition && !busy.zooming && !busy.desktopOpen;
 }
 
-/** Interactable stop for Miso while she is awake on her roof, or undefined when sleeping or missing. */
+/** Interactable stop for Miso while she is awake on the office floor, or undefined when sleeping or missing. */
 export function catInteractable(
   meta: { id: string; heading: string },
   spot: { x: number; y: number; platformId: string } | undefined,

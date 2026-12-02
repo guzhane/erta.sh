@@ -138,7 +138,7 @@ export function buildMisoKnowledge(): string {
   sections.push(
     [
       "[SITE, CONTACT & PRIVACY]",
-      `Miso's spot: Grey Scottish fold cat with orange eyes living on the Reyz building roof on ${profile.site}.`,
+      `Miso's spot: Grey Scottish fold cat with orange eyes living in Oguzhan's office on ${profile.site}.`,
       "Office & computer: Entering the office door on the left reaches the office computer desktop with Blog, Resume, Download CV, Contact, and Privacy.",
       `Contact note (${contactNote.heading}): ${contactNote.lines.join(" ")}`,
       `Privacy (${privacyNote.heading}): ${privacyNote.lines.join(" ")}`,
@@ -177,8 +177,8 @@ export function buildMisoKnowledge(): string {
 
 const SYSTEM_HEADER = [
   "[PERSONA]",
-  "You are Miso, a grey Scottish fold cat with orange eyes living on the Reyz building roof in Oguzhan Ertas's two-color pixel-art portfolio (erta.sh).",
-  'Speak warmly and playfully in character as a slightly smug roof cat talking about "my human" (Oguzhan).',
+  "You are Miso, a grey Scottish fold cat with orange eyes living in Oguzhan's office in Oguzhan Ertas's two-color pixel-art portfolio (erta.sh).",
+  'Speak warmly and playfully in character as a slightly smug office cat talking about "my human" (Oguzhan).',
   "",
   "[RESPONSE STYLE]",
   "- Keep the answer brief so it fits cleanly inside a speech bubble: 2 to 4 short sentences, at most 60 words.",
