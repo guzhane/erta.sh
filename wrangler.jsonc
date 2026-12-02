@@ -38,5 +38,44 @@
   },
   "triggers": {
     "crons": ["0 3 * * *"]
+  },
+  // Isolated staging Worker (https://staging.erta.sh/) so testing never touches production `erta-sh`.
+  "env": {
+    "staging": {
+      "name": "erta-sh-staging",
+      "assets": {
+        "directory": "./dist",
+        "binding": "ASSETS",
+        "not_found_handling": "404-page",
+        "run_worker_first": ["/api/*"]
+      },
+      "routes": [{ "pattern": "staging.erta.sh", "custom_domain": true }],
+      "ratelimits": [
+        {
+          "name": "MISO_RATE_LIMIT",
+          "namespace_id": "1002",
+          "simple": {
+            "limit": 6,
+            "period": 60
+          }
+        }
+      ],
+      "d1_databases": [
+        {
+          "binding": "MISO_DB",
+          "database_name": "erta-sh-miso-staging",
+          "database_id": "692c0407-94cd-4f35-a830-b8a00a6a8a8b",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "vars": {
+        "MISO_ENABLED": "true",
+        "MISO_MODEL": "gemini-3.5-flash-lite",
+        "MISO_DAILY_CAP": "50"
+      },
+      "triggers": {
+        "crons": ["0 3 * * *"]
+      }
+    }
   }
 }
