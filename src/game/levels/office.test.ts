@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { cat } from "../../data/secrets.ts";
 import { markerHeight } from "../art/markers.ts";
 import { promptSprite } from "../art/prompt.ts";
+import { catAwake, catBox, catSpot } from "../art/secrets.ts";
+import { catInteractable, nearestInteractable } from "../engine/interaction.ts";
 import {
   COMPUTER,
   COMPUTER_SCREEN,
@@ -9,11 +12,15 @@ import {
   DESK_TOP,
   EXIT,
   EXIT_X,
+  OFFICE_CAT_X,
+  OFFICE_GROUND_Y,
+  OFFICE_MUG,
   OFFICE_PLAY_MAX,
   OFFICE_PLAY_MIN,
   OFFICE_ROOM_H,
   OFFICE_START_X,
   OFFICE_STOPS,
+  OFFICE_TREATS,
   OFFICE_WALL,
 } from "./office.ts";
 import { STOP_RANGE } from "./outside.ts";
@@ -68,4 +75,48 @@ test("the exit prompt clears the EXIT sign over the door, not just the door", ()
   // that stays under the ceiling, with a row of wall showing.
   const capTop = EXIT.top + 6 + promptSprite.grids[0].length - 1 + 1 + 1;
   assert.ok(capTop < OFFICE_ROOM_H - OFFICE_WALL, `the prompt reaches row ${capTop}, into the ceiling`);
+});
+
+test("Miso rests on the office floor between the desk and olive tree, never overlapping the computer prompt", () => {
+  assert.equal(OFFICE_CAT_X, 180);
+  assert.ok(OFFICE_CAT_X >= OFFICE_PLAY_MIN && OFFICE_CAT_X <= OFFICE_PLAY_MAX);
+  assert.deepEqual(OFFICE_TREATS, []);
+
+  const spot = catSpot();
+  assert.deepEqual(spot, { x: OFFICE_CAT_X, y: OFFICE_GROUND_Y, platformId: "ground" });
+  const box = catBox();
+  // Desk right edge in art/office-interior.ts is 166; olive tree pot left edge is 193.
+  assert.ok(box.left > 166 && box.right < 193, `cat box [${box.left}, ${box.right}] must sit clear between 166 and 193`);
+
+  // Asleep on entry and everywhere inside the computer zone.
+  assert.equal(catAwake({ x: OFFICE_START_X, supportId: "ground" }, spot), false);
+  assert.equal(catAwake({ x: COMPUTER_STAND_X, supportId: "ground" }, spot), false);
+
+  for (let x = OFFICE_PLAY_MIN; x <= OFFICE_PLAY_MAX; x++) {
+    const inComputerZone = Math.abs(x - COMPUTER_STAND_X) < STOP_RANGE;
+    const misoAwake = catAwake({ x, supportId: "ground" }, spot);
+    const catStop = catInteractable(cat, spot, misoAwake);
+    const nearest = nearestInteractable(
+      catStop ? [...OFFICE_STOPS, catStop] : OFFICE_STOPS,
+      x,
+      STOP_RANGE,
+      OFFICE_GROUND_Y,
+      OFFICE_GROUND_Y,
+      "ground",
+    );
+
+    assert.equal(inComputerZone && misoAwake, false, `computer and Miso overlap at x=${x}`);
+    if (inComputerZone) assert.equal(nearest?.id, "computer", `expected computer at x=${x}`);
+    if (misoAwake) assert.equal(nearest?.id, cat.id, `expected Miso at x=${x}`);
+  }
+});
+
+test("OFFICE_MUG sits on the desk beside the computer, clear of the stand spot and Miso", () => {
+  assert.deepEqual(OFFICE_MUG, {
+    x: COMPUTER.x + 22,
+    y: OFFICE_GROUND_Y,
+    deskTop: OFFICE_GROUND_Y - DESK_TOP,
+  });
+  assert.equal(OFFICE_MUG.x - COMPUTER_STAND_X, 48);
+  assert.equal(OFFICE_CAT_X - OFFICE_MUG.x, 22);
 });

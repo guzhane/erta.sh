@@ -28,6 +28,10 @@ test("window state and Esc", () => {
   assert.equal(escapeAction(open), "close-window");
   assert.deepEqual(closeWindow(open), closedState);
   assert.equal(openWindow(open, "contact-window", "icon-contact").open, "contact-window");
+  assert.deepEqual(openWindow(closedState, "privacy-window", "desktop-privacy"), {
+    open: "privacy-window",
+    opener: "desktop-privacy",
+  });
 });
 
 test("formatClock pads to HH:MM", () => {

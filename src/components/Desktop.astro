@@ -1,9 +1,9 @@
 ---
-// The retro 1-bit desktop on the office computer: a menu bar, four icons and two windows (Resume, Contact).
+// The retro 1-bit desktop on the office computer: a menu bar, four icons, a status bar, and three windows (Resume, Contact, Privacy).
 // Original early-80s-style design in ink and cream. Behaviour lives in src/desktop/desktop.ts.
 // It fills the viewport once the game adds `.is-open` (and dispatches `desktop:show` on #desktop). Esc with no window
 // open, or "Shut down", fires a bubbling `desktop:exit` event on #desktop. Without JS it is hidden (the page already shows the same content).
-import { contactNote } from "../data/desk.ts";
+import { contactNote, privacyNote } from "../data/desk.ts";
 import { profile } from "../data/profile.ts";
 import { type IconName, iconRects } from "../desktop/icons.ts";
 import Resume from "./Resume.astro";
@@ -112,7 +112,19 @@ const EXIT_ARROW = [
         {contactNote.lines.map((line) => <p>{line}</p>)}
       </div>
     </Window>
+
+    <Window id="privacy-window" title={privacyNote.heading}>
+      <div class="privacy-win">
+        {privacyNote.lines.map((line) => <p>{line}</p>)}
+      </div>
+    </Window>
   </div>
+
+  <footer class="statusbar">
+    <button class="status-link" type="button" id="desktop-privacy" data-window="privacy-window" aria-haspopup="dialog">
+      {privacyNote.linkLabel}
+    </button>
+  </footer>
 </div>
 
 <style is:global>
@@ -350,11 +362,11 @@ const EXIT_ARROW = [
     color: var(--ink);
   }
 
-  /* Windows sit centered below the menu bar. */
+  /* Windows sit centered between the menu bar and the status bar. */
 
   .desktop .windows {
     position: absolute;
-    inset: 32px 0 0;
+    inset: 32px 0 28px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -363,6 +375,57 @@ const EXIT_ARROW = [
 
   .desktop .windows > .window {
     pointer-events: auto;
+  }
+
+  /* Status bar */
+
+  .desktop .statusbar {
+    display: flex;
+    align-items: stretch;
+    justify-content: flex-end;
+    flex: none;
+    height: 28px;
+    margin-top: auto;
+    background: var(--cream);
+    border-top: 2px solid var(--ink);
+    font-size: 1.125rem;
+    line-height: 26px;
+  }
+
+  .desktop .status-link {
+    padding: 0 14px;
+    border: 0;
+    border-left: 2px solid var(--ink);
+    background: var(--cream);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    .desktop .status-link:hover {
+      background: var(--ink);
+      color: var(--cream);
+    }
+  }
+
+  .desktop:not([data-pointer]) .status-link:focus-visible {
+    background: var(--ink);
+    color: var(--cream);
+    outline: 2px solid var(--cream);
+    outline-offset: -4px;
+  }
+
+  /* Privacy window */
+
+  .desktop .privacy-win p {
+    margin: 0 0 0.8em;
+    font-size: 1.25rem;
+    line-height: 1.3;
+  }
+
+  .desktop .privacy-win p:last-child {
+    margin-bottom: 0;
   }
 
   /* Contact window */
@@ -538,7 +601,7 @@ const EXIT_ARROW = [
       }
     });
 
-    // Windows. An open window is modal (it says aria-modal): the rest of the desktop, the menu bar and the icons, is
+    // Windows. An open window is modal (it says aria-modal): the rest of the desktop (menu bar, icons, and status bar) is
     // inert, so Tab, clicks and screen readers stay inside it. Esc or its close box closes it.
     const windowsBox = root.querySelector(".windows");
     const setModal = (on: boolean) => {
@@ -546,7 +609,7 @@ const EXIT_ARROW = [
         if (part !== windowsBox && part instanceof HTMLElement) part.inert = on;
       }
     };
-    const show =(id: string, opener: HTMLElement | null) => {
+    const show = (id: string, opener: HTMLElement | null) => {
       const win = document.getElementById(id);
       if (!win) return;
       if (state.open) document.getElementById(state.open)?.setAttribute("hidden", "");
@@ -565,14 +628,16 @@ const EXIT_ARROW = [
       state = closeWindow(state);
       setModal(false);
       const i = opener ? icons.indexOf(opener) : -1;
-      focusIcon(i >= 0 ? i : 0);
+      if (i >= 0) focusIcon(i);
+      else if (opener) opener.focus();
+      else focusIcon(0);
       root.dispatchEvent(new CustomEvent("desktop:sfx", { bubbles: true, detail: { kind: "window", open: false } }));
     };
     const shutDown = () => root.dispatchEvent(new CustomEvent("desktop:exit", { bubbles: true }));
 
-    for (const icon of icons) {
-      const target = icon.dataset.window;
-      if (target) icon.addEventListener("click", () => show(target, icon));
+    for (const trigger of root.querySelectorAll<HTMLElement>("[data-window]")) {
+      const target = trigger.dataset.window;
+      if (target) trigger.addEventListener("click", () => show(target, trigger));
     }
     for (const button of root.querySelectorAll("[data-close]")) button.addEventListener("click", close);
     document.getElementById("desktop-shutdown")?.addEventListener("click", shutDown);

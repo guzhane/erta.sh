@@ -114,6 +114,25 @@ test("Meta going down or up releases every held key (macOS sends no keyup for a 
   // Other modifiers do not release anything.
   for (const key of ["Control", "Alt", "Shift"]) assert.equal(routeKey(down(key), state()).kind, "none", key);
 });
+test("pressing e, E, or Enter beside awake Miso in the office yields interact unless repeating, busy, or interactive", () => {
+  const office = state({ scene: "office" });
+  for (const key of ["e", "E", "Enter"]) {
+    assert.deepEqual(routeKey(down(key), office), { kind: "interact" });
+    assert.equal(routeKey(down(key, { repeat: true }), office).kind, "none");
+    assert.equal(routeKey(down(key, { interactiveTarget: true }), office).kind, "none");
+    assert.equal(routeKey(down(key), state({ scene: "office", transition: true })).kind, "none");
+    assert.equal(routeKey(down(key), state({ scene: "office", desktopOpen: true })).kind, "none");
+    assert.equal(routeKey(down(key), state({ scene: "office", zooming: true })).kind, "none");
+  }
+});
+
+test("while Ask Miso dialog is open, typing game keys, M, or pressing Escape inside the input stays in panel handling", () => {
+  const open = state({ panelOpen: true, scene: "office" });
+  for (const key of ["a", "d", "w", " ", "e", "m", "M", "Escape"]) {
+    assert.deepEqual(routeKey(down(key, { interactiveTarget: true, textInput: true }), open), { kind: "panel" }, key);
+    assert.equal(routeKey(up(key, { interactiveTarget: true, textInput: true }), open).kind, "none", `up ${key}`);
+  }
+});
 
 test("M toggles mute everywhere except repeats, text inputs and modifier shortcuts", () => {
   assert.equal(routeKey(down("m"), state()).kind, "mute");
@@ -125,6 +144,10 @@ test("M toggles mute everywhere except repeats, text inputs and modifier shortcu
   assert.equal(routeKey(up("m"), state()).kind, "none");
   assert.equal(routeKey(down("m", { repeat: true }), state()).kind, "none");
   assert.equal(routeKey(down("m", { textInput: true }), state()).kind, "none");
+  assert.equal(
+    routeKey(down("m", { textInput: true, interactiveTarget: true }), state({ panelOpen: true, scene: "office" })).kind,
+    "panel",
+  );
   assert.equal(routeKey(down("m", { metaKey: true }), state()).kind, "none");
   assert.equal(routeKey(down("m", { ctrlKey: true }), state()).kind, "none");
   assert.equal(routeKey(down("m", { altKey: true }), state()).kind, "none");

@@ -14,6 +14,10 @@ export type View = {
   reducedMotion: boolean;
   /** Where the character is, for art that reacts to them. */
   player: { x: number; supportId: string | null };
+  /** Treat ids already found today (skipped when drawing). */
+  foundTreats: ReadonlySet<string>;
+  /** Office desk coffee mug visibility and steam state. */
+  officeMug?: { visible: boolean; warm: boolean };
   /** Whether the street radio is currently playing. */
   radioPlaying: boolean;
 };

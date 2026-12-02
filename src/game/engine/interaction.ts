@@ -1,7 +1,8 @@
 // Interaction state: which stop the player can use, whether its prompt shows, and whether its panel is open.
 // Pure logic (no DOM) so it can be tested. The intro bubble (kind "bubble") opens by itself and never comes here.
 
-import { stopAnnouncement } from "../../data/labels.ts";
+import { type StopAction, stopAnnouncement } from "../../data/labels.ts";
+import type { QuestNpcId } from "../../data/quests.ts";
 import { activeStop } from "./movement.ts";
 
 export type InteractionState = {
@@ -9,6 +10,24 @@ export type InteractionState = {
   near: string | null;
   /** The stop whose panel is open. */
   open: string | null;
+};
+
+export type CatStop = {
+  id: string;
+  centerX: number;
+  kind: "cat";
+  label: string;
+  y: number;
+  platformId: string;
+};
+
+export type NpcStop = {
+  id: QuestNpcId;
+  centerX: number;
+  kind: "npc";
+  label: string;
+  y?: number;
+  platformId?: string;
 };
 
 export const idleInteraction: InteractionState = { near: null, open: null };
@@ -21,12 +40,35 @@ export function canOpen(busy: { transition: boolean; zooming: boolean; desktopOp
   return !busy.transition && !busy.zooming && !busy.desktopOpen;
 }
 
+/** Interactable stop for Miso while she is awake on the office floor, or undefined when sleeping or missing. */
+export function catInteractable(
+  meta: { id: string; heading: string },
+  spot: { x: number; y: number; platformId: string } | undefined,
+  awake: boolean,
+): CatStop | undefined {
+  if (!spot || !awake) return undefined;
+  return {
+    id: meta.id,
+    centerX: spot.x,
+    kind: "cat",
+    label: meta.heading,
+    y: spot.y,
+    platformId: spot.platformId,
+  };
+}
+
+const STOP_ACTION: Record<string, StopAction> = {
+  door: "go through",
+  office: "go through",
+  cat: "talk",
+  npc: "talk",
+};
+
 /** What a screen reader hears when the prompt for a stop appears. Empty when nothing is near. */
 export function announcement(stop: { kind: string; label: string } | undefined, radioPlaying = false): string {
   if (!stop) return "";
-  if (stop.kind === "door") return stopAnnouncement(stop.label, "go through");
   if (stop.kind === "radio") return stopAnnouncement(stop.label, radioPlaying ? "turn off" : "turn on");
-  return stopAnnouncement(stop.label, "open");
+  return stopAnnouncement(stop.label, STOP_ACTION[stop.kind] ?? "open");
 }
 
 /**

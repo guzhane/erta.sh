@@ -3,7 +3,7 @@
 ## Two layers
 
 1. **The world** is a `<canvas>` drawn at low resolution and scaled up by a whole number, so pixels stay square
-   and crisp. `src/game/engine/layout.ts` sizes it so at least about 140×140 art pixels are visible on any screen, lifts the
+   and crisp. `src/game/engine/layout.ts` sizes it so at least about 160×180 art pixels are visible on any screen, lifts the
    ground on tall phone screens, and centres the office room on the screen.
 2. **The content** is HTML rendered by Astro from `src/data/`. The game only shows, hides and positions it,
    for example the speech bubble over the character's head. Screen readers, search engines and visitors
@@ -28,9 +28,9 @@ Each frame, `main.ts`:
 5. draws the current scene back to front (`scenes/outside.ts` or `scenes/office.ts`). On the street that is the sky wash,
    sun, clouds, parallax layers (`art/scenery.ts`: bay and village only), the red pines and the signpost (world space, in
    the gaps between stops: `PINES` in `levels/outside.ts`), the ground, the static props (baked once into
-   world-sized layers and blitted), the cat and Pinlet's flying pig (`art/mascot.ts`; it flaps and bobs, and holds still
-   with reduced motion), then the character and the E prompt,
-6. opens or positions the speech bubble for the nearest stop (or the cat's, see Levels), and updates the screen-reader
+   world-sized layers and blitted), Pinlet's flying pig (`art/mascot.ts`; it flaps and bobs, and holds still
+   with reduced motion) on the street and the cat (`art/secrets.ts`) on the office floor, then the character and the E prompt,
+6. opens or positions the speech bubble for the nearest stop (or the cat's in the office, see Levels), and updates the screen-reader
    announcement. `bubblePlacement` in `engine/bubble.ts` (pure and tested) puts a bubble above the speaker's head, off the
    signpost; when it cannot fit above with its tail, it goes beside the head instead (right if there is room, else left,
    narrowing to 200 px if it must), clear of the hero and the speaker, with a sideways tail (`.bubble[data-side]`).
@@ -43,7 +43,7 @@ capped at 50 ms a frame (`clampFrame` in `engine/fixed-step.ts`), so a slow fram
 come from a `ResizeObserver`, never from a layout read inside a frame.
 
 Each scene picks its own integer scale (`layoutFor` in `engine/layout.ts`, pure and tested): the street shows at least
-140×140 art pixels (`MIN_VIEW_W`, `MIN_VIEW_H`; raised from 160×200 on 2026-12-01 so the art reads bigger), and the office is scaled down on narrow screens until the whole room fits. The office is a closed box
+160×180 art pixels (`MIN_VIEW_W`, `MIN_VIEW_H`; adjusted from 140×140 on 2026-12-01 so the street and speech bubbles have more breathing room), and the office is scaled down on narrow screens until the whole room fits. The office is a closed box
 (`roomH` rows from the floor line to the ceiling top, `roomFloor` rows of floor and wall below it) centred on the screen,
 with as much backdrop above as below. On a screen taller than the
 world the ground line sits at 76% of the height, blending to 66% on portrait screens (height 1.4 to 1.6 times the width),
@@ -87,8 +87,11 @@ the platforms; `PILES` in `levels/outside.ts` places the stepping crates (`art/c
 reached by jumping only. No stop uses this today (the roof note that did was removed); the engine keeps it, tested. A
 stop can also set `promptX` to draw its prompt somewhere other than its centre (the office computer). A ground stop can list
 platform heights it is also usable from (`alsoAt`: the talks stage's deck and podium), so its prompt stays when you jump
-up onto its art. `art/secrets.ts` draws the crates and Miso, the cat on the Reyz roof: she wakes when you land
-beside her and says hello in a speech bubble (`cat` in `src/data/secrets.ts`, placed by `catSpeaking`). The Yöneliş gable
+up onto its art. `art/secrets.ts` draws the street's crates and Miso, the grey Scottish fold on the office floor (using spot colors
+`MISO_GREY`/`MISO_SHADE` for her coat and `MISO_ORANGE`/`TREAT_GOLD` for her awake eyes): she wakes when you walk
+beside her (`OFFICE_CAT_X` in `levels/office.ts`, clear of the desk and plant and disjoint from `computer`'s prompt range) and says
+hello in a speech bubble (`cat` in `src/data/secrets.ts`, placed by `catSpeaking`), while `art/treats.ts` draws her golden-orange fish
+biscuits (`TREAT_GOLD`/`MISO_ORANGE`) above platforms and floors (on the street's `yonelis-ridge` and `reyz-roof` roofs). The Yöneliş gable
 is walkable: its ledges are nested steps derived from the roof's own shape (`buildingLedges` in `art/buildings.ts`).
 `?y=<height above ground>` (with `?x=`) starts the player on the platform at that x nearest the height, for screenshots.
 
@@ -111,7 +114,8 @@ into a canvas) is sized to the 31-row hero: the desk at his waist, the monitor's
 computer are placed from one set of numbers in `levels/office.ts` (`EXIT_X`, `EXIT` with the door and sign heights,
 `DESK_TOP`, `COMPUTER`), which also give the stops, the prompt heights and `COMPUTER_SCREEN`. It has a `computer` stop that
 opens the desktop (below): you use it standing beside the chair (`COMPUTER_STAND_X`), so the monitor stays in view, and its
-prompt floats over the monitor. You walk in at `OFFICE_START_X`, out of range of both stops. The exterior is `art/office.ts`.
+prompt floats over the monitor. You walk in at `OFFICE_START_X`, out of range of both stops, and Miso naps on the floor between the
+desk and the olive tree (`OFFICE_CAT_X`). The exterior is `art/office.ts`.
 
 `?at=office` starts inside the office (the blog and resume pages link to it) and `?x=` picks the position in whichever
 scene starts. Parsing is the pure `startFromSearch` in `levels/scenes.ts`. `scripts/shoot.mjs --delay MS` waits that long
@@ -127,11 +131,13 @@ keys are ignored and the touch buttons are hidden. "Shut down" or Esc with no wi
 
 `components/Desktop.astro` (in `index.astro`, shown by the `.is-open` class, readable as plain blocks without JS) holds the menu bar,
 the four icons (32x32 pixel grids in `desktop/icons.ts`, rendered as `<rect>`s), a cream arrow that bobs under "Shut down" (hidden
-while a window is open, still with reduced motion), and the Resume and Contact windows, built on
-`components/Window.astro`. The Resume window embeds `Resume.astro`; the Contact window copy lives in `data/desk.ts`. The state and
-the DOM wiring live in the `<script>` of `Desktop.astro`: the roving tabindex, which window is open and which icon opened it (an open window is modal: the menu bar and the icons are inert until it closes, and below 1176 px wide or 420 px tall, where the window would overlap the icons, they are hidden too), the
-clock timer, and the `desktop:show` / `desktop:hide` listeners. `desktop/desktop.ts` holds only the pure, tested helpers that script
-calls: `moveFocus` (the next icon index for an arrow key), `escapeAction` (close the window or shut down), `formatClock`, `copyText`
+while a window is open, still with reduced motion), the bottom Privacy footer bar, and the Resume, Contact and Privacy windows,
+built on `components/Window.astro`. The Resume window embeds `Resume.astro`; the Contact and Privacy window copy lives in
+`data/desk.ts`. The state and the DOM wiring live in the `<script>` of `Desktop.astro`: the roving tabindex, which window is open
+and which icon or footer button opened it (an open window is modal: the menu bar, icons and Privacy footer bar are inert until
+it closes, and below 1176 px wide or 420 px tall, where the window would overlap the icons, they are hidden too), the clock timer,
+and the `desktop:show` / `desktop:hide` listeners. `desktop/desktop.ts` holds only the pure, tested helpers that script calls:
+`moveFocus` (the next icon index for an arrow key), `escapeAction` (close the window or shut down), `formatClock`, `copyText`
 (clipboard with a fallback), and `openWindow` / `closeWindow`, which just build the next `WindowState` and ignore the state passed in. `shoot.mjs` has `--click`,
 `--name` and `--page-colors` (checks HTML pages for stray color fills) for it.
 
@@ -157,6 +163,37 @@ Panels are `src/components/Panel.astro`, rendered from `src/data/` for every non
 focus returns to the hidden focusable `#game-focus` region (the canvas can't take focus). Without JS the panels are
 plain sections of the page. A panel is centred by layout (`inset: 0; margin: auto`), not by a half-size translate, so it sits on
 whole device pixels. `scripts/shoot.mjs --press e` opens a panel for screenshots.
+
+## Ask Miso, treats and the Worker
+
+Six daily fish-biscuit treats (`src/game/treats.ts`, pure and tested; `art/treats.ts` draws them) live in the world: two
+on street rooftops (`yonelis-ridge` and `reyz-roof`) and four earned from local NPC mini-quests (`src/game/quests.ts`).
+Counts persist in `localStorage` under `erta.treats` keyed by local date so all six return at local midnight; storage
+failures fall back to in-memory state for the session. The HTML treat counter stays hidden until the first treat of the
+day is collected.
+
+Awake in the office, Miso shows an E prompt. With 0 treats she replies with a no-treat line; with 1 or more, E opens
+`src/components/AskMiso.astro` (a modal dialog reusing the panel pause, focus trap and `dvh` mobile layout). Submitting a
+question holds one treat and calls `POST /api/miso` through `src/game/miso-client.ts` (15 s timeout; `?miso=mock` returns
+a canned reply in dev builds for screenshots). On success, one treat is spent, the plain-text answer (`textContent` only)
+appears in Miso's speech bubble and `#game-status`, and an optional allowlisted **Show me** button (`src/lib/miso-allowlist.ts`)
+either navigates to a stop (`go_to_stop`, with an iris transition across scenes) or opens a site page (`open_page`). Every
+error, rate-limit, cap or kill-switch response refunds the treat and shows a canned napping line.
+
+The backend is a Cloudflare Worker (`worker/index.ts`, `worker/handler.ts`, `worker/gemini.ts`, `worker/db.ts`) sitting in
+front of static assets via `assets.run_worker_first: ["/api/*"]` in `wrangler.jsonc`. Non-`/api/*` requests delegate
+directly to `ASSETS.fetch`. For `POST /api/miso`, the Worker enforces:
+
+- `MISO_ENABLED` kill switch (fail-closed `503` when not `"true"`),
+- strict JSON content-type, 1 KB payload cap and 1–200 character trimmed question validation (`400`/`413`/`415`),
+- per-IP rate limiting via the `MISO_RATE_LIMIT` Workers Rate Limiting binding (`6` requests per `60` s, `429`),
+- a global UTC daily cap (`MISO_DAILY_CAP`, default `300`, `429`) counted in Cloudflare D1 (`MISO_DB`, `migrations/0001_miso_questions.sql`),
+- Gemini structured-output calls via `@google/genai/web` (`gemini-3.5-flash-lite`, `ThinkingLevel.MINIMAL`, byte-stable
+  system instruction from `src/lib/miso-knowledge.ts` + generated `src/data/miso-posts.ts` kept in sync by
+  `scripts/sync-miso-posts.mjs`), sanitizing any off-allowlist action back to `{ type: "none" }`,
+- anonymous D1 logging (`asked_at`, `question`, `answer`, `action`, `model`, `input_tokens`, `output_tokens`, `ok` — no IP,
+  cookie or visitor identifier) via `ctx.waitUntil`, with a daily `0 3 * * *` cron pruning rows older than 90 days.
+  See `docs/deploy.md` for D1 setup, secrets, staging and the launch checklist.
 
 ## Normal pages
 
@@ -205,14 +242,14 @@ and employer shown everywhere come from `currentJob` in `src/data/jobs.ts` (the 
 - **Content Security Policy** (`public/_headers`): `script-src` allows only same-origin files and the hash of the one inline
   script, the class toggle in `index.astro`. Astro is told never to inline bundled scripts, and a build step (`csp-check`
   in `astro.config.mjs`, `src/lib/csp.ts`) fails the build if any page has an inline script the header does not cover.
-- **OG image** (1200x630, exactly ink and cream; the bubble and key hints are hidden because HTML text antialiases). With the dev
+- **OG image** (1200x630, ink and cream with only the allowed world spot accents; the bubble and key hints are hidden because HTML text antialiases). With the dev
   server running:
 
   ```
   pnpm shoot public 1200x630 --url http://localhost:4321/ --name og --hide .bubble --hide .controls --hide .mute-button --page-colors --exact
   ```
 
-  `--exact` fails on any pixel that is not ink or cream. The apple-touch-icon (180x180, the character's head from the sprite grid) is
+  `--exact` fails on any pixel outside ink, cream, and the four allowed Miso/treat spot colors. The apple-touch-icon (180x180, the character's head from the sprite grid) is
   `node scripts/apple-touch-icon.mjs`. `shoot.mjs` also has `--no-js` (which also fails if a page taller than the viewport
   cannot be scrolled to its end), `--full` and `--reduced-motion`. It uses `$CHROMIUM`, else Playwright's
   chrome-headless-shell if installed, else `chromium` on PATH, and always hides the Astro dev toolbar. On the first load

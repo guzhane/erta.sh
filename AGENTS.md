@@ -6,10 +6,12 @@ A two-color pixel-art platformer portfolio built with Astro and plain TypeScript
 ## Rules
 
 - **Two colors only:** ink `#1b1b1b` and cream `#f2ead8` (`src/game/render/palette.ts`, `--ink` and `--cream` in CSS).
-  This covers the site's UI and art. Images inside blog posts are the exception: they keep their colors, unfiltered,
-  inside the ink frame (`docs/art-style.md`).
+  This covers the site's UI and art. Two exceptions exist (`docs/art-style.md`): images inside blog posts keep their
+  colors, unfiltered, inside the ink frame; and in the game world, Miso (grey Scottish fold with orange eyes) and her
+  fish biscuits are a deliberate spot-color exception defined in `src/game/render/palette.ts`, checked strictly by
+  `pnpm shoot` and `src/game/art/sprites.test.ts`.
   Shade with dithering (`src/game/render/dither.ts`). Never use alpha, blur or image smoothing, and draw only at whole-pixel positions.
-  `pnpm shoot` fails if a frame contains any other color.
+  `pnpm shoot` fails if a frame contains any disallowed color.
 - **Content lives in HTML, from `src/data/`.** The canvas draws the world; text people read is rendered by Astro.
 - **Art is code:** sprites are string grids, and scenery is drawn procedurally. No painted or generated images.
 - **Small steps.** Change one thing, screenshot it (`pnpm shoot`), and get it reviewed before moving on.

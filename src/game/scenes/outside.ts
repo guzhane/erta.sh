@@ -1,12 +1,13 @@
 // The street: sky, parallax scenery, the signpost, the ground, the end walls and the stops' markers. Everything that
 // never changes (signpost, walls, the forest wall and end, buildings and objects, the stage, the crate piles, the office front) is drawn
-// once into two world-sized layers and blitted each frame; only the wanderer (he blinks), the cat, and the prompts stay per-frame.
+// once into two world-sized layers and blitted each frame; only the wanderer (he blinks) and the prompts stay per-frame.
 
 import { drawThicketBeyond, drawWallBeyond } from "../art/beyond.ts";
 import { drawForestEnd, drawLeftWall } from "../art/boundaries.ts";
 import { drawCanopy } from "../art/forest.ts";
 import { drawMarker } from "../art/markers.ts";
 import { drawPig } from "../art/mascot.ts";
+import { drawFisherman, drawStagehand } from "../art/npcs.ts";
 import { drawRadio } from "../art/radio.ts";
 import {
   CLOUD_BAND,
@@ -21,8 +22,9 @@ import {
   pine,
   skyWash,
 } from "../art/scenery.ts";
-import { drawCat, drawPiles } from "../art/secrets.ts";
+import { drawPiles } from "../art/secrets.ts";
 import { drawSignpost } from "../art/signpost.ts";
+import { drawTreats } from "../art/treats.ts";
 import { drawWanderer } from "../art/wanderer.ts";
 import {
   FOREST_START,
@@ -33,6 +35,7 @@ import {
   SIGN_RIGHT,
   SIGNPOST_X,
   STOPS,
+  TREATS,
   WORLD_H,
   WORLD_W,
 } from "../levels/outside.ts";
@@ -113,7 +116,7 @@ export function createOutsideArt(): SceneArt {
         layers = createLayers(layersFor);
       }
     },
-    draw(ctx, { W, H, artY, offsetX, time, reducedMotion, player, radioPlaying }) {
+    draw(ctx, { W, H, artY, offsetX, time, reducedMotion, foundTreats, radioPlaying }) {
       if (!scenery || !sky || !ground || !world) return;
       ctx.fillStyle = CREAM;
       ctx.fillRect(0, 0, W, H);
@@ -135,8 +138,10 @@ export function createOutsideArt(): SceneArt {
       blit(ctx, world.sign, offsetX - world.pad, artY, W);
       ctx.drawImage(ground.canvas, offsetX - ground.margin, artY + GROUND_Y - GROUND_LIP);
       blit(ctx, world.standing, offsetX - world.pad, artY, W);
+      drawTreats(ctx, TREATS, foundTreats, offsetX, artY, time, reducedMotion);
+      drawFisherman(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
+      drawStagehand(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
       drawWanderer(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
-      drawCat(ctx, offsetX, artY, reducedMotion ? 0 : time, player);
       drawRadio(ctx, offsetX, artY + GROUND_Y, RADIO_X, time, reducedMotion, radioPlaying);
       if (PINLET_X !== undefined) drawPig(ctx, offsetX, artY, PINLET_X, time, reducedMotion);
     },

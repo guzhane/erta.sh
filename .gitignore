@@ -12,6 +12,8 @@ node_modules/
 # environment variables
 .env
 .env.*
+.dev.vars
+.dev.vars.*
 
 # OS and editor files
 .DS_Store

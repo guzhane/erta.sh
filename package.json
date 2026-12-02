@@ -12,7 +12,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "node --test \"src/**/*.test.ts\"",
+    "test": "node --test \"src/**/*.test.ts\" \"worker/**/*.test.ts\"",
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "astro check",
@@ -20,6 +20,8 @@
     "deploy": "pnpm build && pnpm dlx wrangler@4.169.1 deploy",
     "deploy:staging": "pnpm build && pnpm dlx wrangler@4.169.1 deploy --env staging",
     "preview:cf": "pnpm build && pnpm dlx wrangler@4.169.1 dev",
+    "miso:questions": "pnpm dlx wrangler@4.169.1 d1 execute erta-sh-miso --remote --command \"SELECT id, asked_at, question, answer, action, model, input_tokens, output_tokens, ok FROM questions ORDER BY id DESC LIMIT 50\"",
+    "miso:eval": "node scripts/eval-miso.ts",
     "shoot": "node scripts/shoot.mjs",
     "astro": "astro"
   },
@@ -29,6 +31,7 @@
     "@astrojs/sitemap": "^3.7.6",
     "@fontsource/inter": "^5.3.0",
     "@fontsource/jersey-15": "^5.3.0",
+    "@google/genai": "^3.6.1",
     "astro": "^7.4.2"
   },
   "devDependencies": {

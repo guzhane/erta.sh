@@ -12,10 +12,22 @@ export const stopLabels = {
   wanderer: "Old warrior",
 } as const;
 
-export type StopAction = "open" | "go through" | "turn on" | "turn off";
+export type StopAction = "open" | "go through" | "talk" | "turn on" | "turn off";
 
 /** What a screen reader hears when the prompt for a stop appears: its name and what E does. */
-export function stopAnnouncement(label: string, action: StopAction | boolean): string {
+export function stopAnnouncement(label: string, action: StopAction | boolean = "open"): string {
   const verb = typeof action === "boolean" ? (action ? "go through" : "open") : action;
   return `${label}. Press E to ${verb}.`;
+}
+
+/** What a screen reader hears when the player picks up a cat treat. */
+export function treatFoundAnnouncement(found: number, total: number): string {
+  return `Found a cat treat. ${found} of ${total}.`;
+}
+
+export const treatCounterLabel = "TREATS";
+
+/** HUD label showing how many cat treats the player currently has available. */
+export function treatCounterText(count: number): string {
+  return `${treatCounterLabel} ${count}`;
 }

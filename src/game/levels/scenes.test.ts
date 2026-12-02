@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { STOP_TARGETS } from "../../lib/miso-allowlist.ts";
 import { clampFrame } from "../engine/fixed-step.ts";
-import { OFFICE_PLAY_MAX, OFFICE_PLAY_MIN, OFFICE_START_X, OFFICE_STOPS, OFFICE_W, OFFICE_WALL } from "./office.ts";
+import {
+  COMPUTER_STAND_X,
+  OFFICE_PLAY_MAX,
+  OFFICE_PLAY_MIN,
+  OFFICE_START_X,
+  OFFICE_STOPS,
+  OFFICE_W,
+  OFFICE_WALL,
+} from "./office.ts";
 import { PLAY_MIN, START_X, STOPS } from "./outside.ts";
 import {
   arrivalX,
@@ -9,6 +18,7 @@ import {
   IRIS_STEPS,
   irisOpenness,
   LEVELS,
+  resolveStopTarget,
   sceneAt,
   startFromSearch,
   stepTransition,
@@ -158,5 +168,27 @@ test("at any frame rate, however slow, both halves of the iris are drawn", () =>
     assert.ok(closing.length >= 3, `${ms} ms frames: closing ${closing.length}`);
     assert.ok(opening.length >= 3, `${ms} ms frames: opening ${opening.length}`);
     assert.ok(Math.min(...closing) < 0.5 && Math.max(...opening) > 0.5, `${ms} ms frames`);
+  }
+});
+
+test("resolveStopTarget returns scene and centerX for allowlisted showcase stops and rejects all others", () => {
+  assert.deepEqual(resolveStopTarget("office"), { scene: "outside", x: 70 });
+  assert.deepEqual(resolveStopTarget("yonelis"), { scene: "outside", x: 450 });
+  assert.deepEqual(resolveStopTarget("atolye15"), { scene: "outside", x: 600 });
+  assert.deepEqual(resolveStopTarget("reyz"), { scene: "outside", x: 750 });
+  assert.deepEqual(resolveStopTarget("pinlet"), { scene: "outside", x: 900 });
+  assert.deepEqual(resolveStopTarget("ember"), { scene: "outside", x: 1020 });
+  assert.deepEqual(resolveStopTarget("navigating-redesigns"), { scene: "outside", x: 1160 });
+  assert.deepEqual(resolveStopTarget("computer"), { scene: "office", x: COMPUTER_STAND_X });
+
+  for (const stopId of STOP_TARGETS) {
+    const resolved = resolveStopTarget(stopId);
+    assert.ok(resolved, `expected STOP_TARGET "${stopId}" to resolve`);
+    const level = LEVELS[resolved.scene];
+    assert.ok(resolved.x >= level.playMin && resolved.x <= level.playMax, `${stopId} (${resolved.x}) out of bounds`);
+  }
+
+  for (const rejected of ["intro", "wanderer", "exit", "unknown", "", "toString", "__proto__"]) {
+    assert.equal(resolveStopTarget(rejected), null, `expected "${rejected}" to be rejected`);
   }
 });

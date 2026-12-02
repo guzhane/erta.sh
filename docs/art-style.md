@@ -1,15 +1,23 @@
 # Art style
 
-**Subtle shaded:** light dithered tones behind crisp ink outlines. Two colors, nothing else.
+**Subtle shaded:** light dithered tones behind crisp ink outlines. Two colors everywhere, with two narrow exceptions.
 
-The two colors cover the site's UI and art: the game, the desktop, the pages, icons and the share image. One exception:
-**images inside blog posts keep their own colors.** A photo or screenshot in a post is shown as it is, unfiltered, inside
-a 3px ink frame (`img, video` in `src/styles/page.css`). Everything around it stays ink and cream.
+The two colors cover the site's UI and art: the game, the desktop, the pages, icons and the share image. Two deliberate exceptions apply:
 
-|       |           |
-| ----- | --------- |
-| Ink   | `#1b1b1b` |
-| Cream | `#f2ead8` |
+1. **Images inside blog posts keep their own colors.** A photo or screenshot in a post is shown as it is, unfiltered, inside
+   a 3px ink frame (`img, video` in `src/styles/page.css`). Everything around it stays ink and cream.
+2. **Spot-color accents for Miso and her fish biscuits.** Inside the game world only, Miso (`src/game/art/secrets.ts`) and her
+   fish biscuits (`src/game/art/treats.ts`) use four named spot colors from `src/game/render/palette.ts`, enforced strictly
+   by `src/game/art/sprites.test.ts` and `scripts/shoot.mjs`. All UI and the rest of the world stay strictly ink and cream.
+
+|               |           |                                  |
+| ------------- | --------- | -------------------------------- |
+| Ink           | `#1b1b1b` | Base outline, text, and shadows  |
+| Cream         | `#f2ead8` | Base background and highlights   |
+| `MISO_GREY`   | `#8c8a86` | Miso's lit coat                  |
+| `MISO_SHADE`  | `#636260` | Miso's folded ear tips and rump  |
+| `MISO_ORANGE` | `#e07a24` | Miso's awake eyes, biscuit shade |
+| `TREAT_GOLD`  | `#f0a944` | Eye catchlight, lit fish biscuit |
 
 ## Tones
 
@@ -30,5 +38,5 @@ Light comes from the **left**, so slopes and faces that point right sit in shado
 
 - Outlines and important objects are solid ink, 1px. Foreground props can be solid ink silhouettes.
 - No anti-aliasing, alpha or fractional positions. Round every coordinate.
-- Sprites are string grids (`src/game/art/character.ts`). Each key maps to ink or cream in the sprite's palette.
+- Sprites are string grids (`src/game/art/character.ts`). Each key maps to ink or cream in the sprite's palette, except Miso (`src/game/art/secrets.ts`) and her fish biscuits (`src/game/art/treats.ts`), which also use the four spot colors above.
 - The setting is Akyaka, Muğla: Gökova Bay, Sakar mountain, red pines.

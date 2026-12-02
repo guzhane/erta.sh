@@ -1,5 +1,5 @@
 // Screenshots the running site in headless Chromium, the way a visitor sees it, and checks that the game
-// canvas holds only the two allowed colors. Uses the DevTools protocol directly (no dependencies).
+// canvas holds only ink, cream, and the four Miso/treat spot accents. Uses the DevTools protocol directly (no dependencies).
 //
 //   node scripts/shoot.mjs <outDir> <width>x<height>[@dpr] [--url URL] [--mobile] [--hold KEY=MS ...] [--press KEY ...] [--tap SELECTOR] [--delay MS]
 //
@@ -19,7 +19,7 @@
 //       than the viewport cannot be scrolled to its bottom with the mouse wheel, --full captures the whole page
 //       (not just the viewport), --reduced-motion emulates prefers-reduced-motion: reduce, --hide SELECTOR (repeatable)
 //       hides elements, for example the speech bubble (the Astro dev toolbar is always hidden), and --exact makes any
-//       viewport pixel that is not ink or cream fail (use it with --page-colors; text antialiasing would fail it, so hide
+//       viewport pixel outside ink, cream, and allowed accents fail (use it with --page-colors; text antialiasing would fail it, so hide
 //       the HTML text first).
 //   node scripts/shoot.mjs public 1200x630 --url http://localhost:4321/ --name og --hide .bubble --hide .controls --page-colors --exact
 //
@@ -27,7 +27,7 @@
 // `pnpm dlx playwright install chromium-headless-shell`), else `chromium` on PATH. It picks a free DevTools port
 // itself, so several runs can go at once.
 //
-// Exit codes: 0 fine; 1 a check failed (a color besides ink and cream, or a --tap / --click selector that matches
+// Exit codes: 0 fine; 1 a check failed (a disallowed color, or a --tap / --click selector that matches
 // nothing); 2 bad arguments; 3 the tool itself failed (no browser, the page did not load, a DevTools call got no reply
 // or an error, or the run passed its time limit). The browser is killed on every one of these paths.
 import { spawn } from "node:child_process";
@@ -36,7 +36,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { countColors } from "./png.mjs";
 
-const ALLOWED = new Set(["27,27,27,255", "242,234,216,255"]);
+const INK_AND_CREAM = new Set(["27,27,27,255", "242,234,216,255"]);
+const ALLOWED_CANVAS = new Set([...INK_AND_CREAM, "140,138,134,255", "99,98,96,255", "224,122,36,255", "240,169,68,255"]);
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -324,21 +325,31 @@ async function shoot() {
     const { total, counts } = countColors(png);
     const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
     const big = entries.filter(([, n]) => n / total > 0.005);
-    const stray = (exact ? entries : big).filter(([c]) => !ALLOWED.has(c));
+    const bigSet = new Set(big.map(([c]) => c));
+    const stray = (exact ? entries : big).filter(([c]) => (bigSet.has(c) ? !INK_AND_CREAM.has(c) : !ALLOWED_CANVAS.has(c)));
     const minor = entries.length - big.length;
     console.log(
       `page colors over 0.5%: ${big.map(([c, n]) => `${c} (${((n / total) * 100).toFixed(1)}%)`).join(" | ")}; ${minor} minor (antialiasing)`,
     );
     if (stray.length) {
       failures.push(`page has ${stray.length} stray color fill(s): ${stray.map(([c]) => c).join(" | ")}`);
+    } else if (exact) {
+      const hasAccents = entries.some(([c]) => !INK_AND_CREAM.has(c));
+      console.log(hasAccents ? "page colors: ink, cream, and allowed accents only" : "page colors: ink and cream only");
     } else console.log("page colors: ink and cream only (above 0.5%)");
   }
   // Without JS nothing draws on the canvas, so there is nothing to check.
-  const extra = noJs ? [] : (canvasColors ?? []).filter((c) => !ALLOWED.has(c));
+  const extra = noJs ? [] : (canvasColors ?? []).filter((c) => !ALLOWED_CANVAS.has(c));
   if (extra.length) {
-    failures.push(`canvas has ${extra.length} color(s) besides ink and cream: ${extra.slice(0, 5).join(" | ")}`);
+    failures.push(
+      `canvas has ${extra.length} disallowed color(s) outside ink, cream, and allowed accents: ${extra.slice(0, 5).join(" | ")}`,
+    );
   } else if (noJs) console.log("canvas not checked (--no-js)");
-  else console.log(canvasColors ? "colors: ink and cream only" : "no canvas on this page");
+  else if (!canvasColors) console.log("no canvas on this page");
+  else {
+    const hasAccents = canvasColors.some((c) => !INK_AND_CREAM.has(c));
+    console.log(hasAccents ? "colors: ink, cream, and allowed accents only" : "colors: ink and cream only");
+  }
   return failures;
 }
 

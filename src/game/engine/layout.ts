@@ -1,11 +1,11 @@
 // How a scene fits the screen: the whole-number scale, the canvas size in art pixels and where the world sits in it.
 // Pure, so the guarantees (minimum view, ground line, the office fitting) are tested.
 
-// Art pixels the screen should show at least, so the scene reads on phones and desktops alike. Picked by screenshots
-// as the largest scale that still shows the hero standing on the Reyz roof with Miso's speech bubble above him on a
-// desktop (one step more cuts it off at 1920x1080); the tallest building, the stage, the warrior and the pig all fit.
-export const MIN_VIEW_W = 140;
-export const MIN_VIEW_H = 140;
+// Art pixels the screen should show at least, so the scene reads on phones and desktops alike. Scaled back slightly
+// from 140x140 so the hero, taller landmarks/treats, and the Reyz roof speech bubble have more breathing room while
+// the tallest building, the stage, the warrior and the pig still read big.
+export const MIN_VIEW_W = 160;
+export const MIN_VIEW_H = 180;
 // Where the ground line sits on a screen taller than the world, as a fraction of screen height.
 export const GROUND_SCREEN_RATIO = 0.76;
 // The same on portrait phones, where the sky above the world is otherwise a huge empty band.

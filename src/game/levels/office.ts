@@ -3,6 +3,7 @@
 
 import { stopLabels } from "../../data/labels.ts";
 import { DEFAULT_PHYSICS, type Platform } from "../engine/physics.ts";
+import type { TreatSpot } from "../treats.ts";
 import { type Stop, WORLD_H } from "./outside.ts";
 
 export const OFFICE_W = 220;
@@ -53,6 +54,10 @@ export const COMPUTER_SCREEN = {
 
 /** Where you stand to use the computer: beside the chair, left of the desk, so the monitor stays in sight next to you. */
 export const COMPUTER_STAND_X = COMPUTER.x - 26;
+/** The coffee mug on the desk beside the computer (48 px right of COMPUTER_STAND_X, 22 px left of OFFICE_CAT_X). */
+export const OFFICE_MUG = { x: COMPUTER.x + 22, y: OFFICE_GROUND_Y, deskTop: OFFICE_GROUND_Y - DESK_TOP } as const;
+/** Where Miso naps on the floor: between the desk right edge (166) and the olive tree pot (193). */
+export const OFFICE_CAT_X = 180;
 
 // Left to right. The computer opens the desktop (components/Desktop.astro) rather than a panel; its prompt floats
 // over the monitor, not over the hero.
@@ -68,3 +73,5 @@ export const OFFICE_STOPS: readonly Stop[] = [
     label: stopLabels.computer,
   },
 ];
+
+export const OFFICE_TREATS: readonly TreatSpot[] = [];

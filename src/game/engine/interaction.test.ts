@@ -1,13 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { questNpcs } from "../../data/quests.ts";
+import { cat } from "../../data/secrets.ts";
+import { talks } from "../../data/talks.ts";
+import { FISHERMAN_X, PIG_NPC_X, STAGEHAND_X } from "../art/npcs.ts";
+import { catAwake, catSpot } from "../art/secrets.ts";
+import { COMPUTER_STAND_X, OFFICE_GROUND_Y, OFFICE_START_X, OFFICE_STOPS } from "../levels/office.ts";
+import { GROUND_Y, PLATFORMS, PLAY_MAX, RADIO_X, STOP_RANGE, STOPS, WANDERER_X } from "../levels/outside.ts";
 import {
   announcement,
   canOpen,
+  catInteractable,
   closePanel,
   enterRange,
   idleInteraction,
   keepAnnounced,
+  type NpcStop,
   nearestInteractable,
   openPanel,
   promptVisible,
@@ -17,6 +25,9 @@ test("announcement names the stop and what E does, and is empty with nothing nea
   assert.equal(announcement(undefined), "");
   assert.equal(announcement({ kind: "building", label: "Reyz" }), "Reyz. Press E to open.");
   assert.equal(announcement({ kind: "door", label: "Office" }), "Office. Press E to go through.");
+  assert.equal(announcement({ kind: "office", label: "Office" }), "Office. Press E to go through.");
+  assert.equal(announcement({ kind: "cat", label: "Miso" }), "Miso. Press E to talk.");
+  assert.equal(announcement({ kind: "npc", label: questNpcs.fisherman.heading }), "Akyaka Fisherman. Press E to talk.");
   assert.equal(announcement({ kind: "radio", label: "Radio" }, false), "Radio. Press E to turn on.");
   assert.equal(announcement({ kind: "radio", label: "Radio" }, true), "Radio. Press E to turn off.");
 });
@@ -135,4 +146,85 @@ test("a stop on a named platform counts only while the player stands on that pla
   assert.equal(nearestInteractable([note], 494, 40, 150, 214, "tooth-2"), undefined);
   assert.equal(nearestInteractable([note], 520, 40, null, 214, null), undefined);
   assert.equal(nearestInteractable([note], 520, 40, 214, 214, "ground"), undefined);
+});
+
+test("catInteractable exposes Miso only while awake on the office floor, never when asleep or airborne", () => {
+  const spot = catSpot();
+  assert.ok(spot);
+
+  assert.equal(catInteractable(cat, undefined, true), undefined);
+  assert.equal(catInteractable(cat, spot, false), undefined);
+
+  const pickAt = (x: number, y: number | null, supportId: string | null) => {
+    const catStop = catInteractable(cat, spot, catAwake({ x, supportId }, spot));
+    const stops = catStop ? [...OFFICE_STOPS, catStop] : OFFICE_STOPS;
+    return nearestInteractable(stops, x, STOP_RANGE, y, OFFICE_GROUND_Y, supportId);
+  };
+
+  // Standing beside awake Miso on the office floor selects Miso.
+  const awake = pickAt(spot.x - 20, OFFICE_GROUND_Y, spot.platformId);
+  assert.equal(awake?.id, cat.id);
+  assert.equal(awake?.kind, "cat");
+  assert.equal(awake?.label, cat.heading);
+  assert.equal(announcement(awake), "Miso. Press E to talk.");
+
+  // Too far away on the office floor (asleep): not selected.
+  assert.equal(pickAt(OFFICE_START_X, OFFICE_GROUND_Y, spot.platformId), undefined);
+
+  // At the computer: computer wins, never Miso.
+  assert.equal(pickAt(COMPUTER_STAND_X, OFFICE_GROUND_Y, "ground")?.id, "computer");
+
+  // Airborne above the office floor: not selected.
+  assert.equal(pickAt(spot.x, null, null), undefined);
+});
+
+test("outside quest NPC stops resolve cleanly at fisherman, stagehand, pig on pinlet-board, and warrior at PLAY_MAX", () => {
+  const pinletBoard = PLATFORMS.find((platform) => platform.id === "pinlet-board");
+  assert.ok(pinletBoard);
+
+  const npcStops: NpcStop[] = [
+    { id: "fisherman", centerX: FISHERMAN_X, kind: "npc", label: questNpcs.fisherman.heading },
+    { id: "stagehand", centerX: STAGEHAND_X, kind: "npc", label: questNpcs.stagehand.heading },
+    {
+      id: "pig",
+      centerX: 900,
+      kind: "npc",
+      label: questNpcs.pig.heading,
+      y: pinletBoard.y,
+      platformId: pinletBoard.id,
+    },
+    { id: "warrior", centerX: WANDERER_X, kind: "npc", label: questNpcs.warrior.heading },
+  ];
+  const outsideStops = [...STOPS, ...npcStops];
+  const pick = (x: number, y: number | null, supportId: string | null) =>
+    nearestInteractable(outsideStops, x, STOP_RANGE, y, GROUND_Y, supportId);
+
+  // Standing at FISHERMAN_X (182) selects fisherman (clear of office, radio, and intro).
+  assert.equal(FISHERMAN_X, 182);
+  assert.equal(pick(FISHERMAN_X, GROUND_Y, "ground")?.id, "fisherman");
+  assert.equal(pick(RADIO_X, GROUND_Y, "ground")?.id, "radio");
+  assert.equal(pick(70, GROUND_Y, "ground")?.id, "office");
+  assert.equal(pick(300, GROUND_Y, "ground"), undefined);
+
+  // Standing at STAGEHAND_X (1096) selects stagehand (clear of ember and talks).
+  assert.equal(STAGEHAND_X, 1096);
+  assert.equal(pick(STAGEHAND_X, GROUND_Y, "ground")?.id, "stagehand");
+  assert.equal(pick(1020, GROUND_Y, "ground")?.id, "ember");
+  assert.equal(pick(1160, GROUND_Y, "ground")?.id, talks[0].id);
+  const stagePodium = PLATFORMS.find((platform) => platform.id === "stage-podium");
+  assert.ok(stagePodium);
+  assert.equal(pick(stagePodium.x1 + 2, stagePodium.y, stagePodium.id)?.id, talks[0].id);
+
+  // Standing on pinlet-board selects pig (NOT ground pinlet stop), across the board.
+  assert.equal(pick(900, pinletBoard.y, "pinlet-board")?.id, "pig");
+  assert.equal(pick(pinletBoard.x1, pinletBoard.y, "pinlet-board")?.id, "pig");
+  assert.equal(pick(PIG_NPC_X, pinletBoard.y, "pinlet-board")?.id, "pig");
+  // Standing on the ground below selects pinlet, not pig.
+  assert.equal(pick(900, GROUND_Y, "ground")?.id, "pinlet");
+
+  // Standing at PLAY_MAX selects warrior (not the bubble wanderer stop).
+  const atWarrior = pick(PLAY_MAX, GROUND_Y, "ground");
+  assert.equal(atWarrior?.id, "warrior");
+  assert.equal(atWarrior?.kind, "npc");
+  assert.equal(announcement(atWarrior), "Old warrior. Press E to talk.");
 });
