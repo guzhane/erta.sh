@@ -14,6 +14,7 @@ import {
   EXIT_X,
   OFFICE_CAT_X,
   OFFICE_GROUND_Y,
+  OFFICE_MUG,
   OFFICE_PLAY_MAX,
   OFFICE_PLAY_MIN,
   OFFICE_ROOM_H,
@@ -108,4 +109,14 @@ test("Miso rests on the office floor between the desk and olive tree, never over
     if (inComputerZone) assert.equal(nearest?.id, "computer", `expected computer at x=${x}`);
     if (misoAwake) assert.equal(nearest?.id, cat.id, `expected Miso at x=${x}`);
   }
+});
+
+test("OFFICE_MUG sits on the desk beside the computer, clear of the stand spot and Miso", () => {
+  assert.deepEqual(OFFICE_MUG, {
+    x: COMPUTER.x + 22,
+    y: OFFICE_GROUND_Y,
+    deskTop: OFFICE_GROUND_Y - DESK_TOP,
+  });
+  assert.equal(OFFICE_MUG.x - COMPUTER_STAND_X, 48);
+  assert.equal(OFFICE_CAT_X - OFFICE_MUG.x, 22);
 });

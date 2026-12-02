@@ -54,6 +54,8 @@ export const COMPUTER_SCREEN = {
 
 /** Where you stand to use the computer: beside the chair, left of the desk, so the monitor stays in sight next to you. */
 export const COMPUTER_STAND_X = COMPUTER.x - 26;
+/** The coffee mug on the desk beside the computer (48 px right of COMPUTER_STAND_X, 22 px left of OFFICE_CAT_X). */
+export const OFFICE_MUG = { x: COMPUTER.x + 22, y: OFFICE_GROUND_Y, deskTop: OFFICE_GROUND_Y - DESK_TOP } as const;
 /** Where Miso naps on the floor: between the desk right edge (166) and the olive tree pot (193). */
 export const OFFICE_CAT_X = 180;
 

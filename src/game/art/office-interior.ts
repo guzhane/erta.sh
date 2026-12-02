@@ -10,6 +10,7 @@ import {
   EXIT_X,
   OFFICE_FLOOR_H,
   OFFICE_GROUND_Y,
+  OFFICE_MUG,
   OFFICE_ROOM_H,
   OFFICE_W,
   OFFICE_WALL,
@@ -171,10 +172,8 @@ function computer(ctx: Ctx) {
   // Chin: a vent slot and a power light.
   for (let i = 0; i < 3; i++) rect(ctx, INK, cx - 7 + i * 2, top - 6, 1, 2);
   rect(ctx, INK, cx + 4, top - 6, 2, 2);
-  // Keyboard in front of the case, and a mug.
+  // Keyboard in front of the case (the mug on the right is drawn per-frame by drawOfficeMug).
   rect(ctx, INK, cx - 9, top - 1, 18, 1);
-  box(ctx, cx + 20, top - 5, 4, 5);
-  rect(ctx, INK, cx + 24, top - 4, 1, 3);
 }
 
 function chair(ctx: Ctx) {
@@ -279,6 +278,35 @@ export function createOfficeRoom(exitLabel: string, floorDepth: number): HTMLCan
   computer(ctx);
   plant(ctx, 198);
   return canvas;
+}
+
+/** Alternates between two steam wave phases every ~0.45 s (static with reduced motion). */
+export function mugSteamPhase(time: number, reducedMotion: boolean): 0 | 1 {
+  if (reducedMotion) return 0;
+  return ((Math.floor(time / 0.45) % 2) + 2) % 2 === 0 ? 0 : 1;
+}
+
+/**
+ * Draws the coffee mug on the desk beside the computer when `state.visible` is true, with a subtle rising ink
+ * steam curl when `state.warm` is true. `offsetX` is the screen x of world x = 0, `artY` of world y = 0.
+ */
+export function drawOfficeMug(
+  ctx: Ctx,
+  offsetX: number,
+  artY: number,
+  time: number,
+  reducedMotion: boolean,
+  state: { visible: boolean; warm: boolean },
+) {
+  if (!state.visible) return;
+  const left = Math.round(offsetX + OFFICE_MUG.x - 2);
+  const top = Math.round(artY + OFFICE_MUG.deskTop);
+  box(ctx, left, top - 5, 4, 5);
+  rect(ctx, INK, left + 4, top - 4, 1, 3);
+  if (!state.warm) return;
+  const phase = mugSteamPhase(time, reducedMotion);
+  const offsets = phase === 0 ? [1, 2, 2, 1, 1] : [2, 1, 1, 2, 2];
+  for (let i = 0; i < offsets.length; i++) rect(ctx, INK, left + offsets[i], top - 8 - i, 1, 1);
 }
 
 /** A tile of dark dither that fills the screen around the room. */

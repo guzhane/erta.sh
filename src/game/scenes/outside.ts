@@ -7,6 +7,7 @@ import { drawForestEnd, drawLeftWall } from "../art/boundaries.ts";
 import { drawCanopy } from "../art/forest.ts";
 import { drawMarker } from "../art/markers.ts";
 import { drawPig } from "../art/mascot.ts";
+import { drawFisherman, drawStagehand } from "../art/npcs.ts";
 import {
   CLOUD_BAND,
   CLOUDS,
@@ -136,6 +137,8 @@ export function createOutsideArt(): SceneArt {
       ctx.drawImage(ground.canvas, offsetX - ground.margin, artY + GROUND_Y - GROUND_LIP);
       blit(ctx, world.standing, offsetX - world.pad, artY, W);
       drawTreats(ctx, TREATS, foundTreats, offsetX, artY, time, reducedMotion);
+      drawFisherman(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
+      drawStagehand(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
       drawWanderer(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
       if (PINLET_X !== undefined) drawPig(ctx, offsetX, artY, PINLET_X, time, reducedMotion);
     },

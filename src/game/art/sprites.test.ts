@@ -4,6 +4,7 @@ import { ACCENT_COLORS, CREAM, INK } from "../render/palette.ts";
 import { front, palette as heroPalette, jumpFall, jumpRise, side, walk } from "./character.ts";
 import { logos } from "./logos.ts";
 import { mascotSprites } from "./mascot.ts";
+import { npcSprites } from "./npcs.ts";
 import { promptSprite } from "./prompt.ts";
 import { secretSprites } from "./secrets.ts";
 import { treatSprites } from "./treats.ts";
@@ -18,6 +19,7 @@ const sprites: { name: string; grids: string[][]; palette: Record<string, string
   { name: "secrets", ...secretSprites, allowAccents: true },
   { name: "prompt", ...promptSprite },
   { name: "mascot", ...mascotSprites },
+  { name: "npcs", ...npcSprites },
   { name: "treats", ...treatSprites, allowAccents: true },
   ...Object.entries(logos).map(([id, logo]) => ({ name: `logo ${id}`, grids: [logo.rows], palette: logo.palette })),
 ];
