@@ -356,20 +356,101 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
     if (cfg.fx.rhythmGain <= 0) return;
     const level = hit.gain * cfg.fx.rhythmGain;
 
-    if (hit.kind === "brush") {
-      const src = ctx.createBufferSource();
-      src.buffer = hissBuffer;
+    if (hit.kind === "kick") {
+      // Punchy modern lo-fi kick: warm sub thump + upper-bass knock so it cuts cleanly through the pads.
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(155, time);
+      osc.frequency.exponentialRampToValueAtTime(48, time + 0.085);
+
       const filter = ctx.createBiquadFilter();
-      filter.type = "highpass";
-      filter.frequency.setValueAtTime(3200, time);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(360, time);
 
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, time);
-      env.gain.linearRampToValueAtTime(Math.max(0.0002, 0.015 * level), time + 0.004);
+      env.gain.linearRampToValueAtTime(Math.max(0.0002, 0.34 * level), time + 0.004);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + 0.21);
+
+      osc.connect(filter);
+      filter.connect(env);
+      env.connect(musicSum);
+      osc.start(time);
+      osc.stop(time + 0.23);
+
+      const click = ctx.createOscillator();
+      click.type = "triangle";
+      click.frequency.setValueAtTime(360, time);
+      click.frequency.exponentialRampToValueAtTime(100, time + 0.022);
+
+      const clickEnv = ctx.createGain();
+      clickEnv.gain.setValueAtTime(0.0001, time);
+      clickEnv.gain.linearRampToValueAtTime(Math.max(0.0002, 0.11 * level), time + 0.002);
+      clickEnv.gain.exponentialRampToValueAtTime(0.0001, time + 0.028);
+
+      click.connect(clickEnv);
+      clickEnv.connect(musicSum);
+      click.start(time);
+      click.stop(time + 0.035);
+      return;
+    }
+
+    if (hit.kind === "snare") {
+      // Dusty lo-fi snare: crisp band-passed noise crack + warm woody body.
+      const src = ctx.createBufferSource();
+      src.buffer = hissBuffer;
+      const band = ctx.createBiquadFilter();
+      band.type = "bandpass";
+      band.frequency.setValueAtTime(1850, time);
+      band.Q.setValueAtTime(0.75, time);
+
+      const noiseEnv = ctx.createGain();
+      noiseEnv.gain.setValueAtTime(0.0001, time);
+      noiseEnv.gain.linearRampToValueAtTime(Math.max(0.0002, 0.22 * level), time + 0.003);
+      noiseEnv.gain.exponentialRampToValueAtTime(0.0001, time + 0.13);
+
+      src.connect(band);
+      band.connect(noiseEnv);
+      noiseEnv.connect(musicSum);
+      src.start(time);
+      src.stop(time + 0.15);
+
+      const body = ctx.createOscillator();
+      body.type = "triangle";
+      body.frequency.setValueAtTime(220, time);
+      body.frequency.exponentialRampToValueAtTime(130, time + 0.055);
+
+      const bodyEnv = ctx.createGain();
+      bodyEnv.gain.setValueAtTime(0.0001, time);
+      bodyEnv.gain.linearRampToValueAtTime(Math.max(0.0002, 0.13 * level), time + 0.002);
+      bodyEnv.gain.exponentialRampToValueAtTime(0.0001, time + 0.075);
+
+      body.connect(bodyEnv);
+      bodyEnv.connect(musicSum);
+      body.start(time);
+      body.stop(time + 0.085);
+      return;
+    }
+
+    if (hit.kind === "brush") {
+      // Dusty lo-fi closed hi-hat (warm band-limited tick).
+      const src = ctx.createBufferSource();
+      src.buffer = hissBuffer;
+      const hp = ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.setValueAtTime(4000, time);
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(9000, time);
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, time);
+      env.gain.linearRampToValueAtTime(Math.max(0.0002, 0.095 * level), time + 0.003);
       env.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
 
-      src.connect(filter);
-      filter.connect(env);
+      src.connect(hp);
+      hp.connect(lp);
+      lp.connect(env);
       env.connect(musicSum);
       src.start(time);
       src.stop(time + 0.065);
@@ -378,18 +459,18 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
 
     const osc = ctx.createOscillator();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(780, time);
-    osc.frequency.exponentialRampToValueAtTime(540, time + 0.025);
+    osc.frequency.setValueAtTime(840, time);
+    osc.frequency.exponentialRampToValueAtTime(530, time + 0.028);
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, time);
-    env.gain.linearRampToValueAtTime(Math.max(0.0002, 0.016 * level), time + 0.002);
-    env.gain.exponentialRampToValueAtTime(0.0001, time + 0.03);
+    env.gain.linearRampToValueAtTime(Math.max(0.0002, 0.09 * level), time + 0.002);
+    env.gain.exponentialRampToValueAtTime(0.0001, time + 0.038);
 
     osc.connect(env);
     env.connect(musicSum);
     osc.start(time);
-    osc.stop(time + 0.04);
+    osc.stop(time + 0.045);
   }
 
   function scheduleStep(step: number, time: number) {
