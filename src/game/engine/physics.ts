@@ -20,7 +20,6 @@ export type PlayerState = {
   dropRemaining: number;
   /** While dropping, platforms at or above this row are fallen through (the dropped-from platform's stair stack). */
   dropThroughY: number | null;
-  jumpCutApplied: boolean;
 };
 
 export type PhysicsInput = {
@@ -38,18 +37,27 @@ export type PhysicsEvents = {
 
 export const DEFAULT_PHYSICS = {
   groundY: 214,
-  maxSpeed: 90,
-  groundAcceleration: 520,
-  groundDeceleration: 700,
-  airAcceleration: 300,
-  gravity: 360,
-  // Tuned for FIXED_STEP: with 120 steps a second, -166.5 peaks at 39.2 px, where -165 did with 60 Hz frames.
-  jumpVelocity: -166.5,
-  maxFallSpeed: 220,
-  coyoteTime: 0.1,
-  jumpBufferTime: 0.12,
-  dropTime: 0.16,
-  footHalfWidth: 3,
+  maxSpeed: 100,
+  groundAcceleration: 900,
+  groundDeceleration: 1200,
+  groundTurnAcceleration: 1800,
+  airAcceleration: 700,
+  airDeceleration: 420,
+  airTurnAcceleration: 950,
+  gravity: 820,
+  fallGravityMultiplier: 1.5,
+  jumpReleaseGravityMultiplier: 2.4,
+  apexThreshold: 38,
+  apexGravityMultiplier: 0.55,
+  apexAirControlMultiplier: 1.2,
+  // Tuned for FIXED_STEP (120 Hz): a full held jump peaks at ~41.3 px and a quick tap at ~16.5 px.
+  jumpVelocity: -258,
+  maxFallSpeed: 310,
+  coyoteTime: 0.12,
+  jumpBufferTime: 0.14,
+  dropTime: 0.1,
+  dropVelocity: 35,
+  footHalfWidth: 4,
 } as const;
 
 /** A platform this many rows higher or lower than the one underfoot is walked onto, like a stair (the Yöneliş roof). */
@@ -67,7 +75,6 @@ export function createPlayer(x: number, groundY: number): PlayerState {
     jumpBufferRemaining: 0,
     dropRemaining: 0,
     dropThroughY: null,
-    jumpCutApplied: false,
   };
 }
 
@@ -106,7 +113,6 @@ function stepWithEvents(
   let jumpBufferRemaining = input.jumpPressed ? DEFAULT_PHYSICS.jumpBufferTime : Math.max(0, state.jumpBufferRemaining - dt);
   let dropRemaining = Math.max(0, state.dropRemaining - dt);
   let dropThroughY = state.dropThroughY;
-  let jumpCutApplied = state.jumpCutApplied;
   let vy = state.vy;
   let dropped = false;
   let landedSpeed = 0;
@@ -120,16 +126,23 @@ function stepWithEvents(
     coyoteRemaining = 0;
     jumpBufferRemaining = 0;
     dropRemaining = DEFAULT_PHYSICS.dropTime;
-    vy = Math.max(0, vy);
+    vy = Math.max(DEFAULT_PHYSICS.dropVelocity, vy);
     dropped = true;
   }
 
-  const acceleration = grounded ? DEFAULT_PHYSICS.groundAcceleration : DEFAULT_PHYSICS.airAcceleration;
-  const wantedVx = input.horizontal
-    ? moveToward(state.vx, input.horizontal * DEFAULT_PHYSICS.maxSpeed, acceleration * dt)
+  const nearApex = !grounded && Math.abs(vy) < DEFAULT_PHYSICS.apexThreshold;
+  const turning = input.horizontal !== 0 && state.vx !== 0 && Math.sign(state.vx) !== input.horizontal;
+  const horizontalRate = input.horizontal
+    ? grounded
+      ? turning
+        ? DEFAULT_PHYSICS.groundTurnAcceleration
+        : DEFAULT_PHYSICS.groundAcceleration
+      : (turning ? DEFAULT_PHYSICS.airTurnAcceleration : DEFAULT_PHYSICS.airAcceleration) *
+        (nearApex ? DEFAULT_PHYSICS.apexAirControlMultiplier : 1)
     : grounded
-      ? moveToward(state.vx, 0, DEFAULT_PHYSICS.groundDeceleration * dt)
-      : state.vx;
+      ? DEFAULT_PHYSICS.groundDeceleration
+      : DEFAULT_PHYSICS.airDeceleration;
+  const wantedVx = moveToward(state.vx, input.horizontal * DEFAULT_PHYSICS.maxSpeed, horizontalRate * dt);
   const wantedX = state.x + wantedVx * dt;
   const x = Math.min(bounds.maxX, Math.max(bounds.minX, wantedX));
   // Pushing into a world bound leaves no speed: the hero stands there, and turning around starts from rest.
@@ -175,14 +188,21 @@ function stepWithEvents(
     supportId = null;
     coyoteRemaining = 0;
     jumpBufferRemaining = 0;
-    jumpCutApplied = false;
     jumped = true;
-  } else if (!grounded && vy < 0 && !input.jumpHeld && !jumpCutApplied) {
-    vy *= 0.55;
-    jumpCutApplied = true;
   }
 
-  if (!grounded && !jumped) vy = Math.min(DEFAULT_PHYSICS.maxFallSpeed, vy + DEFAULT_PHYSICS.gravity * dt);
+  if (!grounded && !jumped) {
+    // Asymmetric gravity: snappy rise, brief hang near the apex for landing control, brisk fall, and smooth early-release cut.
+    const inApexHang = Math.abs(vy) < DEFAULT_PHYSICS.apexThreshold && (input.jumpHeld || vy >= 0);
+    const gravityMultiplier = inApexHang
+      ? DEFAULT_PHYSICS.apexGravityMultiplier
+      : vy < 0 && !input.jumpHeld
+        ? DEFAULT_PHYSICS.jumpReleaseGravityMultiplier
+        : vy > 0
+          ? DEFAULT_PHYSICS.fallGravityMultiplier
+          : 1;
+    vy = Math.min(DEFAULT_PHYSICS.maxFallSpeed, vy + DEFAULT_PHYSICS.gravity * gravityMultiplier * dt);
+  }
   const previousY = state.y + (dropRemaining === DEFAULT_PHYSICS.dropTime ? 1 : 0);
   let y = grounded ? standY : previousY + vy * dt;
 
@@ -211,7 +231,6 @@ function stepWithEvents(
       supportId = crossed?.id ?? "ground";
       dropThroughY = null;
       coyoteRemaining = DEFAULT_PHYSICS.coyoteTime;
-      jumpCutApplied = false;
 
       if (jumpBufferRemaining > 0) {
         vy = DEFAULT_PHYSICS.jumpVelocity;
@@ -232,7 +251,6 @@ function stepWithEvents(
     supportId = "ground";
     dropThroughY = null;
     coyoteRemaining = DEFAULT_PHYSICS.coyoteTime;
-    jumpCutApplied = false;
   }
 
   return {
@@ -248,7 +266,6 @@ function stepWithEvents(
       jumpBufferRemaining,
       dropRemaining,
       dropThroughY,
-      jumpCutApplied,
     },
     events: { jumped, dropped, landedSpeed },
   };

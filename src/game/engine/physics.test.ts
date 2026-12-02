@@ -23,32 +23,40 @@ const platforms: Platform[] = [
   { id: "lower", x1: 150, x2: 196, y: 205 },
 ];
 
-test("ground movement accelerates to ninety pixels per second", () => {
+test("ground movement accelerates to max speed and reverses snappily", () => {
   let player = createPlayer(100, 214);
   player = stepPlayer(player, right, 0.05, [], BOUNDS);
-  assert.equal(player.vx, 26);
+  assert.equal(player.vx, DEFAULT_PHYSICS.groundAcceleration * 0.05);
 
-  for (let i = 0; i < 20; i++) player = stepPlayer(player, right, 0.05, [], BOUNDS);
-  assert.equal(player.vx, 90);
+  for (let i = 0; i < 10; i++) player = stepPlayer(player, right, 0.05, [], BOUNDS);
+  assert.equal(player.vx, DEFAULT_PHYSICS.maxSpeed);
+
+  // Turning around brakes faster than accelerating from rest.
+  const turning = stepPlayer(player, { ...idle, horizontal: -1 }, 0.05, [], BOUNDS);
+  assert.equal(turning.vx, DEFAULT_PHYSICS.maxSpeed - DEFAULT_PHYSICS.groundTurnAcceleration * 0.05);
 });
 
 test("ground movement brakes promptly when horizontal input cancels", () => {
-  const moving = { ...createPlayer(100, 214), vx: 90 };
+  const moving = { ...createPlayer(100, 214), vx: DEFAULT_PHYSICS.maxSpeed };
   const stopped = stepPlayer(moving, idle, 0.05, [], BOUNDS);
-  assert.equal(stopped.vx, 55);
+  assert.equal(stopped.vx, DEFAULT_PHYSICS.maxSpeed - DEFAULT_PHYSICS.groundDeceleration * 0.05);
 });
 
-test("airborne movement preserves momentum when no direction is held", () => {
+test("airborne movement gently brakes when no direction is held and steers crisply when held", () => {
   const airborne = {
     ...createPlayer(100, 214),
     y: 180,
     vx: 72,
-    vy: 0,
+    vy: 80,
     grounded: false,
     supportId: null,
     coyoteRemaining: 0,
   };
-  assert.equal(stepPlayer(airborne, idle, 0.05, [], BOUNDS).vx, 72);
+  const coasting = stepPlayer(airborne, idle, 0.05, [], BOUNDS);
+  assert.equal(coasting.vx, 72 - DEFAULT_PHYSICS.airDeceleration * 0.05);
+
+  const reversing = stepPlayer(airborne, { ...idle, horizontal: -1 }, 0.05, [], BOUNDS);
+  assert.equal(reversing.vx, 72 - DEFAULT_PHYSICS.airTurnAcceleration * 0.05);
 });
 
 test("player feet stay inside horizontal world bounds", () => {
@@ -105,12 +113,27 @@ test("grounded and coyote jumps start with the configured velocity", () => {
   assert.equal(coyote.vy, DEFAULT_PHYSICS.jumpVelocity);
 });
 
-test("releasing jump early cuts upward velocity only once", () => {
-  const rising = { ...createPlayer(100, 214), y: 190, vy: -100, grounded: false, supportId: null, coyoteRemaining: 0 };
-  const cut = stepPlayer(rising, idle, 0, [], BOUNDS);
-  assert.ok(Math.abs(cut.vy + 55) < 1e-9);
-  assert.equal(cut.jumpCutApplied, true);
-  assert.ok(Math.abs(stepPlayer(cut, idle, 0, [], BOUNDS).vy + 55) < 1e-9);
+test("releasing jump early increases upward gravity for smooth variable jump height", () => {
+  const rising = { ...createPlayer(100, 214), y: 190, vy: -150, grounded: false, supportId: null, coyoteRemaining: 0 };
+  const held = stepPlayer(rising, { ...idle, jumpHeld: true }, FIXED_STEP, [], BOUNDS);
+  const released = stepPlayer(rising, idle, FIXED_STEP, [], BOUNDS);
+  assert.ok(released.vy > held.vy, "releasing jump pulls vy down faster than holding");
+  assert.ok(
+    Math.abs(released.vy - (-150 + DEFAULT_PHYSICS.gravity * DEFAULT_PHYSICS.jumpReleaseGravityMultiplier * FIXED_STEP)) < 1e-9,
+  );
+});
+
+test("gravity is heavier when falling and lighter near the jump apex", () => {
+  const dt = FIXED_STEP;
+  const rising = { ...createPlayer(100, 214), y: 180, vy: -120, grounded: false, supportId: null, coyoteRemaining: 0 };
+  const apex = { ...rising, vy: -10 };
+  const falling = { ...rising, vy: 120 };
+
+  const dRise = stepPlayer(rising, { ...idle, jumpHeld: true }, dt, [], BOUNDS).vy - rising.vy;
+  const dApex = stepPlayer(apex, { ...idle, jumpHeld: true }, dt, [], BOUNDS).vy - apex.vy;
+  const dFall = stepPlayer(falling, idle, dt, [], BOUNDS).vy - falling.vy;
+  assert.ok(dApex < dRise, `apex delta (${dApex}) < rise delta (${dRise})`);
+  assert.ok(dFall > dRise, `fall delta (${dFall}) > rise delta (${dRise})`);
 });
 
 test("jump input buffered before landing fires on the landing frame", () => {
@@ -136,7 +159,6 @@ test("one way platforms pass ascent and catch a descending crossing", () => {
     grounded: false,
     supportId: null,
     coyoteRemaining: 0,
-    jumpCutApplied: true,
   };
   const passed = stepPlayer(ascending, { ...idle, jumpHeld: true }, 0.05, platforms, BOUNDS);
   assert.ok(passed.y < 195);
@@ -152,7 +174,7 @@ test("one way platforms pass ascent and catch a descending crossing", () => {
 
 test("platform edges require actual foot box overlap", () => {
   const falling = {
-    ...createPlayer(147, 214),
+    ...createPlayer(150 - DEFAULT_PHYSICS.footHalfWidth, 214),
     y: 188,
     vy: 50,
     grounded: false,
@@ -171,7 +193,7 @@ test("drop input clears jump buffer and falls through to a lower platform", () =
   player = stepPlayer(player, { ...idle, dropPressed: true }, 0.016, platforms, BOUNDS);
   assert.equal(player.grounded, false);
   assert.equal(player.jumpBufferRemaining, 0);
-  assert.equal(player.dropRemaining, 0.16);
+  assert.equal(player.dropRemaining, DEFAULT_PHYSICS.dropTime);
   assert.ok(player.y > 190);
 
   for (let i = 0; i < 8 && !player.grounded; i++) player = stepPlayer(player, idle, 0.05, platforms, BOUNDS);
@@ -246,31 +268,34 @@ function play(hz: number, seconds: number, input: (frame: number) => PhysicsInpu
 }
 
 const RATES = [30, 60, 120, 144, 240];
-// Measured at 60 Hz before the fixed step, when one frame was one step. The feel at 60 Hz is meant to stay.
-const BEFORE_60HZ = { jumpPeak: 39.2, tapPeak: 13.44, walkedInOneSecond: 82.94, runningJump: 84 };
 
-test("a held jump peaks at the same height, within a pixel, at every frame rate, and where it did at 60 Hz", () => {
+test("a held jump peaks at the same height, within a pixel, at every frame rate", () => {
   const peaks = RATES.map((hz) => play(hz, 1.5, (frame) => ({ ...idle, jumpPressed: frame === 0, jumpHeld: true })).peak);
-  for (const [i, peak] of peaks.entries()) assert.ok(Math.abs(peak - BEFORE_60HZ.jumpPeak) < 0.25, `${RATES[i]} Hz: ${peak}`);
+  for (const [i, peak] of peaks.entries()) assert.ok(peak > 40 && peak < 44, `${RATES[i]} Hz: ${peak}`);
   assert.ok(Math.max(...peaks) - Math.min(...peaks) < 0.1, `${peaks}`);
 });
 
-test("a tap jump peaks at the same height, within a pixel, at every frame rate, and where it did at 60 Hz", () => {
+test("a tap jump peaks at the same height, within a pixel, at every frame rate, well below a held jump", () => {
+  const held = play(60, 1.5, (frame) => ({ ...idle, jumpPressed: frame === 0, jumpHeld: true })).peak;
   const peaks = RATES.map((hz) => play(hz, 1.5, (frame) => ({ ...idle, jumpPressed: frame === 0 })).peak);
-  // The shortest tap is cut one step after take-off, which is 8 ms now and was 17 ms: 0.8 px lower.
-  for (const [i, peak] of peaks.entries()) assert.ok(Math.abs(peak - BEFORE_60HZ.tapPeak) < 1, `${RATES[i]} Hz: ${peak}`);
+  for (const [i, peak] of peaks.entries()) assert.ok(peak >= 16 && peak < held * 0.5, `${RATES[i]} Hz: ${peak}`);
   assert.ok(Math.max(...peaks) - Math.min(...peaks) < 0.1, `${peaks}`);
 });
 
-test("walking and a running jump cover the same ground at every frame rate, and what they did at 60 Hz", () => {
+test("walking and a running jump cover the same ground at every frame rate", () => {
+  const walked60 = play(60, 1, () => right).player.x - 100;
+  const running60 = { ...createPlayer(100, 214), vx: DEFAULT_PHYSICS.maxSpeed };
+  const jumped60 = play(60, 1.5, (frame) => ({ ...right, jumpPressed: frame === 0, jumpHeld: true }), running60).player.x - 100;
+  assert.ok(walked60 > 90 && jumped60 > 60);
+
   for (const hz of RATES) {
     const walked = play(hz, 1, () => right).player.x - 100;
-    assert.ok(Math.abs(walked - BEFORE_60HZ.walkedInOneSecond) < 1, `${hz} Hz walked ${walked}`);
+    assert.ok(Math.abs(walked - walked60) < 0.5, `${hz} Hz walked ${walked}`);
 
     const running = { ...createPlayer(100, 214), vx: DEFAULT_PHYSICS.maxSpeed };
     const landed = play(hz, 1.5, (frame) => ({ ...right, jumpPressed: frame === 0, jumpHeld: true }), running).player;
     assert.equal(landed.grounded, true);
-    assert.ok(Math.abs(landed.x - 100 - BEFORE_60HZ.runningJump) < 1, `${hz} Hz jumped ${landed.x - 100}`);
+    assert.ok(Math.abs(landed.x - 100 - jumped60) < 0.5, `${hz} Hz jumped ${landed.x - 100}`);
   }
 });
 
@@ -293,10 +318,10 @@ test("advancePlayer reports a frame without a step, so the caller keeps the pres
 });
 
 test("advancePlayer moves a paused tab forward by fifty milliseconds at most", () => {
-  const moving = { ...createPlayer(100, 214), vx: 90 };
+  const moving = { ...createPlayer(100, 214), vx: DEFAULT_PHYSICS.maxSpeed };
   const tick = advancePlayer(moving, START_REMAINDER, right, 30, [], BOUNDS);
   assert.equal(tick.steps, 6);
-  assert.ok(Math.abs(tick.player.x - 104.5) < 1e-9);
+  assert.ok(Math.abs(tick.player.x - (100 + DEFAULT_PHYSICS.maxSpeed * 0.05)) < 1e-9);
 });
 
 test("stairs: platforms up to STEP_HEIGHT rows apart are walked up and down without leaving the ground", () => {
@@ -349,8 +374,8 @@ test("stairs: a platform more than STEP_HEIGHT rows up is not stepped onto, and 
   for (let i = 0; i < 30; i++) player = stepPlayer(player, right, FIXED_STEP, steep, BOUNDS);
   assert.equal(player.supportId, "low");
   player = { ...createPlayer(108, 100), supportId: "high" };
-  player = stepPlayer({ ...player, vx: 90 }, right, FIXED_STEP, steep, BOUNDS);
-  for (let i = 0; i < 6 && player.grounded; i++) player = stepPlayer(player, right, FIXED_STEP, steep, BOUNDS);
+  player = stepPlayer({ ...player, vx: DEFAULT_PHYSICS.maxSpeed }, right, FIXED_STEP, steep, BOUNDS);
+  for (let i = 0; i < 10 && player.grounded; i++) player = stepPlayer(player, right, FIXED_STEP, steep, BOUNDS);
   assert.equal(player.grounded, false);
 });
 

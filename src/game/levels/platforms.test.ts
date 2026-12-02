@@ -49,8 +49,9 @@ const SAFE_RISE = (DEFAULT_PHYSICS.jumpVelocity ** 2 / (2 * DEFAULT_PHYSICS.grav
 const REACH = 32;
 const FRONT_OF_WALL = ["yonelis-awning", "stage-podium"];
 
-test("the jump rises about 38px, and platforms are placed within 90% of that", () => {
-  assert.ok(Math.abs(DEFAULT_PHYSICS.jumpVelocity ** 2 / (2 * DEFAULT_PHYSICS.gravity) - 38.5) < 0.1);
+test("the jump rises about 40–42px, and platforms are placed within 90% of that", () => {
+  const nominalRise = DEFAULT_PHYSICS.jumpVelocity ** 2 / (2 * DEFAULT_PHYSICS.gravity);
+  assert.ok(nominalRise >= 38 && nominalRise <= 44, `nominalRise: ${nominalRise}`);
   assert.ok(PLATFORMS.length >= 10);
 });
 
