@@ -10,6 +10,7 @@ import { wanderer } from "../data/forest.ts";
 import { intro, pageIntro } from "../data/intro.ts";
 import { currentJob } from "../data/jobs.ts";
 import { profile } from "../data/profile.ts";
+import { questNpcs } from "../data/quests.ts";
 import { cat, miso } from "../data/secrets.ts";
 import { OFFICE_STOPS } from "../game/levels/office.ts";
 import { STOPS } from "../game/levels/outside.ts";
@@ -66,7 +67,10 @@ const person = {
 				<span><kbd>W</kbd> jump</span>
 				<span><kbd>E</kbd> interact</span>
 			</div>
-			<div id="treat-counter" class="treat-counter" hidden></div>
+			<div class="hud">
+				<div id="treat-counter" class="treat-counter" hidden></div>
+				<div id="quest-items" class="quest-items" hidden></div>
+			</div>
 
 			<div id="touch" class="touch">
 				<div class="touch-group">
@@ -100,8 +104,22 @@ const person = {
 				</article>
 				<article class="bubble" data-stop={wanderer.id}>
 					<h2>{wanderer.heading}</h2>
-					{wanderer.lines.map((line) => <p>{line}</p>)}
+					<div data-npc-bubble-body>
+						{wanderer.lines.map((line) => <p>{line}</p>)}
+					</div>
 				</article>
+				{
+					[questNpcs.fisherman, questNpcs.stagehand, questNpcs.pig].map((npc) => (
+						<article class="bubble" data-stop={npc.id}>
+							<h2>{npc.heading}</h2>
+							<div data-npc-bubble-body>
+								{npc.ask.map((line) => (
+									<p>{line}</p>
+								))}
+							</div>
+						</article>
+					))
+				}
 				<article class="bubble" data-stop={cat.id}>
 					<h2>{cat.heading}</h2>
 					<div data-miso-bubble-body>
@@ -145,7 +163,8 @@ const person = {
 	.bubble,
 	.panel,
 	.touch-button,
-	.treat-counter {
+	.treat-counter,
+	.quest-badge {
 		box-shadow:
 			0 calc(var(--px) * -1) 0 0 var(--frame, var(--ink)),
 			0 var(--px) 0 0 var(--frame, var(--ink)),
@@ -177,7 +196,9 @@ const person = {
 	html:not(.js) #game-status,
 	html:not(.js) .controls,
 	html:not(.js) .touch,
+	html:not(.js) .hud,
 	html:not(.js) .treat-counter,
+	html:not(.js) .quest-items,
 	html:not(.js) .skip-link,
 	html:not(.js) .stops {
 		display: none;
@@ -295,12 +316,22 @@ const person = {
 		visibility: hidden;
 	}
 
-	/* Available daily cat treats: appears top-right once the first treat of the day is found. */
-	.treat-counter {
+	/* Available daily cat treats and held quest item badges: top-right HUD stack. */
+	.hud {
 		position: fixed;
-		top: 16px;
-		right: 16px;
 		z-index: 2;
+		top: max(12px, env(safe-area-inset-top));
+		right: max(12px, env(safe-area-inset-right));
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 8px;
+		pointer-events: none;
+	}
+
+	.treat-counter,
+	.quest-badge {
+		margin: var(--px);
 		padding: 4px 10px;
 		background: var(--cream);
 		color: var(--ink);
@@ -309,11 +340,21 @@ const person = {
 		line-height: 24px;
 	}
 
-	.treat-counter[hidden] {
+	.quest-items {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 8px;
+	}
+
+	#treat-counter[hidden],
+	#quest-items[hidden] {
 		display: none;
 	}
 
-	.treat-counter.is-busy {
+	.hud.is-busy,
+	.treat-counter.is-busy,
+	.quest-items.is-busy {
 		pointer-events: none;
 		visibility: hidden;
 	}

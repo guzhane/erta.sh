@@ -2,6 +2,7 @@
 // Pure logic (no DOM) so it can be tested. The intro bubble (kind "bubble") opens by itself and never comes here.
 
 import { type StopAction, stopAnnouncement } from "../../data/labels.ts";
+import type { QuestNpcId } from "../../data/quests.ts";
 import { activeStop } from "./movement.ts";
 
 export type InteractionState = {
@@ -18,6 +19,15 @@ export type CatStop = {
   label: string;
   y: number;
   platformId: string;
+};
+
+export type NpcStop = {
+  id: QuestNpcId;
+  centerX: number;
+  kind: "npc";
+  label: string;
+  y?: number;
+  platformId?: string;
 };
 
 export const idleInteraction: InteractionState = { near: null, open: null };
@@ -50,6 +60,7 @@ export function catInteractable(
 const STOP_ACTION: Record<string, StopAction> = {
   door: "door",
   cat: "talk",
+  npc: "talk",
 };
 
 /** What a screen reader hears when the prompt for a stop appears. Empty when nothing is near. */

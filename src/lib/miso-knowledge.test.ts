@@ -141,10 +141,13 @@ test("buildMisoSystemInstruction covers persona, safety rules, profile, jobs, pr
     for (const item of group.items) assert.ok(instruction.includes(item));
   }
 
-  // Desk contact & privacy.
+  // Desk contact, privacy, and treats/quest hints.
   assert.ok(instruction.includes(contactNote.heading));
   for (const line of contactNote.lines) assert.ok(instruction.includes(line));
   for (const line of privacyNote.lines) assert.ok(instruction.includes(line));
+  for (const treatHint of ["yonelis-ridge", "reyz-roof", "Flying Pig", "Akyaka Fisherman", "Stagehand", "Old Warrior"]) {
+    assert.ok(instruction.includes(treatHint), `expected treat hint "${treatHint}" in system instruction`);
+  }
 
   // Non-draft blog posts.
   assert.ok(misoPosts.length >= 2);
