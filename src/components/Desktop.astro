@@ -1,51 +1,69 @@
 ---
-// The retro 1-bit desktop on the office computer: a menu bar, four icons, a status bar, and three windows (Resume, Contact, Privacy).
-// Original early-80s-style design in ink and cream. Behaviour lives in src/desktop/desktop.ts.
-// It fills the viewport once the game adds `.is-open` (and dispatches `desktop:show` on #desktop). Esc with no window
-// open, or "Shut down", fires a bubbling `desktop:exit` event on #desktop. Without JS it is hidden (the page already shows the same content).
+// The retro 1-bit desktop on the office computer: a menu bar, four desktop icons, a status bar, and four windows
+// (Blog, Resume, Contact, Privacy). Original early-80s-style design in ink and cream. Behaviour lives in src/desktop/desktop.ts.
+// It fills the viewport once the game adds `.is-open` (and dispatches `desktop:show` on #desktop). Esc backs out of a
+// blog post, then closes any open window, then shuts down (dispatching a bubbling `desktop:exit` event on #desktop).
+// Without JS it is hidden (the page already shows the same content).
+import { getCollection } from "astro:content";
+import "@fontsource/inter/400.css";
 import { contactNote, privacyNote } from "../data/desk.ts";
 import { profile } from "../data/profile.ts";
 import { type IconName, iconRects } from "../desktop/icons.ts";
+import { formatDate, isoDate, newestFirst } from "../lib/posts.ts";
+import ExternalLink from "./ExternalLink.astro";
 import Resume from "./Resume.astro";
 import Window from "./Window.astro";
 
-const icons: { name: IconName; label: string; href?: string; download?: string; window?: string }[] = [
-  { name: "blog", label: "Blog", href: "/blog/" },
+const posts = newestFirst(await getCollection("blog"));
+
+const icons: {
+  name: IconName;
+  label: string;
+  ariaLabel?: string;
+  href?: string;
+  download?: string;
+  window?: string;
+}[] = [
+  { name: "blog", label: "Blog", window: "blog-window" },
   { name: "resume", label: "Resume", window: "resume-window" },
-  { name: "cv", label: "Download CV", href: profile.cv.href, download: profile.cv.filename },
+  { name: "cv", label: "CV.pdf", ariaLabel: "Download CV (PDF)", href: profile.cv.href, download: profile.cv.filename },
   { name: "contact", label: "Contact", window: "contact-window" },
-];
-// A cream arrow with an ink outline that bobs under "Shut down", so the way out of the desktop is easy to find.
-const EXIT_ARROW = [
-  ".....K.....",
-  "....KeK....",
-  "...KeeeK...",
-  "..KeeeeeK..",
-  ".KeeeeeeeK.",
-  "KKKKeeeKKKK",
-  "...KeeeK...",
-  "...KeeeK...",
-  "...KeeeK...",
-  "...KeeeK...",
-  "...KKKKK...",
 ];
 ---
 
 <div class="desktop" id="desktop">
   <header class="menubar">
     <span class="menu-label">erta.sh</span>
+    <span class="menu-active" id="desktop-active-title" hidden></span>
     <span class="menu-spacer"></span>
-    <span class="clock"><span class="sr-only">Local time </span><time id="desktop-clock">--:--</time></span>
-    <span class="shutdown-wrap">
-      <button class="shutdown" type="button" id="desktop-shutdown">Shut down</button>
-      <svg class="exit-arrow" viewBox={`0 0 ${EXIT_ARROW[0].length} ${EXIT_ARROW.length}`} shape-rendering="crispEdges" aria-hidden="true">
-        {
-          EXIT_ARROW.flatMap((row, y) =>
-            [...row].map((key, x) => key !== "." && <rect class={key === "K" ? "ink" : "cream"} x={x} y={y} width="1" height="1" />),
-          )
-        }
+    <button
+      class="menu-mute"
+      type="button"
+      id="desktop-mute"
+      aria-pressed="false"
+      aria-label="Mute sound"
+      title="Mute sound (M)"
+    >
+      <svg class="icon-unmuted" viewBox="0 0 9 9" width="18" height="18" aria-hidden="true" shape-rendering="crispEdges">
+        <path fill="currentColor" d="M0 3h2v3H0zM2 2h1v5H2zM3 1h1v7H3zM4 0h1v9H4zM6 3h1v3H6zM8 1h1v7H8z" />
       </svg>
-    </span>
+      <svg class="icon-muted" viewBox="0 0 9 9" width="18" height="18" aria-hidden="true" shape-rendering="crispEdges">
+        <path
+          fill="currentColor"
+          d="M0 3h2v3H0zM2 2h1v5H2zM3 1h1v7H3zM4 0h1v9H4zM6 3h1v1H6zM8 3h1v1H8zM7 4h1v1H7zM6 5h1v1H6zM8 5h1v1H8z"
+        />
+      </svg>
+    </button>
+    <span class="clock"><span class="sr-only">Local time </span><time id="desktop-clock">--:--</time></span>
+    <button class="shutdown" type="button" id="desktop-shutdown">
+      <svg class="power-icon" viewBox="0 0 7 7" width="14" height="14" aria-hidden="true" shape-rendering="crispEdges">
+        <path
+          fill="currentColor"
+          d="M3 0h1v4H3zM1 1h1v1H1zM5 1h1v1H5zM0 2h1v3H0zM6 2h1v3H6zM1 5h1v1H1zM5 5h1v1H5zM2 6h3v1H2z"
+        />
+      </svg>
+      <span>Shut down</span>
+    </button>
   </header>
 
   <nav class="icons" id="desktop-icons" aria-label="Desktop">
@@ -64,6 +82,7 @@ const EXIT_ARROW = [
             id={`icon-${icon.name}`}
             href={icon.href}
             download={icon.download}
+            aria-label={icon.ariaLabel}
             tabindex={i === 0 ? 0 : -1}
           >
             {art}
@@ -75,7 +94,7 @@ const EXIT_ARROW = [
             id={`icon-${icon.name}`}
             type="button"
             data-window={icon.window}
-            aria-haspopup="dialog"
+            aria-pressed="false"
             tabindex={i === 0 ? 0 : -1}
           >
             {art}
@@ -86,9 +105,63 @@ const EXIT_ARROW = [
     }
   </nav>
 
-  <div class="windows">
+  <div class="windows" id="desktop-windows">
+    <Window id="blog-window" title="Blog" tall>
+      <div class="blog-win">
+        <div id="blog-list-view">
+          <div class="blog-toolbar">
+            <span class="blog-count">{posts.length} {posts.length === 1 ? "post" : "posts"}</span>
+            <span class="blog-ext-links">
+              <ExternalLink href="/blog/">Full blog</ExternalLink>
+              <ExternalLink href="/rss.xml">RSS</ExternalLink>
+            </span>
+          </div>
+          <ol class="blog-list">
+            {
+              posts.map((post) => (
+                <li>
+                  <button class="blog-item" type="button" data-blog-slug={post.id} data-blog-title={post.data.title}>
+                    <span class="blog-item-title">{post.data.title}</span>
+                    <time class="blog-item-date" datetime={isoDate(post.data.publishedAt)}>
+                      {formatDate(post.data.publishedAt)}
+                    </time>
+                    <span class="blog-item-summary">{post.data.summary}</span>
+                  </button>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+
+        <div id="blog-reader-view" hidden>
+          <div class="blog-toolbar">
+            <button class="blog-back" type="button" id="blog-back">
+              <svg class="back-arrow" viewBox="0 0 7 5" width="14" height="10" aria-hidden="true" shape-rendering="crispEdges">
+                <path fill="currentColor" d="M2 0h1v1H2zM1 1h2v1H1zM0 2h7v1H0zM1 3h2v1H1zM2 4h1v1H2z" />
+              </svg>
+              <span>All posts</span>
+            </button>
+            <a class="blog-open-page" id="blog-open-page" href="/blog/" target="_blank" rel="noopener">
+              Open page<svg
+                class="blog-open-arrow"
+                aria-hidden="true"
+                width="14"
+                height="14"
+                viewBox="0 0 7 7"
+                shape-rendering="crispEdges"
+                ><path
+                  fill="currentColor"
+                  d="M3 0h4v1H3zM6 1h1v3H6zM5 1h1v2H5zM4 2h1v2H4zM3 3h1v2H3zM2 4h1v2H2zM1 5h1v2H1zM0 6h1v1H0z"></path></svg
+              ><span class="sr-only"> (opens in a new tab)</span>
+            </a>
+          </div>
+          <div class="blog-article" id="blog-article"></div>
+        </div>
+      </div>
+    </Window>
+
     <Window id="resume-window" title="Resume" tall>
-      <Resume headingLevel={2} />
+      <Resume headingLevel={2} inDesktop />
     </Window>
 
     <Window id="contact-window" title="Contact">
@@ -102,7 +175,7 @@ const EXIT_ARROW = [
           {
             profile.links.map((link) => (
               <li>
-                <a href={link.url}>{link.label}</a>
+                <ExternalLink href={link.url}>{link.label}</ExternalLink>
                 <span class="handle">{link.handle}</span>
               </li>
             ))
@@ -121,15 +194,29 @@ const EXIT_ARROW = [
   </div>
 
   <footer class="statusbar">
-    <button class="status-link" type="button" id="desktop-privacy" data-window="privacy-window" aria-haspopup="dialog">
-      {privacyNote.linkLabel}
-    </button>
+    <span class="status-hint" id="desktop-status" role="status" aria-live="polite"></span>
+    <span class="status-actions">
+      <span class="status-rss"><ExternalLink href="/rss.xml">RSS</ExternalLink></span>
+      <button
+        class="status-link"
+        type="button"
+        id="desktop-privacy"
+        data-window="privacy-window"
+        aria-pressed="false"
+      >
+        {privacyNote.linkLabel}
+      </button>
+    </span>
   </footer>
 </div>
 
 <style is:global>
   .desktop {
     --pixel: "Jersey 15", ui-monospace, monospace;
+    --sans: "Inter", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    /* Light 1-bit stipple wallpaper (12.5% ink, 87.5% cream): calmer than 50% checkerboard, strictly two colors. */
+    --stipple: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='1' height='1' fill='%231b1b1b'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%231b1b1b'/%3E%3C/svg%3E");
     position: fixed;
     inset: 0;
     height: 100vh;
@@ -138,8 +225,8 @@ const EXIT_ARROW = [
     display: flex;
     flex-direction: column;
     background-color: var(--cream);
-    background-image: var(--checker);
-    background-size: 4px 4px;
+    background-image: var(--stipple);
+    background-size: 8px 8px;
     image-rendering: pixelated;
     color: var(--ink);
     font-family: var(--pixel);
@@ -202,15 +289,57 @@ const EXIT_ARROW = [
     color: var(--cream);
   }
 
+  .desktop .menu-active {
+    padding: 0 12px;
+    border-right: 2px solid var(--ink);
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .desktop .menu-active[hidden] {
+    display: none;
+  }
+
   .desktop .menu-spacer {
     flex: 1;
   }
 
+  .desktop .menu-mute {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    padding: 0;
+    border: 0;
+    border-left: 2px solid var(--ink);
+    background: var(--cream);
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .desktop .menu-mute .icon-muted {
+    display: none;
+  }
+
+  .desktop .menu-mute[aria-pressed="true"] .icon-unmuted {
+    display: none;
+  }
+
+  .desktop .menu-mute[aria-pressed="true"] .icon-muted {
+    display: block;
+  }
+
   .desktop .clock {
     padding: 0 14px;
+    border-left: 2px solid var(--ink);
   }
 
   .desktop .shutdown {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     padding: 0 14px;
     border: 0;
     border-left: 2px solid var(--ink);
@@ -220,47 +349,14 @@ const EXIT_ARROW = [
     cursor: pointer;
   }
 
-  .desktop .shutdown-wrap {
-    position: relative;
-    display: flex;
-  }
-
-  /* The arrow under "Shut down": 4 screen pixels per drawn pixel, bobbing in two whole steps. While a window is open
-     the menu bar is inert (see setModal in the script) and "Shut down" cannot be used, so the arrow goes away. */
-  .desktop .exit-arrow {
-    position: absolute;
-    top: calc(100% + 14px);
-    left: calc(50% - 22px);
-    width: 44px;
-    height: 44px;
-    pointer-events: none;
-  }
-
-  .desktop .exit-arrow .ink {
-    fill: var(--ink);
-  }
-
-  .desktop .exit-arrow .cream {
-    fill: var(--cream);
-  }
-
-  .desktop .menubar[inert] .exit-arrow {
-    display: none;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .desktop .exit-arrow {
-      animation: exit-arrow-bob 0.8s steps(1) infinite;
-    }
-  }
-
-  @keyframes exit-arrow-bob {
-    50% {
-      transform: translateY(-8px);
-    }
+  .desktop .power-icon {
+    display: block;
+    flex: none;
+    image-rendering: pixelated;
   }
 
   @media (hover: hover) {
+    .desktop .menu-mute:hover,
     .desktop .shutdown:hover {
       background: var(--ink);
       color: var(--cream);
@@ -268,6 +364,7 @@ const EXIT_ARROW = [
   }
 
   /* Focus styles show for keyboard use only: a tap that opens the desktop sets data-pointer (see the script). */
+  .desktop:not([data-pointer]) .menu-mute:focus-visible,
   .desktop:not([data-pointer]) .shutdown:focus-visible {
     background: var(--ink);
     color: var(--cream);
@@ -280,23 +377,20 @@ const EXIT_ARROW = [
   .desktop .icons {
     display: grid;
     grid-template-columns: repeat(2, 104px);
-    gap: 16px 8px;
+    gap: 16px 12px;
     align-self: flex-start;
     padding: 20px 16px;
+    min-height: 0;
+    overflow-y: auto;
   }
 
-  .desktop .icons[inert] {
-    pointer-events: none;
-  }
-
-  /* Where an open window would overlap the icons and cut them (and their labels) in half, the grid is hidden while
-     the window is open. It is inert then anyway, so keyboard and screen-reader users lose nothing. The grid ends at
-     232px (two 104px icons, an 8px gap, 16px padding) and the 680px window is centered, so they meet below
-     2 * (232 + 16) + 680 = 1176px. Short screens line the four icons up in one 456px row (see below), which no
-     window clears there. */
-  @media (max-width: 1175px), (max-height: 420px) {
-    .desktop .icons[inert] {
+  /* Where an open window would overlap the icons and cut them in half, hide the grid while a window is open.
+     The grid ends at 236px (two 104px icons, a 12px gap, 16px padding) and the 680px window is centered, so they meet
+     below 2 * (236 + 16) + 680 = 1184px. Short screens use one row of four, which no window clears. */
+  @media (max-width: 1183px), (max-height: 420px) {
+    .desktop[data-window-open] .icons {
       visibility: hidden;
+      pointer-events: none;
     }
   }
 
@@ -306,7 +400,8 @@ const EXIT_ARROW = [
     align-items: center;
     gap: 6px;
     padding: 8px 4px 6px;
-    border: 2px solid var(--cream);
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
     background: var(--cream);
     color: var(--ink);
     font: inherit;
@@ -342,27 +437,30 @@ const EXIT_ARROW = [
     }
   }
 
+  .desktop .icon.is-active,
   .desktop:not([data-pointer]) .icon:focus-visible {
     outline: none;
-    border-color: var(--ink);
     background: var(--ink);
     color: var(--cream);
   }
 
+  .desktop .icon.is-active .ink,
   .desktop:not([data-pointer]) .icon:focus-visible .ink {
     fill: var(--cream);
   }
 
+  .desktop .icon.is-active .cream,
   .desktop:not([data-pointer]) .icon:focus-visible .cream {
     fill: var(--ink);
   }
 
+  .desktop .icon.is-active .label,
   .desktop:not([data-pointer]) .icon:focus-visible .label {
     background: var(--cream);
     color: var(--ink);
   }
 
-  /* Windows sit centered between the menu bar and the status bar. */
+  /* Windows sit centered between the menu bar and the status bar. Clicking the empty backdrop closes the open window. */
 
   .desktop .windows {
     position: absolute;
@@ -373,8 +471,20 @@ const EXIT_ARROW = [
     pointer-events: none;
   }
 
+  .desktop[data-window-open] .windows {
+    pointer-events: auto;
+  }
+
   .desktop .windows > .window {
     pointer-events: auto;
+  }
+
+  /* Keep the desktop icons clickable beside the window on wide screens where they don't overlap. */
+  @media (min-width: 1184px) and (min-height: 421px) {
+    .desktop .icons {
+      position: relative;
+      z-index: 1;
+    }
   }
 
   /* Status bar */
@@ -382,7 +492,8 @@ const EXIT_ARROW = [
   .desktop .statusbar {
     display: flex;
     align-items: stretch;
-    justify-content: flex-end;
+    justify-content: space-between;
+    gap: 12px;
     flex: none;
     height: 28px;
     margin-top: auto;
@@ -390,6 +501,32 @@ const EXIT_ARROW = [
     border-top: 2px solid var(--ink);
     font-size: 1.125rem;
     line-height: 26px;
+  }
+
+  .desktop .status-hint {
+    padding: 0 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .desktop .status-actions {
+    display: flex;
+    align-items: stretch;
+    flex: none;
+  }
+
+  .desktop .status-rss {
+    display: flex;
+    align-items: stretch;
+    border-left: 2px solid var(--ink);
+  }
+
+  .desktop .status-rss a {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 12px;
+    text-decoration: none;
   }
 
   .desktop .status-link {
@@ -402,18 +539,257 @@ const EXIT_ARROW = [
     cursor: pointer;
   }
 
+  .desktop .status-link.is-active {
+    background: var(--ink);
+    color: var(--cream);
+  }
+
   @media (hover: hover) {
+    .desktop .status-rss a:hover,
     .desktop .status-link:hover {
       background: var(--ink);
       color: var(--cream);
     }
   }
 
+  .desktop:not([data-pointer]) .status-rss a:focus-visible,
   .desktop:not([data-pointer]) .status-link:focus-visible {
     background: var(--ink);
     color: var(--cream);
     outline: 2px solid var(--cream);
     outline-offset: -4px;
+  }
+
+  /* Blog window */
+
+  .desktop .blog-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+    border-bottom: 2px solid var(--ink);
+    font-size: 1.188rem;
+  }
+
+  .desktop .blog-ext-links {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+  }
+
+  .desktop .blog-ext-links a,
+  .desktop .blog-open-page {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  @media (hover: hover) {
+    .desktop .blog-ext-links a:hover,
+    .desktop .blog-open-page:hover {
+      background: var(--ink);
+      color: var(--cream);
+    }
+  }
+
+  .desktop .blog-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .desktop .blog-list li + li {
+    margin-top: 12px;
+  }
+
+  .desktop .blog-item {
+    display: block;
+    width: 100%;
+    padding: 12px 14px;
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .desktop .blog-item-title {
+    display: block;
+    font-family: var(--pixel);
+    font-size: 1.563rem;
+    line-height: 1.15;
+    margin-bottom: 4px;
+  }
+
+  .desktop .blog-item-date {
+    display: block;
+    font-family: var(--pixel);
+    font-size: 1.125rem;
+    margin-bottom: 6px;
+  }
+
+  .desktop .blog-item-summary {
+    display: block;
+    font-family: var(--sans);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  @media (hover: hover) {
+    .desktop .blog-item:hover {
+      background: var(--ink);
+      color: var(--cream);
+    }
+  }
+
+  .desktop:not([data-pointer]) .blog-item:focus-visible {
+    background: var(--ink);
+    color: var(--cream);
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .desktop .blog-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 12px;
+    border: 2px solid var(--ink);
+    background: var(--ink);
+    color: var(--cream);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .desktop .back-arrow {
+    display: block;
+    flex: none;
+    image-rendering: pixelated;
+  }
+
+  .desktop .blog-open-arrow {
+    display: inline-block;
+    margin-left: 4px;
+    vertical-align: baseline;
+    image-rendering: pixelated;
+  }
+
+  @media (hover: hover) {
+    .desktop .blog-back:hover {
+      background: var(--cream);
+      color: var(--ink);
+    }
+  }
+
+  .desktop .blog-article {
+    font-family: var(--sans);
+    font-size: 1rem;
+    line-height: 1.6;
+    overflow-wrap: break-word;
+  }
+
+  .desktop .blog-article header {
+    margin-bottom: 1.25rem;
+  }
+
+  .desktop .blog-article h1,
+  .desktop .blog-article h2,
+  .desktop .blog-article h3,
+  .desktop .blog-article h4 {
+    font-family: var(--pixel);
+    font-weight: 400;
+    line-height: 1.2;
+    margin: 1.25em 0 0.45em;
+  }
+
+  .desktop .blog-article h1 {
+    font-size: clamp(1.9rem, 5vw, 2.5rem);
+    margin: 0 0 0.25em;
+  }
+
+  .desktop .blog-article h2 {
+    font-size: 1.625rem;
+  }
+
+  .desktop .blog-article h3 {
+    font-size: 1.375rem;
+  }
+
+  .desktop .blog-article .meta {
+    font-family: var(--pixel);
+    font-size: 1.188rem;
+    margin: 0;
+  }
+
+  .desktop .blog-article p,
+  .desktop .blog-article ul,
+  .desktop .blog-article ol,
+  .desktop .blog-article blockquote,
+  .desktop .blog-article pre,
+  .desktop .blog-article figure,
+  .desktop .blog-article table {
+    margin: 0 0 1.1em;
+  }
+
+  .desktop .blog-article p:last-child {
+    margin-bottom: 0;
+  }
+
+  .desktop .blog-article ul,
+  .desktop .blog-article ol {
+    padding-left: 1.4em;
+  }
+
+  .desktop .blog-article blockquote {
+    margin-left: 0;
+    padding-left: 1em;
+    border-left: 4px solid var(--ink);
+    font-style: italic;
+  }
+
+  .desktop .blog-article code,
+  .desktop .blog-article pre {
+    font-family: var(--mono);
+    font-size: 0.875em;
+  }
+
+  .desktop .blog-article :not(pre) > code {
+    padding: 0 0.25em;
+    border: 1px solid var(--ink);
+  }
+
+  .desktop .blog-article pre {
+    background: var(--ink);
+    color: var(--cream);
+    padding: 0.85rem;
+    overflow-x: auto;
+    line-height: 1.5;
+  }
+
+  .desktop .blog-article img,
+  .desktop .blog-article video {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border: 3px solid var(--ink);
+  }
+
+  .desktop .blog-article a {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  .desktop .blog-article a:hover {
+    background: var(--ink);
+    color: var(--cream);
+  }
+
+  .desktop .blog-status {
+    font-family: var(--pixel);
+    font-size: 1.25rem;
+    margin: 0;
   }
 
   /* Privacy window */
@@ -438,6 +814,10 @@ const EXIT_ARROW = [
 
   .desktop .contact-win p {
     margin: 0 0 0.8em;
+  }
+
+  .desktop .contact-win p:last-child {
+    margin-bottom: 0;
   }
 
   /* The email, the Copy button and the "Copied!" note share a row; a long note wraps under them. */
@@ -490,6 +870,7 @@ const EXIT_ARROW = [
   /* Text that is already cream on ink inverts back when selected, so the selection shows. */
   .desktop .menu-label::selection,
   .desktop .copy::selection,
+  .desktop .blog-back::selection,
   .desktop .copy-status.is-ok::selection {
     background: var(--cream);
     color: var(--ink);
@@ -516,6 +897,10 @@ const EXIT_ARROW = [
 
   /* Phones: two icons per row still, a little tighter. Every window opens at the top, under the menu bar. */
   @media (max-width: 640px) {
+    .desktop .menu-active {
+      display: none;
+    }
+
     .desktop .windows {
       align-items: flex-start;
       padding-top: 8px;
@@ -524,19 +909,13 @@ const EXIT_ARROW = [
     .desktop .icons {
       grid-template-columns: repeat(2, 1fr);
       width: 100%;
-      /* Room at the top for the arrow under "Shut down", which would otherwise sit on the second icon. */
-      padding: 72px 12px 16px;
-      gap: 12px 8px;
+      padding: 16px 12px;
+      gap: 12px 10px;
     }
   }
 
   /* Short screens (a phone on its side): one row of four, so the second row is not cut off. Anything shorter
      still scrolls. */
-  .desktop .icons {
-    min-height: 0;
-    overflow-y: auto;
-  }
-
   @media (max-height: 420px) {
     .desktop .icons {
       grid-template-columns: repeat(4, 104px);
@@ -552,6 +931,8 @@ const EXIT_ARROW = [
 
 <script>
   import {
+    blogPostUrl,
+    closeBlogPost,
     closedState,
     closeWindow,
     copyText,
@@ -559,7 +940,9 @@ const EXIT_ARROW = [
     formatClock,
     isFocusKey,
     moveFocus,
+    openBlogPost,
     openWindow,
+    statusHint,
     type WindowState,
   } from "../desktop/desktop.ts";
 
@@ -567,7 +950,49 @@ const EXIT_ARROW = [
   const iconBox = document.getElementById("desktop-icons");
   if (root && iconBox) {
     const icons = [...iconBox.querySelectorAll<HTMLElement>(".icon")];
+    const windowTriggers = [...root.querySelectorAll<HTMLElement>("[data-window]")];
+    const windowsBox = document.getElementById("desktop-windows");
+    const activeTitle = document.getElementById("desktop-active-title");
+    const statusLine = document.getElementById("desktop-status");
+    const muteBtn = document.getElementById("desktop-mute");
+    const coarsePointer = window.matchMedia("(pointer: coarse)");
     let state: WindowState = closedState;
+    let transientStatus = "";
+    let transientTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const syncChrome = () => {
+      if (state.open) root.dataset.windowOpen = state.open;
+      else delete root.dataset.windowOpen;
+
+      for (const trigger of windowTriggers) {
+        const active = trigger.dataset.window === state.open;
+        trigger.classList.toggle("is-active", active);
+        trigger.setAttribute("aria-pressed", String(active));
+      }
+
+      if (activeTitle) {
+        const titleEl = state.open ? document.getElementById(`${state.open}-title`) : null;
+        const label = titleEl?.textContent?.trim() ?? "";
+        activeTitle.textContent = label;
+        activeTitle.hidden = !label;
+      }
+
+      if (statusLine) {
+        statusLine.textContent = transientStatus || statusHint(state, coarsePointer.matches);
+      }
+    };
+
+    const flashStatus = (message: string) => {
+      transientStatus = message;
+      syncChrome();
+      clearTimeout(transientTimer);
+      transientTimer = setTimeout(() => {
+        transientStatus = "";
+        syncChrome();
+      }, 2500);
+    };
+
+    coarsePointer.addEventListener("change", syncChrome);
 
     // Roving tabindex: one tab stop for the whole grid.
     const focusIcon = (index: number) => {
@@ -601,21 +1026,117 @@ const EXIT_ARROW = [
       }
     });
 
-    // Windows. An open window is modal (it says aria-modal): the rest of the desktop (menu bar, icons, and status bar) is
-    // inert, so Tab, clicks and screen readers stay inside it. Esc or its close box closes it.
-    const windowsBox = root.querySelector(".windows");
-    const setModal = (on: boolean) => {
-      for (const part of root.children) {
-        if (part !== windowsBox && part instanceof HTMLElement) part.inert = on;
+    // Blog reader inside #blog-window: fetches static same-origin /blog/<slug>/ on demand and caches it.
+    const blogListView = document.getElementById("blog-list-view");
+    const blogReaderView = document.getElementById("blog-reader-view");
+    const blogArticle = document.getElementById("blog-article");
+    const blogOpenPage = document.getElementById("blog-open-page") as HTMLAnchorElement | null;
+    const blogBack = document.getElementById("blog-back");
+    const postButtons = [...root.querySelectorAll<HTMLButtonElement>("[data-blog-slug]")];
+    const allowedSlugs = new Set(postButtons.map((b) => b.dataset.blogSlug ?? "").filter(Boolean));
+    const postCache = new Map<string, HTMLElement>();
+    let lastPostOpener: HTMLButtonElement | null = null;
+    let blogRequestId = 0;
+
+    const resetBlogView = () => {
+      blogRequestId++;
+      blogListView?.removeAttribute("hidden");
+      blogReaderView?.setAttribute("hidden", "");
+      if (blogArticle) blogArticle.replaceChildren();
+    };
+
+    const showBlogList = (restoreFocus: boolean) => {
+      state = closeBlogPost(state);
+      resetBlogView();
+      syncChrome();
+      document.getElementById("blog-window")?.querySelector(".body")?.scrollTo(0, 0);
+      if (restoreFocus) {
+        if (lastPostOpener) lastPostOpener.focus();
+        else postButtons[0]?.focus();
       }
     };
+
+    const sanitizePostArticle = (article: HTMLElement): HTMLElement => {
+      const clone = article.cloneNode(true) as HTMLElement;
+      for (const bad of clone.querySelectorAll("script, style, iframe, object, embed")) bad.remove();
+      for (const link of clone.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+        link.target = "_blank";
+        link.rel = "noopener";
+      }
+      return clone;
+    };
+
+    const openPost = async (slug: string, opener: HTMLButtonElement | null) => {
+      const url = blogPostUrl(slug, allowedSlugs);
+      if (!url || !blogArticle) return;
+      lastPostOpener = opener;
+      state = openBlogPost(state, slug);
+      syncChrome();
+      blogListView?.setAttribute("hidden", "");
+      blogReaderView?.removeAttribute("hidden");
+      if (blogOpenPage) blogOpenPage.href = url;
+      document.getElementById("blog-window")?.querySelector(".body")?.scrollTo(0, 0);
+      root.dispatchEvent(new CustomEvent("desktop:sfx", { bubbles: true, detail: { kind: "tick" } }));
+
+      const cached = postCache.get(slug);
+      if (cached) {
+        blogArticle.replaceChildren(cached.cloneNode(true));
+        blogBack?.focus();
+        return;
+      }
+
+      const token = ++blogRequestId;
+      const loading = document.createElement("p");
+      loading.className = "blog-status";
+      loading.textContent = "Loading…";
+      blogArticle.replaceChildren(loading);
+      blogBack?.focus();
+
+      try {
+        const res = await fetch(url, { credentials: "same-origin" });
+        if (!res.ok) throw new Error(String(res.status));
+        const html = await res.text();
+        if (token !== blogRequestId) return;
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        const article = doc.querySelector("main article");
+        if (!(article instanceof HTMLElement)) throw new Error("missing article");
+        const clean = sanitizePostArticle(article);
+        postCache.set(slug, clean);
+        blogArticle.replaceChildren(clean.cloneNode(true));
+      } catch {
+        if (token !== blogRequestId) return;
+        const msg = document.createElement("p");
+        msg.className = "blog-status";
+        msg.textContent = "Couldn't load this post inside the computer. Use Open page above to read it in a new tab.";
+        blogArticle.replaceChildren(msg);
+      }
+    };
+
+    for (const button of postButtons) {
+      const slug = button.dataset.blogSlug;
+      if (slug) button.addEventListener("click", () => void openPost(slug, button));
+    }
+    blogBack?.addEventListener("click", () => {
+      showBlogList(true);
+      root.dispatchEvent(new CustomEvent("desktop:sfx", { bubbles: true, detail: { kind: "tick" } }));
+    });
+
+    // Windows: live desktop. Menubar, icons and statusbar remain active so users can switch apps or shut down directly.
     const show = (id: string, opener: HTMLElement | null) => {
       const win = document.getElementById(id);
       if (!win) return;
-      if (state.open) document.getElementById(state.open)?.setAttribute("hidden", "");
+      if (state.open === id) {
+        close();
+        return;
+      }
+      if (state.open) {
+        document.getElementById(state.open)?.setAttribute("hidden", "");
+        if (state.open === "blog-window") resetBlogView();
+      }
       state = openWindow(state, id, opener?.id ?? null);
+      if (id === "blog-window") resetBlogView();
       win.removeAttribute("hidden");
-      setModal(true);
+      syncChrome();
       win.scrollTop = 0;
       win.querySelector(".body")?.scrollTo(0, 0);
       win.focus();
@@ -623,10 +1144,12 @@ const EXIT_ARROW = [
     };
     const close = () => {
       if (!state.open) return;
-      document.getElementById(state.open)?.setAttribute("hidden", "");
+      const closing = state.open;
+      document.getElementById(closing)?.setAttribute("hidden", "");
+      if (closing === "blog-window") resetBlogView();
       const opener = state.opener ? document.getElementById(state.opener) : null;
       state = closeWindow(state);
-      setModal(false);
+      syncChrome();
       const i = opener ? icons.indexOf(opener) : -1;
       if (i >= 0) focusIcon(i);
       else if (opener) opener.focus();
@@ -635,12 +1158,30 @@ const EXIT_ARROW = [
     };
     const shutDown = () => root.dispatchEvent(new CustomEvent("desktop:exit", { bubbles: true }));
 
-    for (const trigger of root.querySelectorAll<HTMLElement>("[data-window]")) {
+    for (const trigger of windowTriggers) {
       const target = trigger.dataset.window;
       if (target) trigger.addEventListener("click", () => show(target, trigger));
     }
     for (const button of root.querySelectorAll("[data-close]")) button.addEventListener("click", close);
+    windowsBox?.addEventListener("click", (e) => {
+      if (e.target === windowsBox && state.open) close();
+    });
     document.getElementById("desktop-shutdown")?.addEventListener("click", shutDown);
+    document.getElementById("icon-cv")?.addEventListener("click", () => {
+      flashStatus("Downloading CV…");
+      root.dispatchEvent(new CustomEvent("desktop:sfx", { bubbles: true, detail: { kind: "copy", ok: true } }));
+    });
+    muteBtn?.addEventListener("click", () => {
+      root.dispatchEvent(new CustomEvent("desktop:mute-toggle", { bubbles: true }));
+    });
+    root.addEventListener("desktop:mute-sync", (e) => {
+      const muted = Boolean((e as CustomEvent<{ muted?: boolean }>).detail?.muted);
+      if (!muteBtn) return;
+      muteBtn.setAttribute("aria-pressed", String(muted));
+      muteBtn.setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
+      muteBtn.setAttribute("title", muted ? "Unmute sound (M)" : "Mute sound (M)");
+    });
+
     // Keyboard or pointer? Focus styles (:focus-visible) only show for the keyboard, so a tap that opens the desktop
     // does not leave the first icon looking selected.
     document.addEventListener("pointerdown", () => root.setAttribute("data-pointer", ""), true);
@@ -649,8 +1190,11 @@ const EXIT_ARROW = [
     // The game opens the desktop: start from a clean state with focus on the first icon.
     root.addEventListener("desktop:show", () => {
       if (state.open) document.getElementById(state.open)?.setAttribute("hidden", "");
+      resetBlogView();
       state = closedState;
-      setModal(false);
+      transientStatus = "";
+      clearTimeout(transientTimer);
+      syncChrome();
       focusIcon(0);
       startClock();
     });
@@ -658,8 +1202,15 @@ const EXIT_ARROW = [
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || getComputedStyle(root).display === "none" || e.defaultPrevented) return;
       e.preventDefault();
-      if (escapeAction(state) === "close-window") close();
-      else shutDown();
+      const action = escapeAction(state);
+      if (action === "close-post") {
+        showBlogList(true);
+        root.dispatchEvent(new CustomEvent("desktop:sfx", { bubbles: true, detail: { kind: "tick" } }));
+      } else if (action === "close-window") {
+        close();
+      } else {
+        shutDown();
+      }
     });
 
     // Clock: runs only while the desktop is open, and ticks just after each minute changes.

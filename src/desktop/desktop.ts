@@ -38,22 +38,44 @@ export function isFocusKey(key: string): key is FocusKey {
   return FOCUS_KEYS.includes(key);
 }
 
-/** One window open at a time; `opener` is the id of the icon that gets focus back when it closes. */
-export type WindowState = { open: string | null; opener: string | null };
+/** One window open at a time; `opener` is the id of the control that gets focus back when it closes. */
+export type WindowState = { open: string | null; opener: string | null; blogPost: string | null };
 
-export const closedState: WindowState = { open: null, opener: null };
+export const closedState: WindowState = { open: null, opener: null, blogPost: null };
 
 export function openWindow(_state: WindowState, id: string, opener: string | null): WindowState {
-  return { open: id, opener };
+  return { open: id, opener, blogPost: null };
 }
 
 export function closeWindow(_state: WindowState): WindowState {
   return closedState;
 }
 
-/** Esc closes the open window first. With none open, it is the "shut down" action. */
-export function escapeAction(state: WindowState): "close-window" | "shut-down" {
+export function openBlogPost(state: WindowState, slug: string): WindowState {
+  return { open: "blog-window", opener: state.opener, blogPost: slug };
+}
+
+export function closeBlogPost(state: WindowState): WindowState {
+  return { ...state, blogPost: null };
+}
+
+/** Esc backs out of a blog post first, then closes the open window, then shuts down the desktop. */
+export function escapeAction(state: WindowState): "close-post" | "close-window" | "shut-down" {
+  if (state.open === "blog-window" && state.blogPost) return "close-post";
   return state.open ? "close-window" : "shut-down";
+}
+
+/** Short status-bar hint matching the current desktop state. */
+export function statusHint(state: WindowState, coarsePointer: boolean): string {
+  if (coarsePointer) return "";
+  if (state.open === "blog-window" && state.blogPost) return "Esc: all posts";
+  if (state.open) return "Esc: close window";
+  return "Esc: shut down";
+}
+
+/** Returns the same-origin path for an allowlisted blog post slug, or null if unknown. */
+export function blogPostUrl(slug: string, allowedSlugs: ReadonlySet<string>): string | null {
+  return allowedSlugs.has(slug) ? `/blog/${slug}/` : null;
 }
 
 /** The menu bar clock: the visitor's local time as HH:MM (24 h). */

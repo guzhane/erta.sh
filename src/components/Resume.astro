@@ -9,13 +9,16 @@ import { projects } from "../data/projects.ts";
 import { education, skills } from "../data/resume.ts";
 import { talks } from "../data/talks.ts";
 import { formatRoleHistory, jobsNewestFirst, splitDates } from "../lib/resume.ts";
+import ExternalLink from "./ExternalLink.astro";
 
 interface Props {
   /** The level of the name heading. Sections go one level below it. */
   headingLevel?: 1 | 2;
+  /** Inside the computer desktop: open external links (and the standalone printable page) in a new tab with an arrow cue. */
+  inDesktop?: boolean;
 }
 
-const { headingLevel = 1 } = Astro.props;
+const { headingLevel = 1, inDesktop = false } = Astro.props;
 const Name = `h${headingLevel}` as "h1" | "h2";
 const Section = `h${headingLevel + 1}` as "h2" | "h3";
 const Item = `h${headingLevel + 2}` as "h3" | "h4";
@@ -30,10 +33,31 @@ const orderedJobs = jobsNewestFirst(jobs);
     <p class="summary">{profile.summary}</p>
     <ul class="contact">
       <li><a href={`mailto:${profile.email}`}>{profile.email}</a></li>
-      {profile.links.map((link) => <li><a href={link.url}>{link.label}: {link.handle}</a></li>)}
+      {
+        profile.links.map((link) => (
+          <li>
+            {inDesktop ? (
+              <ExternalLink href={link.url}>
+                {link.label}: {link.handle}
+              </ExternalLink>
+            ) : (
+              <a href={link.url}>
+                {link.label}: {link.handle}
+              </a>
+            )}
+          </li>
+        ))
+      }
     </ul>
     <p class="download">
       <a class="button" href={profile.cv.href} download={profile.cv.filename}>Download CV</a>
+      {
+        inDesktop && (
+          <span class="standalone-link">
+            <ExternalLink href="/resume/">Printable page</ExternalLink>
+          </span>
+        )
+      }
     </p>
   </header>
 
@@ -47,7 +71,16 @@ const orderedJobs = jobsNewestFirst(jobs);
           return (
             <li class="entry">
               <Item class="entry-title">
-                {job.role}, {job.url ? <a href={job.url}>{job.company}</a> : job.company}
+                {job.role},{" "}
+                {job.url ? (
+                  inDesktop ? (
+                    <ExternalLink href={job.url}>{job.company}</ExternalLink>
+                  ) : (
+                    <a href={job.url}>{job.company}</a>
+                  )
+                ) : (
+                  job.company
+                )}
               </Item>
               <p class="meta">
                 {parts.map((part, i) => (
@@ -75,7 +108,15 @@ const orderedJobs = jobsNewestFirst(jobs);
         projects.map((project) => (
           <li class="entry">
             <Item class="entry-title">
-              {project.url ? <a href={project.url}>{project.name}</a> : project.name}
+              {project.url ? (
+                inDesktop ? (
+                  <ExternalLink href={project.url}>{project.name}</ExternalLink>
+                ) : (
+                  <a href={project.url}>{project.name}</a>
+                )
+              ) : (
+                project.name
+              )}
             </Item>
             <p class="meta">
               {project.tagline} <span class="status">{project.status}</span>
@@ -105,7 +146,9 @@ const orderedJobs = jobsNewestFirst(jobs);
               <p>{talk.summary}</p>
               {talk.links.length > 0 && (
                 <ul class="links">
-                  {talk.links.map((link) => <li><a href={link.url}>{link.label}</a></li>)}
+                  {talk.links.map((link) => (
+                    <li>{inDesktop ? <ExternalLink href={link.url}>{link.label}</ExternalLink> : <a href={link.url}>{link.label}</a>}</li>
+                  ))}
                 </ul>
               )}
             </li>
@@ -268,7 +311,16 @@ const orderedJobs = jobsNewestFirst(jobs);
   }
 
   .download {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
     margin: 0;
+  }
+
+  .standalone-link {
+    font-family: var(--r-pixel);
+    font-size: 1.125rem;
   }
 
   .entries > li + li {

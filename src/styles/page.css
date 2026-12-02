@@ -8,7 +8,7 @@
 
 :root {
   --pixel: "Jersey 15", ui-monospace, monospace;
-  --serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --sans: "Inter", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --measure: 65ch;
   color-scheme: light;
@@ -29,8 +29,8 @@ html {
 
 body {
   margin: 0;
-  font-family: var(--serif);
-  font-size: 1.125rem;
+  font-family: var(--sans);
+  font-size: 1.0625rem;
   line-height: 1.6;
   overflow-wrap: break-word;
 }

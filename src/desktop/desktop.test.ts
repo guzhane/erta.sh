@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closedState, closeWindow, copyText, escapeAction, formatClock, moveFocus, openWindow } from "./desktop.ts";
+import {
+  blogPostUrl,
+  closeBlogPost,
+  closedState,
+  closeWindow,
+  copyText,
+  escapeAction,
+  formatClock,
+  moveFocus,
+  openBlogPost,
+  openWindow,
+  statusHint,
+} from "./desktop.ts";
 import { ICON_SIZE, type IconName, iconGrid, iconRects } from "./icons.ts";
 
 test("moveFocus steps along rows and columns and stops at the edges", () => {
@@ -21,17 +33,42 @@ test("moveFocus works in a single column and with odd counts", () => {
   assert.equal(moveFocus(0, 0, 2, "ArrowDown"), 0);
 });
 
-test("window state and Esc", () => {
+test("window state, blog post reader, Esc and status hints", () => {
   assert.equal(escapeAction(closedState), "shut-down");
+  assert.equal(statusHint(closedState, false), "Esc: shut down");
+  assert.equal(statusHint(closedState, true), "");
+
   const open = openWindow(closedState, "resume-window", "icon-resume");
-  assert.deepEqual(open, { open: "resume-window", opener: "icon-resume" });
+  assert.deepEqual(open, { open: "resume-window", opener: "icon-resume", blogPost: null });
   assert.equal(escapeAction(open), "close-window");
-  assert.deepEqual(closeWindow(open), closedState);
-  assert.equal(openWindow(open, "contact-window", "icon-contact").open, "contact-window");
+  assert.equal(statusHint(open, false), "Esc: close window");
+
+  const blog = openWindow(open, "blog-window", "icon-blog");
+  assert.deepEqual(blog, { open: "blog-window", opener: "icon-blog", blogPost: null });
+  assert.equal(escapeAction(blog), "close-window");
+
+  const reading = openBlogPost(blog, "anniversary-trip-website");
+  assert.deepEqual(reading, { open: "blog-window", opener: "icon-blog", blogPost: "anniversary-trip-website" });
+  assert.equal(escapeAction(reading), "close-post");
+  assert.equal(statusHint(reading, false), "Esc: all posts");
+
+  const backToList = closeBlogPost(reading);
+  assert.deepEqual(backToList, blog);
+  assert.equal(escapeAction(backToList), "close-window");
+
+  assert.deepEqual(closeWindow(reading), closedState);
   assert.deepEqual(openWindow(closedState, "privacy-window", "desktop-privacy"), {
     open: "privacy-window",
     opener: "desktop-privacy",
+    blogPost: null,
   });
+});
+
+test("blogPostUrl allows only known slugs", () => {
+  const allowed = new Set(["and-the-saga-continues", "anniversary-trip-website"]);
+  assert.equal(blogPostUrl("and-the-saga-continues", allowed), "/blog/and-the-saga-continues/");
+  assert.equal(blogPostUrl("../secret", allowed), null);
+  assert.equal(blogPostUrl("unknown", allowed), null);
 });
 
 test("formatClock pads to HH:MM", () => {

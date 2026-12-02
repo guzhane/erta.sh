@@ -54,10 +54,9 @@ phone: the ground lifts just enough, at the cost of some sky. The character spri
 cream halo so they read over dithered scenery. Every string-grid sprite is rasterised by `render/sprite.ts`
 (`spriteToCanvas`, with an optional halo; `sprite` keeps one canvas per grid), and the procedural art draws with the
 helpers in `render/shapes.ts` and `render/dither.ts`. The HTML text uses Jersey 15 (`@fontsource/jersey-15`): unlike
-Pixelify Sans, its 5/S and C/O are distinct. Two exceptions: the body text of the normal pages (blog, about, 404) is the
-system serif stack in `--serif` (`styles/page.css`), and the resume's body text is Inter (`@fontsource/inter`, weight 400
-only, imported by `Resume.astro`). Both fonts are self-hosted from `/_astro/`, as the CSP (`font-src 'self' data:`)
-requires.
+Pixelify Sans, its 5/S and C/O are distinct. All regular body text (the blog, about, 404, resume, and desktop blog reader)
+uses Inter (`@fontsource/inter`, weight 400 only, imported by `Page.astro`, `Resume.astro`, and `Desktop.astro`). Both fonts
+are self-hosted from `/_astro/`, as the CSP (`font-src 'self' data:`) requires.
 
 `main.ts` keeps two sizes: the window the baked layers were built for, and the window the canvas covers now. On a resize
 event a window that grew is covered at once (the canvas takes the new size, the scenes draw with the layers they have, and
@@ -129,17 +128,21 @@ frame is copied and redrawn scaled by whole numbers (7 steps over 420 ms, neares
 keys are ignored and the touch buttons are hidden. "Shut down" or Esc with no window open fires `desktop:exit` on `#desktop`;
 `main.ts` hides it, zooms back out with the player still at the computer, and focuses `#game-focus`.
 
-`components/Desktop.astro` (in `index.astro`, shown by the `.is-open` class, readable as plain blocks without JS) holds the menu bar,
-the four icons (32x32 pixel grids in `desktop/icons.ts`, rendered as `<rect>`s), a cream arrow that bobs under "Shut down" (hidden
-while a window is open, still with reduced motion), the bottom Privacy footer bar, and the Resume, Contact and Privacy windows,
-built on `components/Window.astro`. The Resume window embeds `Resume.astro`; the Contact and Privacy window copy lives in
-`data/desk.ts`. The state and the DOM wiring live in the `<script>` of `Desktop.astro`: the roving tabindex, which window is open
-and which icon or footer button opened it (an open window is modal: the menu bar, icons and Privacy footer bar are inert until
-it closes, and below 1176 px wide or 420 px tall, where the window would overlap the icons, they are hidden too), the clock timer,
-and the `desktop:show` / `desktop:hide` listeners. `desktop/desktop.ts` holds only the pure, tested helpers that script calls:
-`moveFocus` (the next icon index for an arrow key), `escapeAction` (close the window or shut down), `formatClock`, `copyText`
-(clipboard with a fallback), and `openWindow` / `closeWindow`, which just build the next `WindowState` and ignore the state passed in. `shoot.mjs` has `--click`,
-`--name` and `--page-colors` (checks HTML pages for stray color fills) for it.
+`components/Desktop.astro` (in `index.astro`, shown by the `.is-open` class, readable as plain blocks without JS) holds the menu bar
+(brand, active window label, synced mute toggle, clock, and "Shut down" with a pixel power icon), the four icons (32x32 pixel grids
+in `desktop/icons.ts`, rendered as `<rect>`s: Blog, Resume, CV.pdf, Contact), the bottom status bar (keyboard Esc hint / transient
+status, RSS new-tab link, and Privacy), and the Blog, Resume, Contact and Privacy windows, built on `components/Window.astro` (with a
+pixel `×` close box and a CSS-only scroll cue). The Blog window lists posts from the `blog` collection and reads any clicked post
+in-window by fetching its static same-origin `/blog/<slug>/` page on demand (allowlisted against the build-time slugs, cached in memory),
+with a back button and an explicit new-tab "Open page" link; the standalone `/blog/` and `/resume/` pages remain untouched as the
+plain-page version. The Resume window embeds `Resume.astro` with `inDesktop` (opening external links and the printable `/resume/` page
+in a new tab via `ExternalLink.astro`); Contact's profile links also open in a new tab, and its and Privacy's copy live in
+`data/desk.ts`. The desktop itself is modal over the game, while its menu bar, icons and status bar stay live when a window is open so
+visitors can switch windows, click the backdrop to close, or shut down directly (below 1184 px wide or 420 px tall, where a window
+would overlap the icons, the icon grid hides while a window is open). `desktop/desktop.ts` holds the pure, tested helpers that script
+calls: `moveFocus`, `escapeAction` (back out of a blog post → close window → shut down), `statusHint`, `blogPostUrl`, `formatClock`,
+`copyText`, and `openWindow` / `closeWindow` / `openBlogPost` / `closeBlogPost`. `shoot.mjs` has `--click`, `--name` and
+`--page-colors` (checks HTML pages for stray color fills) for it.
 
 ## Touch controls
 
@@ -222,17 +225,16 @@ and employer shown everywhere come from `currentJob` in `src/data/jobs.ts` (the 
   (`pages/about.astro`: intro, work, projects, talks and links on `Page.astro`). It is inert while the desktop is open.
 - **Without JS** (`html:not(.js)`): the page reads top to bottom as h1 (name), the intro, then Work, Projects and Talks (`h2`; each stop's
   panel is an `h3`, grouped in `index.astro`) and an Elsewhere list (`components/Elsewhere.astro`: blog, resume, CV, email, LinkedIn,
-  GitHub). Hidden (`display: none`): the canvas, the touch buttons, the desktop (a second copy of the resume) and its exit
-  arrow, the speech bubbles (`.stops`), the skip link, the panels' close buttons and scroll cue, and the
+  GitHub). Hidden (`display: none`): the canvas, the touch buttons, the desktop (a second copy of the resume), the speech bubbles (`.stops`), the skip link, the panels' close buttons and scroll cue, and the
   three game-only screen-reader elements (the how-to-play paragraph `#game-help`, `#game-focus` and `#game-status`).
   `components/StopContent.astro` is the text of a stop, shared by the panels and `/about`.
-- **Outside links in the stop panels** (a job's site, a project, the talk's event page) open in a new tab through
+- **Outside links in the stop panels and inside the computer desktop** (job/project/talk sites, profile links, standalone `/blog/` and `/resume/` links, RSS) open in a new tab through
   `components/ExternalLink.astro`: `target="_blank" rel="noopener"`, a 7×7 pixel arrow after the text (an inline SVG in
-  `currentColor`, hidden from screen readers and from print) and a visually hidden "(opens in a new tab)". Every other
-  link (the resume, the Elsewhere list, the Contact window) opens in place.
+  `currentColor`, hidden from screen readers and from print) and a visually hidden "(opens in a new tab)". On the standalone
+  normal pages (`/resume/`, `/about/`, `/blog/`) and the no-JS Elsewhere list, links open in place.
 - **With JS** the group headings and the Elsewhere list are `display: none`, panels and windows are dialogs, and `#game-status`
   (a polite live region) says which stop you are next to (`announcement` in `engine/interaction.ts`).
-- **Reduced motion:** no camera easing, cloud drift, zoom, iris, prompt bob, flying-pig flap or desktop arrow bob, and every
+- **Reduced motion:** no camera easing, cloud drift, zoom, iris, prompt bob or flying-pig flap, and every
   CSS transition is `none`
   (`pnpm shoot ... --reduced-motion` emulates it).
 - **Meta:** `components/SeoHead.astro` (title, description, canonical, Open Graph, Twitter, theme color, icons) is used by `index.astro`

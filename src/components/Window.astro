@@ -11,13 +11,19 @@ interface Props {
 const { id, title, tall = false } = Astro.props;
 ---
 
-<section class:list={["window", { tall }]} id={id} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} tabindex="-1" hidden>
+<section class:list={["window", { tall }]} id={id} role="dialog" aria-labelledby={`${id}-title`} tabindex="-1" hidden>
   <div class="titlebar">
-    <button class="close" type="button" data-close aria-label={`Close ${title}`}></button>
+    <button class="close" type="button" data-close aria-label={`Close ${title}`}>
+      <svg class="close-x" viewBox="0 0 5 5" width="10" height="10" shape-rendering="crispEdges" aria-hidden="true">
+        <path fill="currentColor" d="M0 0h1v1H0zM4 0h1v1H4zM1 1h1v1H1zM3 1h1v1H3zM2 2h1v1H2zM1 3h1v1H1zM3 3h1v1H3zM0 4h1v1H0zM4 4h1v1H4z" />
+      </svg>
+    </button>
     <span class="window-title" id={`${id}-title`}><span class="window-title-text">{title}</span></span>
   </div>
   <div class="body">
     <slot />
+    <div class="win-more" aria-hidden="true"></div>
+    <div class="win-more-cover" aria-hidden="true"></div>
   </div>
 </section>
 
@@ -79,12 +85,23 @@ const { id, title, tall = false } = Astro.props;
   .window .close {
     position: relative;
     z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 18px;
     height: 18px;
     padding: 0;
     border: 2px solid var(--ink);
     background: var(--cream);
+    color: var(--ink);
     cursor: pointer;
+  }
+
+  .window .close-x {
+    display: block;
+    width: 10px;
+    height: 10px;
+    image-rendering: pixelated;
   }
 
   /* The look stays small, the hit area is at least 44px. */
@@ -97,24 +114,58 @@ const { id, title, tall = false } = Astro.props;
   @media (hover: hover) {
     .window .close:hover {
       background: var(--ink);
+      color: var(--cream);
     }
   }
 
   .desktop:not([data-pointer]) .window .close:focus-visible {
     background: var(--ink);
+    color: var(--cream);
     outline: 2px solid var(--ink);
     outline-offset: 2px;
   }
 
   .window .close:active {
     background: var(--ink);
+    color: var(--cream);
   }
 
   .window .body {
     flex: 1 1 auto;
     min-height: 0;
     overflow: auto;
-    padding: 16px 20px 20px;
+    padding: 16px 20px 0;
+  }
+
+  /* CSS-only scroll cue (same pattern as Panel.astro): hidden by its cream cover when scrolled to the bottom or when
+     the content already fits; sticks to the bottom edge with a down arrow whenever more sits below. */
+  .window .win-more,
+  .window .win-more-cover {
+    height: 20px;
+    margin: 0 -20px;
+  }
+
+  .window .win-more {
+    position: sticky;
+    bottom: 0;
+    background-color: var(--cream);
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' shape-rendering='crispEdges'%3E%3Cpath fill='%231b1b1b' d='M0 0h14v2H0zM2 2h10v2H2zM4 4h6v2H4zM6 6h2v2H6z'/%3E%3C/svg%3E"),
+      var(--checker);
+    background-repeat: no-repeat, repeat-x;
+    background-position:
+      center 8px,
+      0 0;
+    background-size:
+      14px 8px,
+      4px 4px;
+    image-rendering: pixelated;
+  }
+
+  .window .win-more-cover {
+    position: relative;
+    margin-top: -20px;
+    background: var(--cream);
   }
 
   /* Phones: fill the screen with a small gutter, and bigger touch targets. */
@@ -132,7 +183,13 @@ const { id, title, tall = false } = Astro.props;
     }
 
     .window .body {
-      padding: 12px 14px 16px;
+      padding: 12px 14px 0;
+    }
+
+    .window .win-more,
+    .window .win-more-cover {
+      margin-left: -14px;
+      margin-right: -14px;
     }
   }
 
@@ -144,6 +201,11 @@ const { id, title, tall = false } = Astro.props;
     .window .close {
       width: 28px;
       height: 28px;
+    }
+
+    .window .close-x {
+      width: 15px;
+      height: 15px;
     }
   }
 </style>

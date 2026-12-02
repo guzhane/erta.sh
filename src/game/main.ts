@@ -305,12 +305,14 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const coarsePointer = window.matchMedia("(pointer: coarse)");
 
   function syncMuteButton() {
-    if (!muteButton) return;
     const muted = audio.isMuted();
-    muteButton.classList.toggle("is-muted", muted);
-    muteButton.setAttribute("aria-pressed", String(muted));
-    muteButton.setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
-    muteButton.setAttribute("title", muted ? "Unmute sound (M)" : "Mute sound (M)");
+    if (muteButton) {
+      muteButton.classList.toggle("is-muted", muted);
+      muteButton.setAttribute("aria-pressed", String(muted));
+      muteButton.setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
+      muteButton.setAttribute("title", muted ? "Unmute sound (M)" : "Mute sound (M)");
+    }
+    desktop?.dispatchEvent(new CustomEvent("desktop:mute-sync", { detail: { muted } }));
   }
 
   function toggleMute(fromPointer = false) {
@@ -901,6 +903,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     }
     desktop?.classList.add("is-open");
     desktop?.dispatchEvent(new CustomEvent("desktop:show"));
+    syncMuteButton();
   }
 
   // Tab wraps around the desktop's focusable controls (windows that are open take the focus themselves).
@@ -1302,6 +1305,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   }
 
   desktop?.addEventListener("desktop:exit", closeDesktop);
+  desktop?.addEventListener("desktop:mute-toggle", () => toggleMute(false));
   desktop?.addEventListener("desktop:sfx", (event) => {
     const detail = (event as CustomEvent<{ kind: string; open?: boolean; ok?: boolean }>).detail;
     if (!detail) return;
