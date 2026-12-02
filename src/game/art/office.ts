@@ -5,13 +5,60 @@ import { fillTone } from "../render/dither.ts";
 import { CREAM, INK } from "../render/palette.ts";
 import { drawText, pixelLabel, textWidth } from "../render/pixel-font.ts";
 import { box, rect } from "../render/shapes.ts";
+import type { Ledge } from "./buildings.ts";
 
 const HALF_W = 38;
 const BODY_H = 58;
+/** Height from the ground to the flat parapet roof (standable surface). */
+export const OFFICE_ROOF_ABOVE = BODY_H + 4;
 /** Height from the ground to the top of the roof stair house, for the prompt. */
 export const OFFICE_BUILDING_H = BODY_H + 18;
 const DOOR_W = 17;
 const DOOR_H = 30;
+
+/**
+ * The small invisible stepping block beside the office: sits halfway up to the parapet roof so jumping over it
+ * reveals it and lets the hero reach the office roof in a second jump.
+ */
+export const HIDDEN_BOX = {
+  x1: 116,
+  x2: 130,
+  above: 31,
+  h: 12,
+} as const;
+
+/** Standable parapet roof of the office building (derived from the same geometry as `body`). */
+export function officeLedges(centerX: number, groundY: number): Ledge[] {
+  const left = centerX - HALF_W;
+  const w = HALF_W * 2 + 1;
+  return [{ name: "roof", x1: left - 2, x2: left - 2 + w + 4, y: groundY - OFFICE_ROOF_ABOVE }];
+}
+
+/** Standable top surface of the invisible stepping block beside the office. */
+export function hiddenBoxLedge(groundY: number): Ledge {
+  return { name: "box", x1: HIDDEN_BOX.x1, x2: HIDDEN_BOX.x2, y: groundY - HIDDEN_BOX.above };
+}
+
+/** Draws the revealed stepping block beside the office (14×12 mystery crate with corner rivets and a pixel `?`). */
+export function drawHiddenBox(ctx: Ctx, offsetX: number, topY: number, revealed: boolean) {
+  if (!revealed) return;
+  const x = offsetX + HIDDEN_BOX.x1;
+  const y = topY;
+  const w = HIDDEN_BOX.x2 - HIDDEN_BOX.x1;
+  const h = HIDDEN_BOX.h;
+  box(ctx, x, y, w, h);
+  // Subtle underside shadow row inside the frame.
+  rect(ctx, INK, x + 2, y + h - 2, w - 4, 1);
+  // Corner rivets.
+  rect(ctx, INK, x + 2, y + 2, 1, 1);
+  rect(ctx, INK, x + w - 3, y + 2, 1, 1);
+  // Centered 4×6 pixel question mark.
+  rect(ctx, INK, x + 5, y + 2, 4, 1);
+  rect(ctx, INK, x + 8, y + 3, 1, 2);
+  rect(ctx, INK, x + 6, y + 5, 2, 1);
+  rect(ctx, INK, x + 6, y + 6, 1, 1);
+  rect(ctx, INK, x + 6, y + 8, 1, 1);
+}
 
 type Ctx = CanvasRenderingContext2D;
 

@@ -14,6 +14,8 @@ import {
   END_START,
   FOREST_START,
   GROUND_Y,
+  HIDDEN_BOX_ID,
+  OFFICE_ROOF_ID,
   PILES,
   PINES,
   PLATFORMS,
@@ -27,6 +29,8 @@ import {
   START_X,
   STOP_RANGE,
   STOPS,
+  shouldRevealHiddenBox,
+  shouldTriggerRoofWarp,
   standingStart,
   startHeightFromSearch,
   startXFromSearch,
@@ -222,4 +226,27 @@ test("forest pines are denser than the street's and leave the wanderer and the l
     );
     assert.ok(span.right + 8 <= END_START, `pine ${pine.x} reaches the log`);
   }
+});
+
+test("hidden box reveals when jumped over or landed on, and roof warp requires jumping left at the roof edge", () => {
+  const box = PLATFORMS.find((p) => p.id === HIDDEN_BOX_ID);
+  const roof = PLATFORMS.find((p) => p.id === OFFICE_ROOF_ID);
+  assert.ok(box && roof);
+  const boxCenter = Math.round((box.x1 + box.x2) / 2);
+  // Walking underneath does not reveal the box.
+  assert.equal(shouldRevealHiddenBox({ x: boxCenter, y: GROUND_Y }, box), false);
+  // Rising above or landing on the box reveals it.
+  assert.equal(shouldRevealHiddenBox({ x: boxCenter, y: box.y }, box), true);
+  assert.equal(shouldRevealHiddenBox({ x: boxCenter, y: box.y - 6 }, box), true);
+  // Jumping elsewhere does not reveal it.
+  assert.equal(shouldRevealHiddenBox({ x: box.x2 + 20, y: box.y - 6 }, box), false);
+
+  // Walking to the left edge on the roof does NOT trigger the warp.
+  assert.equal(shouldTriggerRoofWarp({ x: PLAY_MIN, y: roof.y, vx: -40, grounded: true }, -1, roof.y), false);
+  // Jumping from the ground at the left edge never gets high enough to trigger the warp.
+  assert.equal(shouldTriggerRoofWarp({ x: PLAY_MIN, y: GROUND_Y - 41, vx: -40, grounded: false }, -1, roof.y), false);
+  // Jumping right from the roof edge does NOT trigger the warp.
+  assert.equal(shouldTriggerRoofWarp({ x: PLAY_MIN, y: roof.y - 6, vx: 40, grounded: false }, 1, roof.y), false);
+  // Jumping left at the left edge of the office roof DOES trigger the warp.
+  assert.equal(shouldTriggerRoofWarp({ x: PLAY_MIN, y: roof.y - 6, vx: -40, grounded: false }, -1, roof.y), true);
 });

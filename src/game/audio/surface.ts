@@ -2,6 +2,7 @@
 // Pure (no DOM or Web Audio), so unit tests run directly under node --test.
 
 import { FOREST_START } from "../levels/outside.ts";
+import { ROKE_SHORE_X } from "../levels/roke.ts";
 import type { SceneId } from "../levels/scenes.ts";
 
 export type Surface = "street" | "forest" | "wood" | "roof" | "office";
@@ -15,6 +16,7 @@ export function surfaceFor(
 ): Surface {
   if (scene === "office") return "office";
   if (scene === "sky") return "forest";
+  if (scene === "roke") return playerX <= ROKE_SHORE_X ? "wood" : "forest";
   if (supportId === null || supportId === "ground") return playerX >= forestStart ? "forest" : "street";
   if (
     supportId.startsWith("pile-") ||

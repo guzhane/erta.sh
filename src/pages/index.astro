@@ -12,6 +12,7 @@ import { intro, pageIntro } from "../data/intro.ts";
 import { currentJob } from "../data/jobs.ts";
 import { profile } from "../data/profile.ts";
 import { questNpcs } from "../data/quests.ts";
+import { rokeMage } from "../data/roke.ts";
 import { cat, miso } from "../data/secrets.ts";
 import { OFFICE_STOPS } from "../game/levels/office.ts";
 import { STOPS } from "../game/levels/outside.ts";
@@ -141,6 +142,10 @@ const person = {
 					<div data-npc-bubble-body>
 						<p>{questNpcs.recruiter.intro}</p>
 					</div>
+				</article>
+				<article class="bubble" data-stop={rokeMage.id}>
+					<h2>{rokeMage.heading}</h2>
+					{rokeMage.lines.map((line) => <p>{line}</p>)}
 				</article>
 				{
 					[questNpcs.stagehand, questNpcs.pig].map((npc) => (

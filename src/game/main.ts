@@ -4,6 +4,7 @@
 import { wanderer } from "../data/forest.ts";
 import { treatCounterText, treatFoundAnnouncement } from "../data/labels.ts";
 import { type QuestNpcId, questAnnouncements, questNpcs } from "../data/quests.ts";
+import { rokeMage } from "../data/roke.ts";
 import { cat, miso, misoCharCount, misoTreatsLeft } from "../data/secrets.ts";
 import { MISO_ALLOWLIST } from "../lib/miso-allowlist.ts";
 import { loadThemePreference, resolveTheme, saveThemePreference, type ThemePreference, toggleTheme } from "../lib/theme.ts";
@@ -11,6 +12,7 @@ import { jumpFall, jumpRise, palette, side, walk } from "./art/character.ts";
 import { markerHeight } from "./art/markers.ts";
 import { FISHERMAN_X, npcBox, npcHead, npcPromptSpot, RECRUITER_X, STAGEHAND_X } from "./art/npcs.ts";
 import { drawPrompt } from "./art/prompt.ts";
+import { sparrowhawkBox, sparrowhawkHead } from "./art/roke.ts";
 import { catAwake, catBox, catPromptSpot, catSpeaking, catSpot } from "./art/secrets.ts";
 import { signpostBounds } from "./art/signpost.ts";
 import { createAudioEngine } from "./audio/engine.ts";
@@ -49,13 +51,17 @@ import { frameWork } from "./engine/pause.ts";
 import { advancePlayer, clearControlIntent, createPlayer, interpolatedPosition, type PlayerState } from "./engine/physics.ts";
 import { COMPUTER_SCREEN } from "./levels/office.ts";
 import {
+  HIDDEN_BOX_ID,
   isSkyEntryJump,
+  OFFICE_ROOF_ID,
   RADIO_X,
   SIGN_LEFT,
   SIGN_RIGHT,
   SIGNPOST_X,
   STOP_RANGE,
   type Stop,
+  shouldRevealHiddenBox,
+  shouldTriggerRoofWarp,
   standingStart,
   startHeightFromSearch,
   WANDERER_X,
@@ -102,6 +108,7 @@ import { CREAM, ink, setPaletteInverted } from "./render/palette.ts";
 import { spriteToCanvas, thinHalo } from "./render/sprite.ts";
 import { createOfficeArt } from "./scenes/office.ts";
 import { createOutsideArt } from "./scenes/outside.ts";
+import { createRokeArt } from "./scenes/roke.ts";
 import { createSkyArt } from "./scenes/sky.ts";
 import type { SceneArt } from "./scenes/types.ts";
 import { setupTouchControls } from "./touch-controls.ts";
@@ -279,7 +286,10 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     outside: createOutsideArt(),
     office: createOfficeArt(),
     sky: createSkyArt(),
+    roke: createRokeArt(),
   };
+  const hiddenBox = LEVELS.outside.platforms.find((p) => p.id === HIDDEN_BOX_ID);
+  const officeRoof = LEVELS.outside.platforms.find((p) => p.id === OFFICE_ROOF_ID);
   const keys = new Set<string>();
 
   let layout: Layout = { scale: 1, W: 0, H: 0, artY: 0 };
@@ -298,10 +308,11 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         })()
       : standingStart(start.x, height, level.platforms, level.groundY);
   let player: PlayerState = { ...createPlayer(spot.x, spot.y), supportId: spot.supportId };
+  let hiddenBoxRevealed = start.scene === "outside" && (spot.supportId === HIDDEN_BOX_ID || spot.supportId === OFFICE_ROOF_ID);
   let previousPlayer: PlayerState = player;
   const startX = player.x;
   let cameraX = 0;
-  let facing: -1 | 1 = 1;
+  let facing: -1 | 1 = start.scene === "roke" ? -1 : 1;
   let walked = 0;
   let previousTime = 0;
   // Frame time not yet simulated: the physics runs in fixed steps (engine/fixed-step.ts).
@@ -638,6 +649,16 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         jumpPressed = false;
         dropPressed = false;
       }
+      if (level.id === "outside" && !changing) {
+        if (!hiddenBoxRevealed && hiddenBox && shouldRevealHiddenBox(player, hiddenBox)) {
+          hiddenBoxRevealed = true;
+          stale = true;
+          audio.sfx.copyFeedback(true);
+        }
+        if (officeRoof && shouldTriggerRoofWarp(player, direction, officeRoof.y)) {
+          goTo("roke");
+        }
+      }
     } else {
       // Nothing pressed while paused may fire on resume, and the steps start over from a clean phase.
       jumpPressed = false;
@@ -717,6 +738,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       radioPlaying,
       darkMode,
       sky: level.id === "sky" ? skyRuntime : null,
+      hiddenBoxRevealed,
     };
     art[level.id].draw(ctx, view);
 
@@ -843,6 +865,13 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         x: offsetX + head.x,
         y: artY + head.y,
       });
+    } else if (bubbleStop?.id === rokeMage.id) {
+      const box = sparrowhawkBox(level.groundY);
+      const mageBox = { left: offsetX + box.left, top: artY + box.top, right: offsetX + box.right, bottom: artY + box.bottom };
+      const head = sparrowhawkHead(level.groundY);
+      const mageHead = { x: offsetX + head.x, y: artY + head.y };
+      const aboveY = Math.min(head.y, level.groundY - spriteH - 3);
+      updateBubbles(rokeMage.id, { x: offsetX + head.x, y: artY + aboveY }, [heroBox, mageBox], mageHead);
     } else {
       // Every street NPC hollers automatically on approach (and the Fisherman hollers right on load at the start zone),
       // giving progress-aware hints about what to do or who to talk to next.
@@ -999,7 +1028,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const arriveY = level.startY ?? level.groundY;
     player = { ...createPlayer(arriveX, arriveY), supportId: level.startSupportId ?? "ground" };
     previousPlayer = player;
-    facing = 1;
+    facing = to === "roke" ? -1 : 1;
     interaction = idleInteraction;
     prevCatAwake = to === "office" && misoSpot !== undefined && catAwake(player, misoSpot);
     cameraX = cameraForPlayer(player.x, facing, layout.W, level.worldW, true, 0, 0);

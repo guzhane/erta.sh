@@ -3,6 +3,7 @@ import test from "node:test";
 import { buildingLedges, drawBuilding } from "../art/buildings.ts";
 import { drawPile, pileWidth } from "../art/crates.ts";
 import { drawObject, objectLedge } from "../art/objects.ts";
+import { drawHiddenBox, drawOffice, HIDDEN_BOX } from "../art/office.ts";
 import { drawStage, stageLedges } from "../art/stage.ts";
 import { START_REMAINDER } from "../engine/fixed-step.ts";
 import { advancePlayer, createPlayer, DEFAULT_PHYSICS, type Platform, type PlayerState } from "../engine/physics.ts";
@@ -40,7 +41,9 @@ function drawnArt(): Set<string> {
       add(paint((ctx) => drawBuilding(ctx, stop.id as "yonelis", stop.centerX, GROUND_Y)));
     if (["pinlet", "ember"].includes(stop.id)) add(paint((ctx) => drawObject(ctx, stop.id as "pinlet", stop.centerX, GROUND_Y)));
     if (stop.content.type === "talk") add(paint((ctx) => drawStage(ctx, stop.centerX, GROUND_Y, stop.label)));
+    if (stop.id === "office") add(paint((ctx) => drawOffice(ctx, stop.centerX, GROUND_Y, stop.label)));
   }
+  add(paint((ctx) => drawHiddenBox(ctx, 0, GROUND_Y - HIDDEN_BOX.above, true)));
   for (const pile of PILES) add(paint((ctx) => drawPile(ctx, pile, GROUND_Y)));
   return all;
 }

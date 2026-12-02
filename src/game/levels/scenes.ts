@@ -33,6 +33,17 @@ import {
 } from "./outside.ts";
 import { numberParam } from "./params.ts";
 import {
+  ROKE_GROUND_Y,
+  ROKE_H,
+  ROKE_PLATFORMS,
+  ROKE_PLAY_MAX,
+  ROKE_PLAY_MIN,
+  ROKE_START_X,
+  ROKE_STOPS,
+  ROKE_TREATS,
+  ROKE_W,
+} from "./roke.ts";
+import {
   SKY_GROUND_Y,
   SKY_H,
   SKY_PLATFORMS,
@@ -46,7 +57,7 @@ import {
   SKY_W,
 } from "./sky.ts";
 
-export type SceneId = "outside" | "office" | "sky";
+export type SceneId = "outside" | "office" | "sky" | "roke";
 
 export type Level = {
   id: SceneId;
@@ -88,8 +99,9 @@ export const LEVELS: Readonly<Record<SceneId, Level>> = {
     stops: STOPS,
     treats: TREATS,
     doors: { [officeDoor.id]: "office" },
-    // Coming out of the office puts you at its door; falling from the sky lands you under the tall pine.
-    arrivals: { office: officeDoor.centerX, sky: SKY_PINE_X },
+    // Coming out of the office puts you at its door; falling from the sky lands you under the tall pine;
+    // sailing back on Lookfar returns you to the beginning.
+    arrivals: { office: officeDoor.centerX, sky: SKY_PINE_X, roke: START_X },
   },
   office: {
     id: "office",
@@ -123,6 +135,20 @@ export const LEVELS: Readonly<Record<SceneId, Level>> = {
     doors: {},
     arrivals: { outside: SKY_START_X },
   },
+  roke: {
+    id: "roke",
+    worldW: ROKE_W,
+    worldH: ROKE_H,
+    groundY: ROKE_GROUND_Y,
+    startX: ROKE_START_X,
+    playMin: ROKE_PLAY_MIN,
+    playMax: ROKE_PLAY_MAX,
+    platforms: ROKE_PLATFORMS,
+    stops: ROKE_STOPS,
+    treats: ROKE_TREATS,
+    doors: { lookfar: "outside" },
+    arrivals: { outside: ROKE_START_X },
+  },
 };
 
 export function arrivalX(from: SceneId, to: SceneId): number {
@@ -144,7 +170,7 @@ export function eligibleTreats(spots: readonly TreatSpot[], supportId: string | 
   return supportId === "ground" ? spots.filter((spot) => spot.platformId === undefined) : spots;
 }
 
-/** ?at=office starts inside the office, ?at=sky starts on the sky cloud stage; ?x= still picks the position there. */
+/** ?at=office, ?at=sky, or ?at=roke starts in that scene (anything else starts outside); ?x= still picks the position there. */
 export function startFromSearch(search: string): { scene: SceneId; x: number } {
   const params = new URLSearchParams(search);
   const at = params.get("at");
@@ -157,6 +183,11 @@ export function startFromSearch(search: string): { scene: SceneId; x: number } {
     const value = numberParam(search, "x");
     if (value === null) return { scene: "sky", x: SKY_START_X };
     return { scene: "sky", x: Math.min(SKY_PLAY_MAX, Math.max(SKY_PLAY_MIN, Math.round(value))) };
+  }
+  if (at === "roke") {
+    const value = numberParam(search, "x");
+    if (value === null) return { scene: "roke", x: ROKE_START_X };
+    return { scene: "roke", x: Math.min(ROKE_PLAY_MAX, Math.max(ROKE_PLAY_MIN, Math.round(value))) };
   }
   return { scene: "outside", x: startXFromSearch(search) };
 }

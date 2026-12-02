@@ -7,6 +7,7 @@ import { buildingSize, drawBuilding, isBuildingId } from "./buildings.ts";
 import { drawObject, isObjectId, objectSize } from "./objects.ts";
 import { drawOffice, OFFICE_BUILDING_H } from "./office.ts";
 import { RADIO_H } from "./radio.ts";
+import { LOOKFAR_PROMPT_H } from "./roke.ts";
 import { drawStage, STAGE_H } from "./stage.ts";
 
 /** Height of the stop's art above the ground, so the prompt can sit above it. */
@@ -15,6 +16,7 @@ export function markerHeight(stop: Stop): number {
   if (stop.kind === "object" && isObjectId(stop.id)) return objectSize(stop.id).h;
   if (stop.content.type === "talk") return STAGE_H;
   if (stop.kind === "door" && stop.id === "office") return OFFICE_BUILDING_H;
+  if (stop.kind === "door" && stop.id === "lookfar") return LOOKFAR_PROMPT_H;
   if (stop.kind === "radio") return RADIO_H;
   // The office computer: the top of its monitor, so the prompt floats above it.
   if (stop.id === "computer") return COMPUTER.top;

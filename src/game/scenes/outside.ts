@@ -8,6 +8,7 @@ import { drawCanopy } from "../art/forest.ts";
 import { drawMarker } from "../art/markers.ts";
 import { drawPig } from "../art/mascot.ts";
 import { drawFisherman, drawRecruiter, drawStagehand } from "../art/npcs.ts";
+import { drawHiddenBox, HIDDEN_BOX } from "../art/office.ts";
 import { drawRadio } from "../art/radio.ts";
 import {
   CLOUD_BAND,
@@ -128,7 +129,7 @@ export function createOutsideArt(): SceneArt {
         layers = createLayers(layersFor);
       }
     },
-    draw(ctx, { W, H, artY, offsetX, time, reducedMotion, foundTreats, radioPlaying }) {
+    draw(ctx, { W, H, artY, offsetX, time, reducedMotion, foundTreats, radioPlaying, hiddenBoxRevealed }) {
       if (!scenery || !sky || !ground || !world) return;
       ctx.fillStyle = cream();
       ctx.fillRect(0, 0, W, H);
@@ -150,6 +151,7 @@ export function createOutsideArt(): SceneArt {
       blit(ctx, world.sign, offsetX - world.pad, artY, W);
       ctx.drawImage(ground.canvas, offsetX - ground.margin, artY + GROUND_Y - GROUND_LIP);
       blit(ctx, world.standing, offsetX - world.pad, artY, W);
+      drawHiddenBox(ctx, offsetX, artY + GROUND_Y - HIDDEN_BOX.above, Boolean(hiddenBoxRevealed));
       drawTreats(ctx, TREATS, foundTreats, offsetX, artY, time, reducedMotion);
       drawFisherman(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);
       drawRecruiter(ctx, offsetX, artY + GROUND_Y, time, reducedMotion);

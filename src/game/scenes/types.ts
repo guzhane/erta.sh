@@ -26,6 +26,8 @@ export type View = {
   darkMode?: boolean;
   /** Dynamic runtime state for the secret sky stage (moving/wispy clouds and storm-puff hazards). */
   sky?: SkyRuntime | null;
+  /** Whether the hidden stepping block beside the office has been revealed. */
+  hiddenBoxRevealed?: boolean;
 };
 
 export type SceneArt = {

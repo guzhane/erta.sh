@@ -10,7 +10,8 @@ import { talks } from "../../data/talks.ts";
 import type { Pile } from "../art/crates.ts";
 import { stageLedges } from "../art/stage.ts";
 import type { BubbleAnchor } from "../engine/bubble.ts";
-import { DEFAULT_PHYSICS, type Platform } from "../engine/physics.ts";
+import type { Direction } from "../engine/movement.ts";
+import { DEFAULT_PHYSICS, type Platform, type PlayerState } from "../engine/physics.ts";
 import type { TreatSpot } from "../treats.ts";
 import { numberParam } from "./params.ts";
 import { buildPlatforms, layoutFromStops } from "./platforms.ts";
@@ -35,7 +36,7 @@ export const SIGN_RIGHT = signLabels.right;
 export const SIGN_LEFT = signLabels.left;
 
 export type StopKind = "bubble" | "building" | "object" | "door" | "radio" | "switch";
-export type StopContent = { type: "intro" | "job" | "project" | "talk" | "office" | "radio" | "wanderer"; id: string };
+export type StopContent = { type: "intro" | "job" | "project" | "talk" | "office" | "radio" | "wanderer" | "roke"; id: string };
 export type Stop = {
   id: string;
   /** Where the character stands to use the stop. */
@@ -249,6 +250,33 @@ export const TREATS: readonly TreatSpot[] = [
   // The gable peak sits 2 px above the standable ridge ledge (art/buildings.ts).
   platformTreat("yonelis-ridge", "yonelis-ridge", (p) => Math.round((p.x1 + p.x2) / 2), -2),
 ];
+
+export const OFFICE_ROOF_ID = "office-roof";
+export const HIDDEN_BOX_ID = "hidden-box";
+
+/**
+ * The invisible stepping block beside the office becomes visible once the hero jumps over (or lands on) it.
+ */
+export function shouldRevealHiddenBox(
+  player: Pick<PlayerState, "x" | "y">,
+  box: Pick<Platform, "x1" | "x2" | "y">,
+  footHalfWidth: number = DEFAULT_PHYSICS.footHalfWidth,
+): boolean {
+  return player.x + footHalfWidth > box.x1 && player.x - footHalfWidth < box.x2 && player.y <= box.y;
+}
+
+/**
+ * Walking to the left edge of the office roof stops at PLAY_MIN; jumping toward the left from the office roof
+ * triggers the secret warp to Roke Knoll. Impossible to reach from a ground jump (ground jump peaks ~12 px below).
+ */
+export function shouldTriggerRoofWarp(
+  player: Pick<PlayerState, "x" | "y" | "vx" | "grounded">,
+  direction: Direction,
+  roofY: number,
+  minX: number = PLAY_MIN,
+): boolean {
+  return !player.grounded && player.y <= roofY + 8 && player.x <= minX + 2 && (direction === -1 || player.vx < 0);
+}
 
 // Left to right.
 export const STOPS: readonly Stop[] = GROUND_STOPS;

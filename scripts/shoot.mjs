@@ -36,8 +36,44 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { countColors } from "./png.mjs";
 
+const hexToRgba = (hex) => {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},255`;
+};
+
 const INK_AND_CREAM = new Set(["27,27,27,255", "242,234,216,255"]);
 const ALLOWED_CANVAS = new Set([...INK_AND_CREAM, "140,138,134,255", "99,98,96,255", "224,122,36,255", "240,169,68,255"]);
+const ROKE_ALLOWED = new Set([
+  ...ALLOWED_CANVAS,
+  ...[
+    "#3578b8",
+    "#59a2d6",
+    "#9cd3e8",
+    "#f5e2bc",
+    "#fff9ea",
+    "#d9e7f2",
+    "#9cb4d1",
+    "#7d99ba",
+    "#4c748c",
+    "#25588a",
+    "#2f7da3",
+    "#4ba9b0",
+    "#e8f6f2",
+    "#b8cf5c",
+    "#6ea64b",
+    "#3b7340",
+    "#244a38",
+    "#d95b43",
+    "#f2c14e",
+    "#c9935b",
+    "#8f5634",
+    "#543022",
+    "#c7c2b4",
+    "#7a7d7a",
+    "#374463",
+    "#5a6c91",
+  ].map(hexToRgba),
+]);
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -343,7 +379,9 @@ async function shoot() {
     } else console.log("page colors: ink and cream only (above 0.5%)");
   }
   // Without JS nothing draws on the canvas, so there is nothing to check.
-  const extra = noJs ? [] : (canvasColors ?? []).filter((c) => !ALLOWED_CANVAS.has(c));
+  const isRoke = new URL(url).searchParams.get("at") === "roke";
+  const allowedCanvas = isRoke ? ROKE_ALLOWED : ALLOWED_CANVAS;
+  const extra = noJs ? [] : (canvasColors ?? []).filter((c) => !allowedCanvas.has(c));
   if (extra.length) {
     failures.push(
       `canvas has ${extra.length} disallowed color(s) outside ink, cream, and allowed accents: ${extra.slice(0, 5).join(" | ")}`,
@@ -352,7 +390,13 @@ async function shoot() {
   else if (!canvasColors) console.log("no canvas on this page");
   else {
     const hasAccents = canvasColors.some((c) => !INK_AND_CREAM.has(c));
-    console.log(hasAccents ? "colors: ink, cream, and allowed accents only" : "colors: ink and cream only");
+    console.log(
+      isRoke
+        ? "colors: Roke Knoll Miyazaki palette only"
+        : hasAccents
+          ? "colors: ink, cream, and allowed accents only"
+          : "colors: ink and cream only",
+    );
   }
   return failures;
 }

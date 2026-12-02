@@ -1,14 +1,17 @@
 # Art style
 
-**Subtle shaded:** light dithered tones behind crisp ink outlines. Two colors everywhere, with two narrow exceptions.
+**Subtle shaded:** light dithered tones behind crisp ink outlines. Two colors everywhere, with three narrow exceptions.
 
-The two colors cover the site's UI and art: the game, the desktop, the pages, icons and the share image. Two deliberate exceptions apply:
+The two colors cover the site's UI and art: the game, the desktop, the pages, icons and the share image. Three deliberate exceptions apply:
 
 1. **Images inside blog posts keep their own colors.** A photo or screenshot in a post is shown as it is, unfiltered, inside
    a 3px ink frame (`img, video` in `src/styles/page.css`). Everything around it stays ink and cream.
 2. **Spot-color accents for Miso and her fish biscuits.** Inside the game world only, Miso (`src/game/art/secrets.ts`) and her
    fish biscuits (`src/game/art/treats.ts`) use four named spot colors from `src/game/render/palette.ts`, enforced strictly
    by `src/game/art/sprites.test.ts` and `scripts/shoot.mjs`. All UI and the rest of the world stay strictly ink and cream.
+3. **Roke Knoll & _Lookfar_ secret scene.** Stepping past the left edge of the office roof enters a hidden Miyazaki-inspired
+   Earthsea sanctuary (`src/game/art/roke.ts`) painted with the curated `ROKE_PALETTE` in `src/game/render/palette.ts`
+   (still whole-pixel procedural art with zero anti-aliasing, while the hero stays strictly ink and cream).
 
 |               |           |                                  |
 | ------------- | --------- | -------------------------------- |

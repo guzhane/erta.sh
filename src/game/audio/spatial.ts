@@ -32,7 +32,7 @@ function clamp(value: number, min: number, max: number): number {
 
 /** Computes gain, low-pass cutoff and stereo pan for the street radio given the player's scene and position. */
 export function radioMix(scene: SceneId, playerX: number, radioX: number): RadioMix {
-  if (scene === "sky") {
+  if (scene === "sky" || scene === "roke") {
     return { gain: 0, filterHz: RADIO_SPATIAL.officeFilterHz, pan: 0 };
   }
   if (scene === "office") {
