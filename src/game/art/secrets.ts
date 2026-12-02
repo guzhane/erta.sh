@@ -4,14 +4,15 @@
 
 import { OFFICE_CAT_X, OFFICE_GROUND_Y } from "../levels/office.ts";
 import { PILES } from "../levels/outside.ts";
-import { INK, MISO_GREY, MISO_ORANGE, MISO_SHADE, TREAT_GOLD } from "../render/palette.ts";
+import { CREAM, INK, MISO_GREY, MISO_ORANGE, MISO_SHADE } from "../render/palette.ts";
 import { sprite } from "../render/sprite.ts";
 import { drawPile } from "./crates.ts";
 
-const palette = { K: INK, g: MISO_GREY, s: MISO_SHADE, o: MISO_ORANGE, b: TREAT_GOLD };
+const palette = { K: INK, e: CREAM, g: MISO_GREY, s: MISO_SHADE, o: MISO_ORANGE };
 
-// Miso, a grey Scottish fold facing left, 20x12, lying on the roof line: round crown with folded-down shaded ears,
-// grey and shaded coat inside a 1px ink outline, and bright orange eyes when awake (closed dark lines when asleep).
+// Miso, a grey Scottish fold facing left, 20x12, lying on the office floor: round crown with folded-down shaded ears,
+// grey and shaded coat inside a 1px ink outline, and soft orange eyes with dark pupils and cream catchlights when awake
+// (closed dark lines when asleep).
 const CAT_ASLEEP = [
   "...KKKKK............",
   ".KKgggggKK..........",
@@ -31,10 +32,10 @@ const CAT_AWAKE_A = [
   ".KKgggggKK..........",
   "KsKgggggKsK.........",
   "KKgggggggKK.........",
-  "KKKggggKKgK.........",
-  "KboKggKboKgKKKKK....",
-  "KooKggKooKggggssKK..",
-  ".KKggKgKKggggssssK..",
+  "KgggggggggK.........",
+  "KgKegggKeggKKKKK....",
+  "KgKogggKogKgggssKK..",
+  ".KgggKgggKgggssssK..",
   ".KggggggKssssssssK..",
   "..KKKKKKsssssssssKK.",
   ".KggggggssssssssssKK",
@@ -46,10 +47,10 @@ const CAT_AWAKE_B = [
   ".KKgggggKK.....KK...",
   "KsKgggggKsK.....KK..",
   "KKgggggggKK......KK.",
-  "KKKggggKKgK.......K.",
-  "KboKggKboKgKKKKK..K.",
-  "KooKggKooKggggssKK.K",
-  ".KKggKgKKggggssssKKK",
+  "KgggggggggK.......K.",
+  "KgKegggKeggKKKKK..K.",
+  "KgKogggKogKgggssKK.K",
+  ".KgggKgggKgggssssKKK",
   ".KggggggKssssssssK..",
   "..KKKKKKsssssssssK..",
   ".KggggggsssssssssK..",

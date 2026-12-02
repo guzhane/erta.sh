@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { OFFICE_CAT_X, OFFICE_GROUND_Y } from "../levels/office.ts";
-import { INK, MISO_GREY, MISO_ORANGE, MISO_SHADE, TREAT_GOLD } from "../render/palette.ts";
+import { CREAM, INK, MISO_GREY, MISO_ORANGE, MISO_SHADE } from "../render/palette.ts";
 import { catAwake, catBox, catFrame, catPromptSpot, catSpeaking, catSpot, secretSprites } from "./secrets.ts";
 
 test("the cat lies on the office floor and wakes only for someone standing on the floor nearby", () => {
@@ -22,14 +22,14 @@ test("the cat sleeps and breathes, or flicks its tail when awake", () => {
   assert.deepEqual([...awake].sort(), ["awake-a", "awake-b"]);
 });
 
-const isEyeKey = (ch: string) => ch === "o" || ch === "b";
-const isInteriorKey = (ch: string) => ch === "g" || ch === "s" || ch === "o" || ch === "b";
+const isEyeAccentKey = (ch: string) => ch === "o" || ch === "e";
+const isInteriorKey = (ch: string) => ch === "g" || ch === "s" || ch === "o" || ch === "e";
 
-function countEyeBlocks(rows: readonly string[]): number {
+function countCuteEyes(rows: readonly string[]): number {
   let count = 0;
   for (let y = 0; y < rows.length - 1; y++) {
     for (let x = 0; x < rows[0].length - 1; x++) {
-      if (isEyeKey(rows[y][x]) && isEyeKey(rows[y][x + 1]) && isEyeKey(rows[y + 1][x]) && isEyeKey(rows[y + 1][x + 1])) {
+      if (rows[y][x] === "K" && rows[y + 1][x] === "K" && rows[y][x + 1] === "e" && rows[y + 1][x + 1] === "o") {
         count++;
       }
     }
@@ -37,8 +37,8 @@ function countEyeBlocks(rows: readonly string[]): number {
   return count;
 }
 
-test("Miso's sprite frames share consistent dimensions, closed ink outline, grey shaded coat, orange eyes when awake, and distinct tail flick", () => {
-  assert.deepEqual(secretSprites.palette, { K: INK, g: MISO_GREY, s: MISO_SHADE, o: MISO_ORANGE, b: TREAT_GOLD });
+test("Miso's sprite frames share consistent dimensions, closed ink outline, grey shaded coat, cute orange eyes when awake, and distinct tail flick", () => {
+  assert.deepEqual(secretSprites.palette, { K: INK, e: CREAM, g: MISO_GREY, s: MISO_SHADE, o: MISO_ORANGE });
   const [asleep, awakeA, awakeB] = secretSprites.grids;
   const width = asleep[0].length;
   const height = asleep.length;
@@ -72,12 +72,12 @@ test("Miso's sprite frames share consistent dimensions, closed ink outline, grey
     assert.ok(shadeCount >= 20, `expected shaded grey pixels in body, got ${shadeCount}`);
     assert.ok(inkCount >= 20, `expected ink outline pixels in body, got ${inkCount}`);
   }
-  // Awake frames show two 2x2 orange/gold eye blocks; asleep frame has zero orange/gold pixels and closed ink eyelids.
-  const asleepEyePixels = [...asleep.join("")].filter(isEyeKey).length;
+  // Awake frames show two 2x2 eyes with dark pupils, cream catchlights, and orange irises; asleep has closed ink eyelids.
+  const asleepEyePixels = [...asleep.join("")].filter(isEyeAccentKey).length;
   assert.equal(asleepEyePixels, 0);
-  assert.equal(countEyeBlocks(asleep), 0);
-  assert.ok(countEyeBlocks(awakeA) >= 2);
-  assert.ok(countEyeBlocks(awakeB) >= 2);
+  assert.equal(countCuteEyes(asleep), 0);
+  assert.equal(countCuteEyes(awakeA), 2);
+  assert.equal(countCuteEyes(awakeB), 2);
   // Tail flick keeps the head, back, and rump anchored while raising the tail from low to curved up.
   assert.deepEqual(
     awakeA.map((r) => r.slice(0, 15)),
