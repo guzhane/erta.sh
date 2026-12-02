@@ -39,7 +39,7 @@ import {
 } from "./engine/layout.ts";
 import { activeStop, cameraForPlayer, jumpHeld, movementDirection, updateMovementKeys } from "./engine/movement.ts";
 import { frameWork } from "./engine/pause.ts";
-import { advancePlayer, clearControlIntent, createPlayer, type PlayerState } from "./engine/physics.ts";
+import { advancePlayer, clearControlIntent, createPlayer, interpolatedPosition, type PlayerState } from "./engine/physics.ts";
 import { COMPUTER_SCREEN } from "./levels/office.ts";
 import {
   PLATFORMS,
@@ -148,6 +148,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const height = start.scene === "outside" ? startHeightFromSearch(window.location.search) : null;
   const spot = standingStart(start.x, height, level.platforms, level.groundY);
   let player: PlayerState = { ...createPlayer(spot.x, spot.y), supportId: spot.supportId };
+  let previousPlayer: PlayerState = player;
   const startX = player.x;
   let cameraX = 0;
   let facing: -1 | 1 = 1;
@@ -230,9 +231,14 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     document.documentElement.style.setProperty("--ground-band", `${Math.round((groundBand * scale) / now.dpr)}px`);
   }
 
-  // Screen x of world x = 0.
+  // Unrounded screen x of world x = 0; used to place the hero relative to the camera without double-rounding jitter.
+  function worldOriginX() {
+    return layout.W >= level.worldW ? Math.round((layout.W - level.worldW) / 2) : -cameraX;
+  }
+
+  // Whole-pixel screen x of world x = 0 for drawing the scene.
   function worldOffsetX() {
-    return layout.W >= level.worldW ? Math.round((layout.W - level.worldW) / 2) : -Math.round(cameraX);
+    return Math.round(worldOriginX());
   }
 
   // The bubbles' sizes, read when the browser has just laid them out (first layout, a resize, the web font arriving)
@@ -331,6 +337,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         { minX: level.playMin, maxX: level.playMax },
         level.groundY,
       );
+      if (advanced.previous) previousPlayer = advanced.previous;
       player = advanced.player;
       stepRemainder = advanced.remainder;
       if (advanced.events.dropped) audio.sfx.drop();
@@ -349,6 +356,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       jumpPressed = false;
       dropPressed = false;
       stepRemainder = START_REMAINDER;
+      previousPlayer = player;
     }
     // A slow frame (the one that builds a scene, say) must not carry the iris or the zoom past frames nobody saw.
     const animationMs = clampFrame(delta) * 1000;
@@ -374,8 +382,11 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     if (radioPlaying) audio.updateRadioMix(radioMix(level.id, player.x, RADIO_X));
     if (Math.abs(player.x - startX) > 8 || !player.grounded) prompt?.classList.add("is-hidden");
 
-    cameraX = cameraForPlayer(player.x, facing, layout.W, level.worldW, reducedMotion.matches, cameraX, delta);
-    const offsetX = worldOffsetX();
+    const renderPos =
+      work === "play" ? interpolatedPosition(previousPlayer, player, stepRemainder) : { x: player.x, y: player.y };
+    cameraX = cameraForPlayer(renderPos.x, facing, layout.W, level.worldW, reducedMotion.matches, cameraX, delta);
+    const originX = worldOriginX();
+    const offsetX = Math.round(originX);
     // Paused and nothing to show: the camera has settled and the last frame drawn still stands.
     if (work === "idle" && offsetX === drawnOffsetX) {
       requestAnimationFrame(frame);
@@ -397,8 +408,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       : movingOnGround
         ? frames[Math.floor(walked / STRIDE) % frames.length]
         : standing[facingIndex];
-    const heroX = Math.round(offsetX + player.x - HERO_HALF_W);
-    const feetY = Math.round(artY + player.y);
+    const heroX = Math.round(originX + renderPos.x - HERO_HALF_W);
+    const feetY = Math.round(artY + renderPos.y);
     // The sprites carry a one pixel cream halo (one wider each side, one taller), so the hero reads over dithered scenery.
     const spriteH = sprite.height - 1;
     ctx.drawImage(sprite, heroX - 1, feetY - sprite.height);
@@ -568,6 +579,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     // Each scene picks its own scale (the office is scaled to fit the room), so the layout is rebuilt here.
     resize(true);
     player = createPlayer(arrivalX(from, to), level.groundY);
+    previousPlayer = player;
     facing = 1;
     interaction = idleInteraction;
     prevCatAwake = false;

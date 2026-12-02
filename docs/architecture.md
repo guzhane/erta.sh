@@ -21,7 +21,8 @@ Each frame, `main.ts`:
    a drop falls through the whole stack it started from (`stairStackBottom`, `dropThroughY` on the player), so it ends on
    the ground and is never stepped back up. The physics runs in fixed steps of 1/120 s
    (`engine/fixed-step.ts`): a frame runs as many whole steps as its real time holds and carries the rest over, so a
-   jump is the same at any screen refresh rate; positions are not interpolated between steps,
+   jump is the same at any screen refresh rate; render positions are interpolated between the previous and current step
+   (`interpolatedPosition`) and drawn relative to the unrounded camera so walking does not jitter on screen,
 3. advances a scene change or the computer zoom if one is running (see Scenes and the office),
 4. moves the camera toward the player, easing by elapsed time rather than per frame,
 5. draws the current scene back to front (`scenes/outside.ts` or `scenes/office.ts`). On the street that is the sky wash,

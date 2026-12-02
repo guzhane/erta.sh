@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { FIXED_STEP, START_REMAINDER } from "./fixed-step.ts";
+import { cameraForPlayer } from "./movement.ts";
 import {
   advancePlayer,
   clearControlIntent,
   createPlayer,
   DEFAULT_PHYSICS,
+  interpolatedPosition,
   type PhysicsInput,
   type Platform,
   type PlayerState,
@@ -421,4 +423,52 @@ test("advancePlayer reports jump, drop, landing, coyote jump and buffered bounce
   assert.equal(bounce.events.jumped, true);
   assert.equal(bounce.events.dropped, false);
   assert.ok(bounce.events.landedSpeed >= 120);
+});
+
+test("advancePlayer returns the pre-last-step state and interpolatedPosition blends smoothly", () => {
+  const moving = { ...createPlayer(100, 214), vx: DEFAULT_PHYSICS.maxSpeed };
+  const none = advancePlayer(moving, 0, right, 1 / 240, [], BOUNDS);
+  assert.equal(none.steps, 0);
+  assert.equal(none.previous, null);
+
+  const two = advancePlayer(moving, 0, right, 2 * FIXED_STEP, [], BOUNDS);
+  assert.equal(two.steps, 2);
+  assert.ok(two.previous !== null);
+  const stepDist = DEFAULT_PHYSICS.maxSpeed * FIXED_STEP;
+  assert.ok(Math.abs(two.previous.x - (100 + stepDist)) < 1e-9);
+  assert.ok(Math.abs(two.player.x - (100 + 2 * stepDist)) < 1e-9);
+
+  const mid = interpolatedPosition(two.previous, two.player, FIXED_STEP / 2);
+  assert.ok(Math.abs(mid.x - (100 + 1.5 * stepDist)) < 1e-9);
+  assert.equal(mid.y, 214);
+});
+
+test("steady walking produces zero horizontal screen stutter at every refresh rate", () => {
+  for (const hz of [30, 60, 90, 120, 144, 240]) {
+    let player = createPlayer(300, 214);
+    let previous = player;
+    let remainder = START_REMAINDER;
+    let cameraX = cameraForPlayer(player.x, 1, 320, 1680, true, 0, 0);
+    const screenXs: number[] = [];
+    for (let frame = 0; frame < hz * 2; frame++) {
+      const dt = 1 / hz;
+      const tick = advancePlayer(player, remainder, right, dt, [], { minX: 36, maxX: 1548 });
+      if (tick.previous) previous = tick.previous;
+      player = tick.player;
+      remainder = tick.remainder;
+      const pos = interpolatedPosition(previous, player, remainder);
+      cameraX = cameraForPlayer(pos.x, 1, 320, 1680, false, cameraX, dt);
+      if (frame >= hz) screenXs.push(Math.round(pos.x - cameraX - 9));
+    }
+    let reversals = 0;
+    let lastDir = 0;
+    for (let i = 1; i < screenXs.length; i++) {
+      const dir = Math.sign(screenXs[i] - screenXs[i - 1]);
+      if (dir !== 0) {
+        if (lastDir !== 0 && dir !== lastDir) reversals++;
+        lastDir = dir;
+      }
+    }
+    assert.equal(reversals, 0, `${hz} Hz had ${reversals} horizontal screen reversals`);
+  }
 });

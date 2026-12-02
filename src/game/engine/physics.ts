@@ -286,7 +286,8 @@ export function stepPlayer(
 /**
  * Advances the player by the real time a frame took, in whole fixed steps (engine/fixed-step.ts). Pass the returned
  * remainder back in next frame. A press (jump, drop) goes to the first step only; when `steps` is 0 nothing ran, and
- * the caller keeps the press for the next frame.
+ * the caller keeps the press for the next frame. `previous` is the state just before the last step (or null when no
+ * step ran), for smooth render interpolation via `interpolatedPosition`.
  */
 export function advancePlayer(
   state: PlayerState,
@@ -296,21 +297,36 @@ export function advancePlayer(
   platforms: readonly Platform[],
   bounds: { minX: number; maxX: number },
   groundY: number = DEFAULT_PHYSICS.groundY,
-): { player: PlayerState; remainder: number; steps: number; events: PhysicsEvents } {
+): { player: PlayerState; previous: PlayerState | null; remainder: number; steps: number; events: PhysicsEvents } {
   const tick = fixedSteps(remainder, deltaSeconds);
   const held = { ...input, jumpPressed: false, dropPressed: false };
   let player = state;
+  let previous: PlayerState | null = null;
   let jumped = false;
   let dropped = false;
   let landedSpeed = 0;
   for (let i = 0; i < tick.steps; i++) {
+    previous = player;
     const step = stepWithEvents(player, i === 0 ? input : held, FIXED_STEP, platforms, bounds, groundY);
     player = step.player;
     jumped ||= step.events.jumped;
     dropped ||= step.events.dropped;
     landedSpeed = Math.max(landedSpeed, step.events.landedSpeed);
   }
-  return { player, remainder: tick.remainder, steps: tick.steps, events: { jumped, dropped, landedSpeed } };
+  return { player, previous, remainder: tick.remainder, steps: tick.steps, events: { jumped, dropped, landedSpeed } };
+}
+
+/** Interpolates the render position between the previous and current fixed steps using the leftover step remainder. */
+export function interpolatedPosition(
+  previous: Pick<PlayerState, "x" | "y">,
+  current: Pick<PlayerState, "x" | "y">,
+  remainder: number,
+): { x: number; y: number } {
+  const alpha = Math.min(1, Math.max(0, remainder / FIXED_STEP));
+  return {
+    x: previous.x + (current.x - previous.x) * alpha,
+    y: previous.y + (current.y - previous.y) * alpha,
+  };
 }
 
 export function clearControlIntent(keys: Set<string>, state: PlayerState): PlayerState {
