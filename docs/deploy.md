@@ -6,10 +6,11 @@ Reference: [Workers static assets](https://developers.cloudflare.com/workers/sta
 
 ## Scripts
 
-| Command           | What it does                                                                     |
-| ----------------- | -------------------------------------------------------------------------------- |
-| `pnpm run deploy` | `pnpm build`, then `wrangler deploy`: uploads `dist/` to the `erta-sh` Worker    |
-| `pnpm preview:cf` | `pnpm build`, then `wrangler dev`: serves the build locally the way Workers does |
+| Command                   | What it does                                                                             |
+| ------------------------- | ---------------------------------------------------------------------------------------- |
+| `pnpm run deploy`         | `pnpm build`, then `wrangler deploy`: uploads `dist/` to the `erta-sh` Worker            |
+| `pnpm run deploy:staging` | `pnpm build`, then `wrangler deploy --env staging`: uploads `dist/` to `erta-sh-staging` |
+| `pnpm preview:cf`         | `pnpm build`, then `wrangler dev`: serves the build locally the way Workers does         |
 
 Both run Wrangler through `pnpm dlx wrangler@4.169.1` instead of a devDependency. Wrangler pulls in `workerd` and `esbuild`, which added about 880 lines to `pnpm-lock.yaml`, native binaries to every CI install and build-script prompts, for a tool used a few times a year. Bump the pinned version in `package.json` when you want a newer one.
 
@@ -32,9 +33,10 @@ The erta.sh zone must be on Cloudflare (nameservers pointed at Cloudflare at the
 Connect the GitHub repo to the Worker instead of deploying from a laptop.
 
 1. Worker, Settings, Builds, **Connect**, pick the GitHub repo (installs the Cloudflare GitHub app).
-2. Build command: `pnpm build`. Deploy command: `npx wrangler deploy`. Production branch: `main`.
-3. Enable **non-production branch builds**. Each other branch or PR then builds with `npx wrangler versions upload` and gets a preview URL like `<branch>-erta-sh.<account>.workers.dev`, posted on the PR.
-4. Keep `.github/workflows/ci.yml` as it is: GitHub Actions only runs `pnpm check`. There is deliberately no deploy job there.
+2. Staging Worker (`erta-sh-staging`, `staging.erta.sh`): Build command `pnpm build`, Deploy command `npx wrangler deploy --env staging`, branch `main`.
+3. Production Worker (`erta-sh`, `erta.sh`): Build command `pnpm build`, Deploy command `npx wrangler deploy`, branch `prod`.
+4. Enable **non-production branch builds**. Each other branch or PR then builds with `npx wrangler versions upload` and gets a preview URL like `<branch>-erta-sh.<account>.workers.dev`, posted on the PR.
+5. Keep `.github/workflows/ci.yml` as it is: GitHub Actions only runs `pnpm check`. There is deliberately no deploy job there.
 
 Set the Node version in the Builds settings (variable `NODE_VERSION=24`) because the project needs Node 24 or newer.
 

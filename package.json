@@ -18,6 +18,7 @@
     "typecheck": "astro check",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "deploy": "pnpm build && pnpm dlx wrangler@4.169.1 deploy",
+    "deploy:staging": "pnpm build && pnpm dlx wrangler@4.169.1 deploy --env staging",
     "preview:cf": "pnpm build && pnpm dlx wrangler@4.169.1 dev",
     "shoot": "node scripts/shoot.mjs",
     "astro": "astro"
