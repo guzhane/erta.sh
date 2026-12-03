@@ -10,6 +10,7 @@
     "not_found_handling": "404-page",
     "run_worker_first": ["/", "/index.html", "/api/*"]
   },
+  "routes": [{ "pattern": "erta.sh", "custom_domain": true }, { "pattern": "plain.erta.sh", "custom_domain": true }],
   // Workers Rate Limiting `simple.period` only allows 10 or 60 seconds (not 600).
   "ratelimits": [
     {
@@ -21,18 +22,17 @@
       }
     }
   ],
-  // Placeholder local-only UUID; real remote D1 database is created at Task 13 launch gate.
   "d1_databases": [
     {
       "binding": "MISO_DB",
       "database_name": "erta-sh-miso",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "a1c1ab7d-15b6-428e-a2a2-20fd81bb1dad",
       "migrations_dir": "migrations"
     }
   ],
   "vars": {
-    // Kill switch for /api/miso: stays fail-closed until Task 13 launch.
-    "MISO_ENABLED": "false",
+    // Kill switch for /api/miso: set to "false" to shut Miso off immediately.
+    "MISO_ENABLED": "true",
     "MISO_MODEL": "gemini-3.5-flash-lite",
     "MISO_DAILY_CAP": "300"
   },

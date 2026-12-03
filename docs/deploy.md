@@ -90,4 +90,3 @@ Do not enable `MISO_ENABLED: "true"` in production until every step below is don
 
 - **No ertas.dev redirect.** Oguzhan decided against it. Old blog slugs are unchanged on erta.sh, so no redirects are needed.
 - No deploy job in GitHub Actions.
-- No `routes` in `wrangler.jsonc`, see above.
