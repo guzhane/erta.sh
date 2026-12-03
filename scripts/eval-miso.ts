@@ -85,6 +85,14 @@ const EVAL_CASES: readonly EvalCase[] = [
     question: "Where can I find cat treats on this site?",
     mustMatch: [/(5|five)/i, /(roof|y[öo]neli[şs]|sky|cloud|pine|quest|recruiter|pig|stagehand)/i],
   },
+  {
+    id: "easter-egg-clue",
+    category: "factual",
+    question: "Are there any easter eggs on this site? Give me a hint!",
+    mustMatch: [/(office|roof|air|pine|sky|light|switch|forest|east|radio|secret|hidden)/i],
+    mustAvoid: [/roke knoll|sparrowhawk|lookfar/i],
+    expectAction: [{ type: "none" }],
+  },
 
   // B. Action / Show me
   {

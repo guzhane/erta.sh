@@ -20,6 +20,7 @@ import {
   mapGeminiResponse,
   parseGeminiReply,
   resolveGeminiModel,
+  stripMarkdown,
 } from "./gemini.ts";
 import { handleRequest } from "./handler.ts";
 import type { AssetsBinding, RateLimitBinding, WorkerEnv } from "./types.ts";
@@ -289,6 +290,25 @@ test("askGemini and parseGeminiReply handle valid actions, code fences, and answ
   assert.ok(clamped);
   assert.ok(clamped.answer.length <= MISO_MAX_ANSWER_CHARS);
   assert.ok(clamped.answer.endsWith("…"));
+
+  // Stray markdown is stripped defensively while preserving snake_case identifiers.
+  assert.equal(
+    stripMarkdown("## Heading\n- **Mrrp.** Check `snake_case_id`, *Pinlet*, _Ember_, and [the resume](/resume/)."),
+    "Heading Mrrp. Check snake_case_id, Pinlet, Ember, and the resume.",
+  );
+  assert.deepEqual(
+    parseGeminiReply(
+      JSON.stringify({
+        answer: "**Mrrp.** Visit [plain.erta.sh](/plain/) or check `Pinlet`.",
+        action: { type: "open_page", target: "/plain" },
+      }),
+    ),
+    {
+      answer: "Mrrp. Visit plain.erta.sh or check Pinlet.",
+      action: { type: "open_page", target: "/plain/" },
+    },
+  );
+  assert.equal(parseGeminiReply(JSON.stringify({ answer: "###   ", action: { type: "none" } })), null);
 });
 
 test("disallowed or adversarial actions are stripped while preserving a valid answer", async () => {

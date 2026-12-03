@@ -14,6 +14,8 @@ export const miso = {
   lockedPlaceholder: "e.g. What is Oğuzhan building at Reyz?",
   lockedButton: "Needs 1 fish biscuit",
   inputLabel: "Ask Miso about Oğuzhan or this site",
+  suggestionsLabel: "Suggested questions",
+  suggestions: ["What is Oğuzhan building at Reyz?", "Any easter eggs on this site?", "Show me his CV"],
   askButton: "Ask (1 treat)",
   waiting: "Miso is chewing…",
   showMe: "Show me",

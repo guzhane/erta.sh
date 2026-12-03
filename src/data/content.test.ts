@@ -99,8 +99,14 @@ test("desktop Contact and Privacy notes have headings and non-empty lines", () =
   for (const line of privacyNote.lines) assert.ok(line.trim().length > 0);
 });
 
-test("Miso copy includes Show me button label", () => {
+test("Miso copy includes Show me button label and non-empty starter suggestions within maxLength", () => {
   assert.equal(miso.showMe, "Show me");
+  assert.ok(miso.suggestionsLabel.trim().length > 0);
+  assert.ok(miso.suggestions.length >= 2);
+  for (const prompt of miso.suggestions) {
+    assert.ok(prompt.trim().length > 0);
+    assert.ok(prompt.length <= miso.maxLength);
+  }
 });
 
 test("quest NPCs, recruiter questions, announcements, and forest warrior copy are complete and non-empty", () => {

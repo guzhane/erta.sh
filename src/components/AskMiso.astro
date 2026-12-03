@@ -25,6 +25,15 @@ import { cat, miso, misoCharCount } from "../data/secrets.ts";
 				autocomplete="off"
 				aria-describedby="ask-miso-count ask-miso-locked-note"
 			/>
+			<div class="ask-miso-suggestions" role="group" aria-label={miso.suggestionsLabel}>
+				{
+					miso.suggestions.map((prompt) => (
+						<button type="button" class="ask-miso-chip" data-miso-suggestion={prompt}>
+							{prompt}
+						</button>
+					))
+				}
+			</div>
 			<div class="ask-miso-row">
 				<span id="ask-miso-count" class="ask-miso-count" data-miso-count>{misoCharCount(0, miso.maxLength)}</span>
 				<button class="ask-miso-submit" type="submit" data-miso-submit>
@@ -122,6 +131,49 @@ import { cat, miso, misoCharCount } from "../data/secrets.ts";
 	.ask-miso-input:disabled {
 		border-style: dashed;
 		cursor: not-allowed;
+	}
+
+	.ask-miso-suggestions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	.ask-miso-chip {
+		padding: 4px 8px;
+		border: 2px solid var(--ink);
+		border-radius: 0;
+		appearance: none;
+		-webkit-appearance: none;
+		background: var(--cream);
+		color: var(--ink);
+		font: inherit;
+		font-size: 16px;
+		line-height: 1.15;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.ask-miso-chip:focus-visible {
+		outline: 3px solid var(--ink);
+		outline-offset: 2px;
+	}
+
+	@media (hover: hover) {
+		.ask-miso-chip:not(:disabled):hover {
+			background: var(--ink);
+			color: var(--cream);
+		}
+	}
+
+	.ask-miso-chip:disabled {
+		border-style: dashed;
+		cursor: not-allowed;
+	}
+
+	.ask-miso[data-waiting] .ask-miso-chip {
+		border-style: solid;
+		cursor: wait;
 	}
 
 	.ask-miso-row {

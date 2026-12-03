@@ -107,6 +107,21 @@ function stripJsonCodeFence(raw: string): string {
   return match ? match[1].trim() : trimmed;
 }
 
+/** Defensively strips stray markdown formatting so Miso's speech bubble always renders clean plain text. */
+export function stripMarkdown(text: string): string {
+  return text
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/__([^_]+)__/g, "$1")
+    .replace(/(^|[^\w*])\*([^*]+)\*(?=[^\w*]|$)/g, "$1$2")
+    .replace(/(^|[^\w_])_([^_]+)_(?=[^\w_]|$)/g, "$1$2")
+    .replace(/^[ \t]*#{1,6}[ \t]+/gm, "")
+    .replace(/^[ \t]*[-*•][ \t]+/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function clampAnswer(text: string, maxChars: number = MISO_MAX_ANSWER_CHARS): string {
   if (text.length <= maxChars) return text;
   const slice = text.slice(0, maxChars - 1);
@@ -146,7 +161,7 @@ export function parseGeminiReply(rawText: string): MisoHandlerReply | null {
   const record = parsed as Record<string, unknown>;
   if (typeof record.answer !== "string") return null;
 
-  const trimmedAnswer = record.answer.trim();
+  const trimmedAnswer = stripMarkdown(record.answer);
   if (trimmedAnswer.length === 0) return null;
 
   const answer = clampAnswer(trimmedAnswer);

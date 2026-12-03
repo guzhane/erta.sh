@@ -1047,6 +1047,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const misoTreats = misoPanel?.querySelector<HTMLElement>("[data-miso-treats]") ?? null;
   const misoLockedNote = misoPanel?.querySelector<HTMLElement>("[data-miso-locked-note]") ?? null;
   const misoSubmit = misoPanel?.querySelector<HTMLButtonElement>("[data-miso-submit]") ?? null;
+  const misoSuggestions = misoPanel ? [...misoPanel.querySelectorAll<HTMLButtonElement>("[data-miso-suggestion]")] : [];
   let misoBusy = false;
   let misoAbort: AbortController | null = null;
 
@@ -1059,6 +1060,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       misoInput.readOnly = misoBusy;
     }
     if (misoSubmit) misoSubmit.disabled = locked || misoBusy;
+    for (const chip of misoSuggestions) chip.disabled = locked || misoBusy;
     if (misoTreats) {
       const shown = misoBusy ? Math.max(0, available(treatState) - 1) : available(treatState);
       misoTreats.textContent = misoTreatsLeft(shown);
@@ -1188,6 +1190,17 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   });
 
   misoInput?.addEventListener("input", updateMisoCount);
+  for (const chip of misoSuggestions) {
+    chip.addEventListener("click", () => {
+      if (misoBusy || !misoInput || misoInput.disabled) return;
+      const suggestion = chip.dataset.misoSuggestion ?? "";
+      if (!suggestion) return;
+      misoInput.value = suggestion.slice(0, miso.maxLength);
+      updateMisoCount();
+      misoInput.focus();
+      misoInput.setSelectionRange(misoInput.value.length, misoInput.value.length);
+    });
+  }
   misoInput?.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.isComposing && !misoBusy) {
       event.preventDefault();

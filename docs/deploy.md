@@ -12,7 +12,7 @@ Reference: [Workers static assets](https://developers.cloudflare.com/workers/sta
 | `pnpm run deploy:staging` | `pnpm build`, then `wrangler deploy --env staging`: deploys to the isolated `erta-sh-staging` Worker        |
 | `pnpm preview:cf`         | `pnpm build`, then `wrangler dev`: serves the build and `/api/miso` locally with local D1                   |
 | `pnpm miso:questions`     | Queries the last 50 anonymous rows in the remote `erta-sh-miso` D1 database                                 |
-| `pnpm miso:eval`          | Runs the 22-question Ask Miso evaluation suite against Gemini (uses `GOOGLE_AI_STUDIO_API_KEY` from `.env`) |
+| `pnpm miso:eval`          | Runs the 23-question Ask Miso evaluation suite against Gemini (uses `GOOGLE_AI_STUDIO_API_KEY` from `.env`) |
 
 Wrangler runs through `pnpm dlx wrangler@4.169.1` instead of a devDependency. Wrangler pulls in `workerd` and `esbuild`, which added about 880 lines to `pnpm-lock.yaml`, native binaries to every CI install and build-script prompts, for a tool used a few times a year. Bump the pinned version in `package.json` when you want a newer one.
 

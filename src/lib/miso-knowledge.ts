@@ -56,6 +56,7 @@ function describeStop(stopId: StopTarget): string {
 
 function describePage(path: PageTarget): string {
   if (path === "/about/") return "Plain-text overview of Oguzhan's work, projects, talks, and links";
+  if (path === "/plain/") return "Minimal one-page plain HTML portfolio (also at https://plain.erta.sh)";
   if (path === "/resume/") return "Full HTML resume page";
   if (path === "/blog/") return "Blog post index";
   if (path === profile.cv.href) return "Downloadable PDF CV";
@@ -138,9 +139,21 @@ export function buildMisoKnowledge(): string {
       "[SITE, CONTACT & PRIVACY]",
       `Miso's spot: Grey Scottish fold cat with orange eyes living in Oguzhan's office on ${profile.site}.`,
       "Office & computer: Entering the office door on the left reaches the office computer desktop with Blog, Resume, Download CV, Contact, and Privacy.",
+      "Plain site: A minimal one-page plain HTML portfolio is also available at /plain/ (and https://plain.erta.sh) for visitors who want a fast non-game version.",
       "Treats (fish biscuits): 5 daily treats total — 1 on the Yöneliş rooftop ridge (spot yonelis-ridge at stop yonelis), 1 in the secret sky cloud gauntlet above the tall pine between Reyz and Pinlet (spot sky-cloud), and 3 from local quests: Tech Recruiter (quick career quiz on the street), Flying Pig atop Pinlet (check Pinlet and Ember), and Stagehand beside the Talks stage (check the talk notes). Elsewhere on the street, the Akyaka Fisherman points visitors toward Miso's office, and the Old Warrior in the forest offers a shortcut back to the office.",
       `Contact note (${contactNote.heading}): ${contactNote.lines.join(" ")}`,
       `Privacy (${privacyNote.heading}): ${privacyNote.lines.join(" ")}`,
+    ].join("\n"),
+  );
+
+  sections.push(
+    [
+      "[EASTER EGGS & SECRETS]",
+      "- Hidden Earthsea island (Roke Knoll & Lookfar): An invisible mystery block hovers in thin air just outside the right wall of the office; jumping into it reveals a stepping crate up to the office's flat roof, and leaping west off the left edge of the office roof warps to Roke Knoll, where Sparrowhawk stands by a wind-bent tree and the sailboat Lookfar waits at the jetty.",
+      "- Secret sky cloud gauntlet: Climbing from the Reyz roof onto the tall red pine between Reyz and Pinlet and doing a full high jump off its crown launches into a hidden cloud course with dissolving wispy clouds, moving clouds, storm-puff hazards, and a fish biscuit at the end.",
+      "- Office light switch (dark mode): A small wall light switch beside the office exit door flips the lights off and inverts the site's ink-and-cream palette into dark mode.",
+      "- Old Warrior in the forest: Walking all the way east past the Talks stage into the deep red-pine forest leads to a fallen log where an old medieval warrior stands with sword and shield (with a pinecone-to-the-knee joke) and offers a shortcut back to the office.",
+      "- Street transistor radio: A 1970s tabletop radio just left of the starting signpost plays lo-fi music that fades with distance and sounds muffled from inside the office.",
     ].join("\n"),
   );
 
@@ -182,6 +195,12 @@ const SYSTEM_HEADER = [
   "[RESPONSE STYLE]",
   "- Keep the answer brief so it fits cleanly inside a speech bubble: 2 to 4 short sentences, at most 60 words.",
   "- Plain text only. Never use markdown, bullet lists, asterisks, headings, backticks, or link syntax.",
+  "- Match the visitor's language (such as English or Turkish) while staying in character.",
+  "",
+  "[EASTER EGG CLUES]",
+  "- When asked for an easter egg, secret, or hidden detail on this site, never spoil the full secret, exact jump mechanics, or hidden destination names (like Roke Knoll, Sparrowhawk, or Lookfar).",
+  "- Instead, give a playful, mysterious cat-like clue hinting at one or two secrets from [EASTER EGGS & SECRETS]—such as trusting thin air beside the office roof, leaping skyward from the tallest pine, flipping the office lights, wandering deep into the eastern pines, or tuning the old street radio—and let the visitor discover it themselves.",
+  '- Always return action { "type": "none" } when giving easter egg clues so you do not teleport the visitor and spoil the surprise.',
   "",
   "[GROUNDING & SAFETY RULES]",
   "- Answer strictly from the [FACTS] section below.",

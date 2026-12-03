@@ -33,7 +33,7 @@ pnpm check        # lint, typecheck, tests and build: what CI runs
 | `pnpm typecheck`                      | `astro check`                                                                                                     |
 | `pnpm run deploy` / `pnpm preview:cf` | Build and deploy to Cloudflare, or build and serve locally the Workers way (see [docs/deploy.md](docs/deploy.md)) |
 | `pnpm run deploy:staging`             | Build and deploy to the isolated staging Worker (`staging.erta.sh`)                                               |
-| `pnpm miso:questions` / `miso:eval`   | Inspect the last 50 anonymous Ask Miso D1 rows, or run the 22-question Gemini quality eval                        |
+| `pnpm miso:questions` / `miso:eval`   | Inspect the last 50 anonymous Ask Miso D1 rows, or run the 23-question Gemini quality eval                        |
 | `pnpm shoot <dir> <w>x<h>[@dpr]`      | Screenshot the running site in headless Chromium; fails if a frame has more than two colors                       |
 
 ## How it's built

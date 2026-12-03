@@ -165,6 +165,32 @@ test("buildMisoSystemInstruction covers persona, safety rules, profile, jobs, pr
     assert.ok(instruction.includes(treatHint), `expected treat hint "${treatHint}" in system instruction`);
   }
 
+  // Easter eggs knowledge and mysterious-clue rule.
+  assert.ok(instruction.includes("[EASTER EGGS & SECRETS]"));
+  assert.ok(instruction.includes("[EASTER EGG CLUES]"));
+  for (const easterEggFact of [
+    "Roke Knoll",
+    "Sparrowhawk",
+    "Lookfar",
+    "invisible mystery block",
+    "tall red pine",
+    "wall light switch",
+    "pinecone-to-the-knee",
+    "transistor radio",
+  ]) {
+    assert.ok(instruction.includes(easterEggFact), `expected easter egg fact "${easterEggFact}" in system instruction`);
+  }
+  assert.match(instruction, /mysterious/i);
+  assert.match(instruction, /never spoil/i);
+  assert.match(instruction, /match the visitor's language/i);
+  assert.ok(instruction.includes("Turkish"));
+  assert.ok(instruction.includes("/plain/"));
+  assert.ok(instruction.includes("plain.erta.sh"));
+  assert.deepEqual(sanitizeMisoAction({ type: "open_page", target: "/plain" }), {
+    type: "open_page",
+    target: "/plain/",
+  });
+
   // Non-draft blog posts.
   assert.ok(misoPosts.length >= 2);
   for (const post of misoPosts) {
