@@ -1,16 +1,23 @@
 #!/usr/bin/env node
-// Prints an anonymous gameplay report from the telemetry `events` table in D1. Read-only.
+// Prints an anonymous gameplay report (or writes a local HTML visualization) from the telemetry `events` table in D1. Read-only.
 //
-//   pnpm analytics                    last 30 days, production D1 (erta-sh-miso)
-//   pnpm analytics --days 7           last 7 days
-//   pnpm analytics:staging            staging D1 (erta-sh-miso-staging)
-//   node scripts/analytics.mjs --local   local D1 (wrangler dev state)
+//   pnpm analytics                         last 30 days, production D1 (erta-sh-miso)
+//   pnpm analytics --days 7                last 7 days
+//   pnpm analytics:html                    local HTML visualization, opened in your browser
+//   pnpm analytics --html --no-open        write local HTML report without opening a browser
+//   pnpm analytics --out report.html       write local HTML report to a specific path
+//   pnpm analytics:staging                 staging D1 (erta-sh-miso-staging)
+//   node scripts/analytics.mjs --local     local D1 (wrangler dev state)
 //
 // Queries run through `pnpm dlx wrangler@4.169.1 d1 execute`, the same way `miso:questions` does. Every query is one
 // statement in a single call, and the SQL only ever contains the cutoff date we computed ourselves.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { STREET_ZONES } from "../src/lib/telemetry-schema.ts";
+import { buildHtmlReport, buildTextReport, TARGET_EVENT_TYPES } from "../src/lib/analytics-report.ts";
 
 const WRANGLER = "wrangler@4.169.1";
 const PRODUCTION_DB = "erta-sh-miso";
@@ -19,47 +26,20 @@ const DEFAULT_DAYS = 30;
 const DAY_MS = 86_400_000;
 const MAX_BUFFER = 64 * 1024 * 1024;
 
-// Known values, shown in this order even when a visit count is zero, so the funnels read left to right.
-const SCENES = ["office", "sky", "roke"];
-const TREATS = ["yonelis-ridge", "reyz-roof", "quest-recruiter", "quest-pig", "quest-stagehand"];
-const QUEST_MILESTONES = [
-  "fisherman",
-  "recruiter_start",
-  "recruiter_wrong",
-  "recruiter_right",
-  "pig",
-  "stagehand",
-  "warrior_shortcut",
-  "sparrowhawk",
-  "lookfar",
-];
-const RADIO_STATES = ["on", "off"];
-const MISO_STEPS = ["wake_empty", "wake_treats", "open_dialog", "ask_sent", "action_click"];
-const TARGET_EVENT_TYPES = [
-  "zone_reached",
-  "scene_enter",
-  "desktop_open",
-  "treat_found",
-  "quest_event",
-  "radio_toggle",
-  "stop_open",
-  "desktop_window",
-  "desktop_blog_post",
-  "desktop_link",
-  "miso_event",
-];
-
-const USAGE = `Usage: pnpm analytics [--days <N>] [--staging] [--local]
+const USAGE = `Usage: pnpm analytics [--days <N>] [--staging] [--local] [--html] [--out <path>] [--no-open]
 
 Anonymous gameplay report from the D1 "events" table. Read-only.
 
 Options:
-  --days <N>   Look back N days (positive integer, default ${DEFAULT_DAYS})
-  --staging    Read ${STAGING_DB} instead of ${PRODUCTION_DB}
-  --local      Read the local D1 database instead of the remote one
-  -h, --help   Show this help and exit
+  --days <N>     Look back N days (positive integer, default ${DEFAULT_DAYS})
+  --staging      Read ${STAGING_DB} instead of ${PRODUCTION_DB}
+  --local        Read the local D1 database instead of the remote one
+  --html         Generate a self-contained local HTML visualization and open it
+  --out <path>   Write the HTML visualization to <path> (implies --html)
+  --no-open      Write the HTML file without opening a browser
+  -h, --help     Show this help and exit
 
-Shortcuts: pnpm analytics:staging
+Shortcuts: pnpm analytics:html, pnpm analytics:staging
 `;
 
 class UsageError extends Error {}
@@ -71,6 +51,9 @@ function parseOptions(argv) {
       days: { type: "string" },
       staging: { type: "boolean" },
       local: { type: "boolean" },
+      html: { type: "boolean" },
+      out: { type: "string" },
+      "no-open": { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
     strict: true,
@@ -79,11 +62,18 @@ function parseOptions(argv) {
   if (values.help) return { help: true };
   const raw = values.days ?? String(DEFAULT_DAYS);
   if (!/^[1-9]\d*$/.test(raw)) throw new UsageError(`--days must be a positive integer, got "${raw}".`);
+  if (values.out !== undefined && values.out.trim() === "") {
+    throw new UsageError("--out must be a non-empty file path.");
+  }
+  const html = Boolean(values.html || values.out);
   return {
     help: false,
     days: Number(raw),
     database: values.staging ? STAGING_DB : PRODUCTION_DB,
     local: Boolean(values.local),
+    html,
+    out: values.out ? resolve(values.out) : null,
+    open: html && !values["no-open"],
   };
 }
 
@@ -101,6 +91,8 @@ function buildStatements(since) {
     `SELECT json_extract(meta, '$.input') AS value, COUNT(DISTINCT visit_id) AS visits FROM events WHERE ${inWindow} AND event_type = 'session_start' GROUP BY value`,
     `SELECT event_type, COUNT(DISTINCT visit_id) AS visits FROM events WHERE ${inWindow} GROUP BY event_type`,
     `SELECT event_type, target, COUNT(DISTINCT visit_id) AS visits FROM events WHERE ${inWindow} AND event_type IN (${targetTypes}) GROUP BY event_type, target`,
+    `SELECT substr(received_at, 1, 10) AS day, COUNT(DISTINCT visit_id) AS visits, COUNT(*) AS events FROM events WHERE ${inWindow} GROUP BY day ORDER BY day ASC`,
+    `SELECT COUNT(*) AS sessions, ROUND(AVG(CAST(json_extract(meta, '$.duration_s') AS REAL)), 1) AS avg_duration_s, MAX(CAST(json_extract(meta, '$.duration_s') AS INTEGER)) AS max_duration_s, ROUND(AVG(CAST(json_extract(meta, '$.max_x') AS REAL)), 0) AS avg_max_x, ROUND(AVG(CAST(json_extract(meta, '$.treats_found') AS REAL)), 2) AS avg_treats FROM events WHERE ${inWindow} AND event_type = 'session_end'`,
   ];
 }
 
@@ -128,106 +120,25 @@ function runQueries({ database, local }, statements) {
   return parseWranglerJson(stdout, statements.length);
 }
 
-// ---- Pure aggregation and formatting ----
+function defaultHtmlPath({ database, local, days }) {
+  const suffix = local ? "local" : database;
+  return join(tmpdir(), `erta-sh-analytics-${suffix}-${days}d.html`);
+}
 
-/** Turns rows of { event_type, target, visits } into a Map of event type to (target to visits). */
-function groupByTarget(rows) {
-  const byType = new Map();
-  for (const { event_type: type, target, visits } of rows) {
-    if (!byType.has(type)) byType.set(type, new Map());
-    byType.get(type).set(target ?? "", visits);
+function openInBrowser(filePath) {
+  const [command, args] =
+    process.platform === "darwin"
+      ? ["open", [filePath]]
+      : process.platform === "win32"
+        ? ["cmd", ["/c", "start", "", filePath]]
+        : ["xdg-open", [filePath]];
+  try {
+    const child = spawn(command, args, { detached: true, stdio: "ignore" });
+    child.on("error", () => {});
+    child.unref();
+  } catch {
+    /* headless or missing opener; the printed file path is still clickable */
   }
-  return byType;
-}
-
-function byVisitsDesc(a, b) {
-  return b.visits - a.visits || a.label.localeCompare(b.label);
-}
-
-/** Rows for `order` first (zero if unseen), then any other seen targets, most visits first. */
-function ordered(counts = new Map(), order = []) {
-  const known = order.map((label) => ({ label, visits: counts.get(label) ?? 0 }));
-  const extra = [...counts]
-    .filter(([label]) => !order.includes(label))
-    .map(([label, visits]) => ({ label: label || "(no target)", visits }))
-    .sort(byVisitsDesc);
-  return [...known, ...extra];
-}
-
-/** Turns a list of { value, visits } rows into a Map, dropping the null rows that old or unknown events produce. */
-function countMap(rows) {
-  return new Map(rows.filter((row) => row.value !== null).map((row) => [row.value, row.visits]));
-}
-
-function percent(visits, total) {
-  if (total === 0) return "0.0%";
-  return `${((visits / total) * 100).toFixed(1)}%`;
-}
-
-const formatCount = (value) => value.toLocaleString("en-US");
-
-/** Formats rows as aligned lines: label, count, and share of `total` visits. */
-function formatRows(rows, total, indent = "  ") {
-  if (rows.length === 0) return [`${indent}none yet`];
-  const labelWidth = Math.max(...rows.map((row) => row.label.length));
-  const countWidth = Math.max(...rows.map((row) => formatCount(row.visits).length));
-  return rows.map(
-    (row) =>
-      `${indent}${row.label.padEnd(labelWidth)}  ${formatCount(row.visits).padStart(countWidth)}  ${percent(row.visits, total).padStart(6)}`,
-  );
-}
-
-function section(title, lines) {
-  return [title, ...lines, ""];
-}
-
-function subsection(title, rows, total) {
-  return [`  ${title}`, ...formatRows(rows, total, "    ")];
-}
-
-function buildReport({ days, database, local, since, now }, [overviewRows, viewportRows, inputRows, typeRows, targetRows]) {
-  const overview = overviewRows[0] ?? { visits: 0, events: 0 };
-  const total = overview.visits;
-  if (total === 0) return [`No telemetry events in the last ${days} ${days === 1 ? "day" : "days"}.`];
-
-  const typeTotals = new Map(typeRows.map((row) => [row.event_type, row.visits]));
-  const targets = groupByTarget(targetRows);
-  const seen = (type, order) => ordered(targets.get(type), order);
-  const visitsOf = (type) => typeTotals.get(type) ?? 0;
-
-  const lines = [
-    `erta.sh gameplay telemetry, last ${days} ${days === 1 ? "day" : "days"}`,
-    `Database  ${database} (${local ? "local" : "remote"})`,
-    `Window    ${since.slice(0, 10)} to ${now.toISOString().slice(0, 10)} (UTC)`,
-    "",
-    ...section("Overview", [
-      `  Visits                 ${formatCount(total)}`,
-      `  Events                 ${formatCount(overview.events)}`,
-      ...formatRows([{ label: "Visits that moved", visits: visitsOf("first_move") }], total),
-      "  Device (viewport)",
-      ...formatRows(ordered(countMap(viewportRows), ["desktop", "mobile"]), total, "    "),
-      "  Input",
-      ...formatRows(ordered(countMap(inputRows), ["keyboard", "touch"]), total, "    "),
-    ]),
-    ...section("Exploration funnel (% of visits)", [
-      ...subsection("Street zones", seen("zone_reached", STREET_ZONES), total),
-      ...subsection("Scenes", seen("scene_enter", SCENES), total),
-      ...subsection("Computer desktop", [{ label: "opened", visits: visitsOf("desktop_open") }], total),
-    ]),
-    ...section("Secrets and quests (% of visits)", [
-      ...subsection("Treats found", seen("treat_found", TREATS), total),
-      ...subsection("Quest milestones", seen("quest_event", QUEST_MILESTONES), total),
-      ...subsection("Street radio", seen("radio_toggle", RADIO_STATES), total),
-    ]),
-    ...section("Portfolio engagement and Miso (% of visits)", [
-      ...subsection("Stop panels opened", seen("stop_open", []), total),
-      ...subsection("Desktop windows", seen("desktop_window", []), total),
-      ...subsection("Blog posts", seen("desktop_blog_post", []), total),
-      ...subsection("Links", seen("desktop_link", []), total),
-      ...subsection("Miso funnel", seen("miso_event", MISO_STEPS), total),
-    ]),
-  ];
-  return lines;
 }
 
 function main(argv) {
@@ -249,7 +160,17 @@ function main(argv) {
   const since = new Date(now.getTime() - options.days * DAY_MS).toISOString();
   try {
     const results = runQueries(options, buildStatements(since));
-    for (const line of buildReport({ ...options, since, now }, results)) console.log(line);
+    const context = { ...options, since, now };
+    if (options.html) {
+      const outputPath = options.out ?? defaultHtmlPath(options);
+      mkdirSync(dirname(outputPath), { recursive: true });
+      writeFileSync(outputPath, buildHtmlReport(context, results), "utf8");
+      console.log(`Analytics report written to ${outputPath}`);
+      console.log(pathToFileURL(outputPath).href);
+      if (options.open) openInBrowser(outputPath);
+      return;
+    }
+    for (const line of buildTextReport(context, results)) console.log(line);
   } catch (error) {
     const detail = error.stderr ? String(error.stderr).trim() : error.message;
     console.error(`analytics: ${detail}`);

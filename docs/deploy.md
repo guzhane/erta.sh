@@ -6,15 +6,16 @@ Reference: [Workers static assets](https://developers.cloudflare.com/workers/sta
 
 ## Scripts
 
-| Command                   | What it does                                                                                                                                                           |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm run deploy`         | `pnpm build`, then `wrangler deploy`: deploys `worker/index.ts` and `dist/` to the `erta-sh` Worker                                                                    |
-| `pnpm run deploy:staging` | `pnpm build`, then `wrangler deploy --env staging`: deploys to the isolated `erta-sh-staging` Worker                                                                   |
-| `pnpm preview:cf`         | `pnpm build`, then `wrangler dev`: serves the build and `/api/miso` locally with local D1                                                                              |
-| `pnpm miso:questions`     | Queries the last 50 anonymous rows in the remote `erta-sh-miso` D1 database                                                                                            |
-| `pnpm miso:eval`          | Runs the 23-question Ask Miso evaluation suite against Gemini (uses `GOOGLE_AI_STUDIO_API_KEY` from `.env`)                                                            |
-| `pnpm analytics`          | Prints the anonymous gameplay report (last 30 days) from the remote `erta-sh-miso` D1 `events` table. Flags: `--days <N>`, `--staging`, `--local`, `--help`. Read-only |
-| `pnpm analytics:staging`  | The same report for the staging database, `erta-sh-miso-staging`                                                                                                       |
+| Command                   | What it does                                                                                                                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm run deploy`         | `pnpm build`, then `wrangler deploy`: deploys `worker/index.ts` and `dist/` to the `erta-sh` Worker                                                                                                           |
+| `pnpm run deploy:staging` | `pnpm build`, then `wrangler deploy --env staging`: deploys to the isolated `erta-sh-staging` Worker                                                                                                          |
+| `pnpm preview:cf`         | `pnpm build`, then `wrangler dev`: serves the build and `/api/miso` locally with local D1                                                                                                                     |
+| `pnpm miso:questions`     | Queries the last 50 anonymous rows in the remote `erta-sh-miso` D1 database                                                                                                                                   |
+| `pnpm miso:eval`          | Runs the 23-question Ask Miso evaluation suite against Gemini (uses `GOOGLE_AI_STUDIO_API_KEY` from `.env`)                                                                                                   |
+| `pnpm analytics`          | Prints the anonymous gameplay report (last 30 days) from the remote `erta-sh-miso` D1 `events` table. Flags: `--days <N>`, `--staging`, `--local`, `--html`, `--out <path>`, `--no-open`, `--help`. Read-only |
+| `pnpm analytics:html`     | Generates a self-contained local HTML visualization of the gameplay report and opens it in your browser                                                                                                       |
+| `pnpm analytics:staging`  | The same report for the staging database, `erta-sh-miso-staging`                                                                                                                                              |
 
 Wrangler runs through `pnpm dlx wrangler@4.169.1` instead of a devDependency. Wrangler pulls in `workerd` and `esbuild`, which added about 880 lines to `pnpm-lock.yaml`, native binaries to every CI install and build-script prompts, for a tool used a few times a year. Bump the pinned version in `package.json` when you want a newer one.
 
@@ -105,7 +106,7 @@ The game sends anonymous milestones (stops opened, zones and scenes reached, tre
 - **Rate limit (`TELEMETRY_RATE_LIMIT`):** Workers Rate Limiting binding allowing `30` requests per `60` seconds per `CF-Connecting-IP` (`429` with `Retry-After: 60`). Namespace `1003` in production, `1004` in staging.
 - **Validation:** bodies over 4 KB (`413`), more than 32 events per batch, unknown event types, and invalid targets or meta (`400`) are rejected. Targets are short slugs, and meta is capped at 8 keys and 256 bytes.
 - **Retention:** the same `0 3 * * *` cron that prunes Miso rows deletes `events` rows older than 90 days.
-- **Reading it:** `pnpm analytics` (or `pnpm analytics --days 7`, `pnpm analytics --local`) and `pnpm analytics:staging`. The report reads the database only.
+- **Reading it:** `pnpm analytics` (or `pnpm analytics --days 7`, `pnpm analytics --local`), `pnpm analytics:html` (or `pnpm analytics --html --out report.html --no-open` for a self-contained local HTML visualization), and `pnpm analytics:staging`. The report reads the database only.
 - **Not sent from development:** the client turns telemetry off on `localhost`, in automated browsers, and with the screenshot query parameters (`x=`, `y=`, `miso=mock`), so `pnpm shoot` runs leave no rows.
 
 ## Deliberately not done
