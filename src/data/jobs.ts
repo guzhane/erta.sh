@@ -35,7 +35,7 @@ export const jobs: Job[] = [
     url: "https://atolye15.com",
     points: [
       "Led a full redesign of the shared UI library for 5 microfrontends: a 3-month plan, shipped in under 2.",
-      "Led 4 engineers on 8-9 modules of a business-process platform, and built Redkit for shared error states.",
+      "Guided frontend delivery across 8–9 modules of a business-process platform, and built Redkit for shared error states.",
       "Solo-built Kemisan's cloud SCADA telemetry dashboard and shipped it to production in under 3 weeks.",
       "Set up agile workflows and code reviews, mentored engineers, and wrote the shared packages' docs.",
     ],
