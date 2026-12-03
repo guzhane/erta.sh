@@ -198,6 +198,16 @@ directly to `ASSETS.fetch`. For `POST /api/miso`, the Worker enforces:
   cookie or visitor identifier) via `ctx.waitUntil`, with a daily `0 3 * * *` cron pruning rows older than 90 days.
   See `docs/deploy.md` for D1 setup, secrets, staging and the launch checklist.
 
+### Anonymous gameplay telemetry
+
+`src/game/telemetry.ts` records what a visit reaches: stops opened, street zones and scenes, treats and quest milestones, the
+radio, desktop windows and links, and Miso steps. Each page load gets a random `visit_id` (kept in memory, not in a cookie or
+storage). Events are batched (up to 32 per request) and sent with `navigator.sendBeacon` to `POST /api/events`. The batch format
+and its limits live in `src/lib/telemetry-schema.ts`, which the client and `worker/handler.ts` both import. Targets are short
+slugs the schema checks, and no IP, cookie or device identifier is stored. `worker/telemetry-db.ts` inserts the rows into the
+`events` table (`migrations/0002_telemetry_events.sql`, in the Miso D1 database), and the daily cron prunes rows older than 90
+days. `pnpm analytics` reads the table into a terminal report. Kill switch, rate limit and migration steps are in `docs/deploy.md`.
+
 ## Normal pages
 
 `/about`, `/blog`, `/blog/<slug>`, `/resume` and the 404 are ordinary pages, not part of the game. Posts are MDX files in

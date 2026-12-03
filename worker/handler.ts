@@ -2,15 +2,26 @@
 // Injectable dependencies (`env`, `deps`) keep every branch testable offline in `node --test`.
 
 import { MISO_MAX_QUESTION_LENGTH, miso } from "../src/data/secrets.ts";
+import {
+  parseTelemetryBatch,
+  TELEMETRY_ENDPOINT_PATH,
+  TELEMETRY_MAX_BODY_BYTES,
+  type TelemetryBatch,
+} from "../src/lib/telemetry-schema.ts";
 import { countQuestionsToday, logQuestion, type MisoQuestionLogEntry, parseDailyCap } from "./db.ts";
 import { askGemini, resolveGeminiModel } from "./gemini.ts";
+import { insertTelemetryEvents, type TelemetryEventRow } from "./telemetry-db.ts";
 import type { D1DatabaseBinding, WorkerDeps, WorkerEnv, WorkerExecutionContext } from "./types.ts";
 
 export const MISO_ENDPOINT_PATH = "/api/miso";
 export const MISO_MAX_BODY_BYTES = 2048;
 export const MISO_RATE_LIMIT_RETRY_SECONDS = "60";
+export const TELEMETRY_RATE_LIMIT_RETRY_SECONDS = "60";
 export const PLAIN_HOSTS = new Set(["plain.erta.sh", "plain.staging.erta.sh"]);
 export const STAGING_HOSTS = new Set(["staging.erta.sh", "plain.staging.erta.sh"]);
+
+// `navigator.sendBeacon` may send either type, so both are accepted for telemetry.
+const TELEMETRY_MEDIA_TYPES = new Set<string>(["application/json", "text/plain"]);
 
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
@@ -108,6 +119,12 @@ function isJsonContentType(header: string | null): boolean {
   return mediaType === "application/json";
 }
 
+function isTelemetryContentType(header: string | null): boolean {
+  if (!header) return false;
+  const mediaType = header.split(";", 1)[0]?.trim().toLowerCase();
+  return mediaType !== undefined && TELEMETRY_MEDIA_TYPES.has(mediaType);
+}
+
 function parseContentLength(header: string | null): number | null | "invalid" {
   if (header === null) return null;
   const trimmed = header.trim();
@@ -196,6 +213,104 @@ function scheduleLog(db: D1DatabaseBinding, entry: MisoQuestionLogEntry, ctx?: W
     return Promise.resolve();
   }
   return writePromise;
+}
+
+function scheduleTelemetryInsert(db: D1DatabaseBinding, rows: TelemetryEventRow[], ctx?: WorkerExecutionContext): Promise<void> {
+  const writePromise = insertTelemetryEvents(db, rows).catch((error) => {
+    logWorkerError("telemetry_d1_write_error", error);
+  });
+  if (ctx) {
+    ctx.waitUntil(writePromise);
+    return Promise.resolve();
+  }
+  return writePromise;
+}
+
+function toTelemetryRows(batch: TelemetryBatch, receivedAt: string): TelemetryEventRow[] {
+  return batch.events.map((ev) => ({
+    receivedAt,
+    visitId: batch.visitId,
+    eventType: ev.type,
+    target: ev.target ?? null,
+    meta: ev.meta ? JSON.stringify(ev.meta) : null,
+    offsetMs: ev.offsetMs ?? null,
+  }));
+}
+
+async function handleTelemetryRequest(
+  request: Request,
+  env: WorkerEnv,
+  deps: WorkerDeps,
+  ctx?: WorkerExecutionContext,
+): Promise<Response> {
+  if (request.method !== "POST") {
+    return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "POST" });
+  }
+
+  if (!isAllowedOrigin(request.headers.get("Origin"), request.url)) {
+    return jsonResponse({ error: "Origin not allowed" }, 403);
+  }
+
+  // Silent 204 when disabled so clients never log console errors for the kill switch.
+  if (env.ANALYTICS_ENABLED !== "true") {
+    return new Response(null, {
+      status: 204,
+      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+    });
+  }
+
+  if (!isTelemetryContentType(request.headers.get("Content-Type"))) {
+    return jsonResponse({ error: "Content-Type must be application/json or text/plain" }, 415);
+  }
+
+  const contentLength = parseContentLength(request.headers.get("Content-Length"));
+  if (contentLength === "invalid") {
+    return jsonResponse({ error: "Invalid Content-Length header" }, 400);
+  }
+  if (contentLength !== null && contentLength > TELEMETRY_MAX_BODY_BYTES) {
+    return jsonResponse({ error: "Request body too large" }, 413);
+  }
+
+  const bodyResult = await readBodyWithinLimit(request, TELEMETRY_MAX_BODY_BYTES);
+  if (!bodyResult.ok) {
+    if (bodyResult.reason === "too_large") {
+      return jsonResponse({ error: "Request body too large" }, 413);
+    }
+    return jsonResponse({ error: "Request body must be valid UTF-8 JSON" }, 400);
+  }
+
+  const parsed = parseTelemetryBatch(bodyResult.text);
+  if (!parsed.ok) {
+    return jsonResponse({ error: parsed.error }, 400);
+  }
+
+  if (env.TELEMETRY_RATE_LIMIT) {
+    let allowed = false;
+    try {
+      const outcome = await env.TELEMETRY_RATE_LIMIT.limit({ key: rateLimitKey(request) });
+      allowed = outcome.success;
+    } catch (error) {
+      logWorkerError("telemetry_rate_limit_error", error);
+      return jsonResponse({ error: "Telemetry unavailable" }, 503);
+    }
+
+    if (!allowed) {
+      return jsonResponse({ error: "Too many requests" }, 429, {
+        "Retry-After": TELEMETRY_RATE_LIMIT_RETRY_SECONDS,
+      });
+    }
+  }
+
+  const db = env.MISO_DB;
+  if (!db) {
+    logWorkerError("telemetry_d1_missing");
+    return jsonResponse({ error: "Telemetry unavailable" }, 503);
+  }
+
+  const receivedAt = (deps.now ?? (() => new Date()))().toISOString();
+  await scheduleTelemetryInsert(db, toTelemetryRows(parsed.batch, receivedAt), ctx);
+
+  return jsonResponse({ ok: true }, 202);
 }
 
 async function handleMisoRequest(
@@ -346,6 +461,10 @@ export async function handleRequest(
 
   if (pathname === MISO_ENDPOINT_PATH) {
     return handleMisoRequest(request, env, deps, ctx);
+  }
+
+  if (pathname === TELEMETRY_ENDPOINT_PATH) {
+    return handleTelemetryRequest(request, env, deps, ctx);
   }
 
   if (isApiPath(pathname)) {
