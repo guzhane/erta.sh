@@ -36,7 +36,6 @@ export const jobs: Job[] = [
     points: [
       "Led a full redesign of the shared UI library for 5 microfrontends: a 3-month plan, shipped in under 2.",
       "Guided frontend delivery across 8–9 modules of a business-process platform, and built Redkit for shared error states.",
-      "Solo-built Kemisan's cloud SCADA telemetry dashboard and shipped it to production in under 3 weeks.",
       "Set up agile workflows and code reviews, mentored engineers, and wrote the shared packages' docs.",
     ],
   },
@@ -47,9 +46,10 @@ export const jobs: Job[] = [
     dates: "Oct 2026 – Present",
     url: "https://reyz.ai",
     points: [
-      "Sole engineer on Reyz Wrapped: an agent skill that reads local transcripts, plus a Cloudflare Workers web app.",
+      "Distilling an open LLM into IBM's Granite embedding model for Guard, so prompts are labelled on the device.",
+      "Built Reyz Wrapped: an agent skill that reads local transcripts, plus a Cloudflare Workers web app.",
       "Driving the Vitals frontend (AI adoption, proficiency and spend analytics) to production.",
-      "Designed and built the reyz.ai marketing site solo, with interactive previews and custom shaders.",
+      "Designed and built the reyz.ai marketing site, with interactive previews and custom shaders.",
     ],
   },
 ];
