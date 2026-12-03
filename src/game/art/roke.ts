@@ -25,59 +25,70 @@ export const LOOKFAR_PROMPT_H = 56;
 
 const MAGE_PALETTE: Record<string, string> = {
   K: INK,
-  c: P.cloakMid,
-  l: P.cloakLit,
-  s: P.skyHorizon, // face
-  w: P.woodLit, // yew staff highlight
-  b: P.woodMid, // yew staff & belt
-  g: P.flowerGold, // glowing staff rune
-  h: P.cloudLit, // rune core
+  c: P.cloakMid, // traveler's cloak shadow
+  l: P.cloakLit, // traveler's cloak lit shoulder & collar
+  s: P.woodLit, // warm copper-brown Earthsea skin
+  r: P.skyHorizon, // pale cheek scar & warm highlight
+  m: P.woodMid, // belt, shadow & yew staff midtone
+  d: P.woodDark, // dark hair, boots & yew staff shadow
+  w: P.woodLit, // yew staff lit edge
+  t: P.stoneLit, // light linen tunic
+  u: P.stoneShade, // silver temple streak, trousers & tunic shade
+  g: P.flowerGold, // glowing staff rune & cloak clasp
+  h: P.cloudLit, // mage-light core
 };
 
 const mirrorRows = (rows: readonly string[]): string[] => rows.map((row) => [...row].reverse().join(""));
 
-// Detailed cloaked mage (20x32) facing left toward the sea, holding a yew staff with a softly glowing gold rune.
-const MAGE_RIGHT: string[] = [
-  ".................h..",
-  "................hgh.",
-  ".................w..",
-  "......KKKKK......w..",
-  ".....KlllllK.....b..",
-  "....KllKKKllK....w..",
-  "....KlKsssKKK....b..",
-  "....KlKssKssK....w..",
-  "....KlKsssssK....b..",
-  ".....KKssssK.....w..",
-  "......KKKKK......b..",
-  ".....KlllllK.....w..",
-  "....KllcccllK....b..",
-  "...KllcccccllK...w..",
-  "...KllccccccllK..b..",
-  "..KllccccccccllK.w..",
-  "..KllccclcccccclKw..",
-  "..KllccclcccccclKb..",
-  "..KllccclcccccclK...",
-  "..KllccclbbbbbbK.w..",
-  "..KllccclccccccK.b..",
-  "..KllccclccccccK.w..",
-  ".KllcccclccccccK.b..",
-  ".KllcccclccccccK.w..",
-  ".KllcccclccccccK.b..",
-  ".KllcccclccccccK.w..",
-  ".KllcccclccccccK.b..",
-  ".KllccccllcccccK.w..",
-  ".Kllccc..ccccccK.b..",
-  "..Kllcc..cccccK..w..",
-  "..KbbK....KbbK...b..",
-  ".KKKKK...KKKKK...b..",
+// Sparrowhawk (Ged), Archmage of Roke (24x37), facing left toward the sea and Lookfar:
+// bare-headed with wind-swept dark hair, bronze skin with his cheek scar, an open high-collared
+// indigo traveler's cloak billowing in the sea breeze over a belted tunic and boots, gripping a
+// tall yew staff topped with softly glowing mage-light.
+const MAGE_REST: string[] = [
+  "..h.....................",
+  ".hgh....................",
+  ".wgd....................",
+  ".Kmd.....KKKKK..........",
+  "..wd...KKdddddKK........",
+  "..wd..KdddddddddKK......",
+  "..wd..KddKddduudddK.....",
+  "..wd..KsssddduddddKK....",
+  "..wd..KKKssssdddddK.....",
+  "..wd..KsKsssmssddKK.....",
+  "..wd.KsssssrssdddK......",
+  "..wd..KssmssssKddK......",
+  "..wd...KssssmKKdK.......",
+  "..wd....KKKKKllKK.......",
+  "..wd...KKlgKclllK.......",
+  "..wd..KlllKclllccK......",
+  "..wd.KllcKtcllccccK.....",
+  ".KssKllKtttcllccccK.....",
+  ".KssKKKttttcllcccccK....",
+  "..wd..KttttcllcccccK....",
+  "..wd..KttttcllccccccK...",
+  "..wd..KtttKcllccccccK...",
+  "..wd..KmgmmcllcccccccK..",
+  "..wd..KddddcllcccccccK..",
+  "..wd..KtttuKllcccccccK..",
+  "..wd..KtttuKllccclccccK.",
+  "..wd..KuuuuKllccclccccK.",
+  "..wd..KKKKKKllccclccccK.",
+  "..wd...KuuKuuKccclccccK.",
+  "..wd...KuuKuuKccclccccK.",
+  "..wd...KuuK.KuKccclccK..",
+  "..wd...KuuK.KuKcccccK...",
+  "..wd..KdmK...KdmKccK....",
+  "..wd..KddK...KddKKK.....",
+  "..wd..KddK...KddK.......",
+  "..wd.KdddK..KdddK.......",
+  "..KK.KKKKK..KKKKK.......",
 ];
 
-const MAGE_REST: string[] = mirrorRows(MAGE_RIGHT);
-const MAGE_BLINK: string[] = mirrorRows(MAGE_RIGHT.map((row, i) => (i === 7 ? "....KlKsssssK....w.." : row)));
+const MAGE_BLINK: string[] = MAGE_REST.map((row, i) => (i === 9 ? "..wd..KsssssmssddKK....." : row));
 
 export const MAGE_W = MAGE_REST[0].length;
 export const MAGE_H = MAGE_REST.length;
-export const MAGE_ANCHOR = MAGE_W - 1 - 8;
+export const MAGE_ANCHOR = 11;
 
 /** World-space bounding box of Sparrowhawk, for speech-bubble collision avoidance. */
 export function sparrowhawkBox(groundY: number = ROKE_GROUND_Y) {
