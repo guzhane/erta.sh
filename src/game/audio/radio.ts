@@ -14,7 +14,20 @@ export type RadioSynth = {
 };
 
 const LOOKAHEAD_MS = 50;
-const SCHEDULE_AHEAD_SEC = 0.16;
+const SCHEDULE_AHEAD_SEC = 0.25;
+
+function disconnectOnEnd(source: AudioScheduledSourceNode, nodes: readonly AudioNode[]) {
+  source.onended = () => {
+    source.onended = null;
+    for (const node of nodes) {
+      try {
+        node.disconnect();
+      } catch {
+        // Ignore already-disconnected nodes.
+      }
+    }
+  };
+}
 
 function createHissBuffer(ctx: AudioContext, seconds = 1.5): AudioBuffer {
   const len = Math.max(1, Math.floor(ctx.sampleRate * seconds));
@@ -158,6 +171,7 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
   let stepIndex = 0;
   let nextStepTime = 0;
   let hissSource: AudioBufferSourceNode | null = null;
+  let hissFilter: BiquadFilterNode | null = null;
   let hissGain: GainNode | null = null;
   let lastLeadFreq: number | null = null;
   let lastLeadEndTime = Number.NEGATIVE_INFINITY;
@@ -183,16 +197,20 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
     gain.connect(musicSum);
     src.start(now);
     hissSource = src;
+    hissFilter = filter;
     hissGain = gain;
   }
 
   function stopHiss() {
-    if (!hissSource || !hissGain) return;
+    if (!hissSource || !hissFilter || !hissGain) return;
     const now = ctx.currentTime;
     const src = hissSource;
+    const filter = hissFilter;
     const gain = hissGain;
     hissSource = null;
+    hissFilter = null;
     hissGain = null;
+    disconnectOnEnd(src, [src, filter, gain]);
     gain.gain.cancelScheduledValues(now);
     gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
     gain.gain.linearRampToValueAtTime(0.0001, now + 0.08);
@@ -218,7 +236,7 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
     const release = Math.min(cfg.lead.release, durSec * 0.45);
     env.gain.setValueAtTime(0.0001, time);
     env.gain.linearRampToValueAtTime(Math.max(0.0002, peak), time + attack);
-    env.gain.setValueAtTime(Math.max(0.0002, peak * 0.88), Math.max(time + attack, time + durSec - release));
+    env.gain.linearRampToValueAtTime(Math.max(0.0002, peak * 0.88), Math.max(time + attack, time + durSec - release));
     env.gain.exponentialRampToValueAtTime(0.0001, time + durSec + 0.05);
 
     const vibOsc = ctx.createOscillator();
@@ -228,6 +246,7 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
     vibDepth.gain.linearRampToValueAtTime(cfg.lead.vibratoCents, time + Math.min(cfg.lead.vibratoBloom, durSec * 0.6));
     vibOsc.connect(vibDepth);
 
+    const nodes: AudioNode[] = [voiceFilter, env, vibOsc, vibDepth];
     const stopAt = time + durSec + 0.08;
     const drawbars: readonly [number, number][] = [
       [0.5, cfg.lead.drawbars.sub],
@@ -250,6 +269,7 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
       barGain.connect(voiceFilter);
       osc.start(time);
       osc.stop(stopAt);
+      nodes.push(osc, barGain);
     }
 
     if (cfg.lead.analogBlend > 0) {
@@ -266,16 +286,19 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
       sawGain.connect(voiceFilter);
       saw.start(time);
       saw.stop(stopAt);
+      nodes.push(saw, sawGain);
     }
 
     voiceFilter.connect(env);
     env.connect(melodicBus);
 
+    disconnectOnEnd(vibOsc, nodes);
     vibOsc.start(time);
     vibOsc.stop(stopAt);
   }
 
   function playChord(notes: readonly string[], time: number, durSec: number) {
+    if (notes.length === 0) return;
     const padFilter = ctx.createBiquadFilter();
     padFilter.type = "lowpass";
     padFilter.frequency.setValueAtTime(cfg.pad.filterHz, time);
@@ -286,12 +309,14 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
     const release = Math.min(cfg.pad.release, durSec * 0.4);
     env.gain.setValueAtTime(0.0001, time);
     env.gain.linearRampToValueAtTime(Math.max(0.0002, peak), time + attack);
-    env.gain.setValueAtTime(Math.max(0.0002, peak * 0.85), Math.max(time + attack, time + durSec - release));
+    env.gain.linearRampToValueAtTime(Math.max(0.0002, peak * 0.85), Math.max(time + attack, time + durSec - release));
     env.gain.exponentialRampToValueAtTime(0.0001, time + durSec + 0.06);
 
     padFilter.connect(env);
     env.connect(melodicBus);
 
+    const nodes: AudioNode[] = [padFilter, env];
+    let lastOsc: OscillatorNode | null = null;
     const halfDetune = cfg.pad.detuneCents / 2;
     const stopAt = time + durSec + 0.08;
     for (const note of notes) {
@@ -307,22 +332,21 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
         osc.connect(padFilter);
         osc.start(time);
         osc.stop(stopAt);
+        nodes.push(osc);
+        lastOsc = osc;
       }
     }
+    if (lastOsc) disconnectOnEnd(lastOsc, nodes);
   }
 
   function playBass(freq: number, time: number, durSec: number) {
-    const filter = ctx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(cfg.bass.filterHz, time);
-
     const env = ctx.createGain();
     const peak = cfg.bass.gain;
     const attack = Math.min(cfg.bass.attack, durSec * 0.3);
     const release = Math.min(cfg.bass.release, durSec * 0.4);
     env.gain.setValueAtTime(0.0001, time);
     env.gain.linearRampToValueAtTime(Math.max(0.0002, peak), time + attack);
-    env.gain.setValueAtTime(Math.max(0.0002, peak * 0.82), Math.max(time + attack, time + durSec - release));
+    env.gain.linearRampToValueAtTime(Math.max(0.0002, peak * 0.82), Math.max(time + attack, time + durSec - release));
     env.gain.exponentialRampToValueAtTime(0.0001, time + durSec + 0.05);
 
     const sine = ctx.createOscillator();
@@ -331,11 +355,14 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
     sine.detune.setValueAtTime(cfg.fx.detuneCents, time);
     sine.connect(env);
 
+    const nodes: AudioNode[] = [env, sine];
     const stopAt = time + durSec + 0.07;
-    sine.start(time);
-    sine.stop(stopAt);
 
     if (cfg.bass.warmth > 0) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(cfg.bass.filterHz, time);
+
       const tri = ctx.createOscillator();
       tri.type = "triangle";
       tri.frequency.setValueAtTime(freq, time);
@@ -347,9 +374,13 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
       filter.connect(env);
       tri.start(time);
       tri.stop(stopAt);
+      nodes.push(filter, tri, triGain);
     }
 
     env.connect(warbleBus);
+    disconnectOnEnd(sine, nodes);
+    sine.start(time);
+    sine.stop(stopAt);
   }
 
   function playRhythm(hit: RhythmHit, time: number) {
@@ -375,6 +406,7 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
       osc.connect(filter);
       filter.connect(env);
       env.connect(musicSum);
+      disconnectOnEnd(osc, [osc, filter, env]);
       osc.start(time);
       osc.stop(time + 0.23);
 
@@ -390,6 +422,7 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
 
       click.connect(clickEnv);
       clickEnv.connect(musicSum);
+      disconnectOnEnd(click, [click, clickEnv]);
       click.start(time);
       click.stop(time + 0.035);
       return;
@@ -412,6 +445,7 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
       src.connect(band);
       band.connect(noiseEnv);
       noiseEnv.connect(musicSum);
+      disconnectOnEnd(src, [src, band, noiseEnv]);
       src.start(time);
       src.stop(time + 0.15);
 
@@ -427,6 +461,7 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
 
       body.connect(bodyEnv);
       bodyEnv.connect(musicSum);
+      disconnectOnEnd(body, [body, bodyEnv]);
       body.start(time);
       body.stop(time + 0.085);
       return;
@@ -452,6 +487,7 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
       hp.connect(lp);
       lp.connect(env);
       env.connect(musicSum);
+      disconnectOnEnd(src, [src, hp, lp, env]);
       src.start(time);
       src.stop(time + 0.065);
       return;
@@ -469,6 +505,7 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
 
     osc.connect(env);
     env.connect(musicSum);
+    disconnectOnEnd(osc, [osc, env]);
     osc.start(time);
     osc.stop(time + 0.045);
   }
@@ -490,8 +527,8 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
 
   function pump() {
     if (!running || paused) return;
-    if (nextStepTime < ctx.currentTime - 0.5) {
-      nextStepTime = ctx.currentTime + 0.05;
+    if (nextStepTime < ctx.currentTime) {
+      nextStepTime = ctx.currentTime + 0.04;
     }
     const horizon = ctx.currentTime + SCHEDULE_AHEAD_SEC;
     while (nextStepTime < horizon) {
@@ -557,6 +594,9 @@ export function createRadioSynth(ctx: AudioContext, dest: AudioNode): RadioSynth
       const clampedGain = Math.min(1, Math.max(0, mix.gain));
       const clampedHz = Math.min(20000, Math.max(80, mix.filterHz));
       const clampedPan = Math.min(1, Math.max(-1, mix.pan));
+      spatialGain.gain.cancelScheduledValues(now);
+      lowpass.frequency.cancelScheduledValues(now);
+      panner?.pan.cancelScheduledValues(now);
       if (immediate) {
         spatialGain.gain.setValueAtTime(clampedGain, now);
         lowpass.frequency.setValueAtTime(clampedHz, now);

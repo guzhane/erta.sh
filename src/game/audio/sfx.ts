@@ -40,6 +40,19 @@ function createNoiseBuffer(ctx: AudioContext, seconds = 0.5): AudioBuffer {
   return buffer;
 }
 
+function disconnectOnEnd(source: AudioScheduledSourceNode, nodes: readonly AudioNode[]) {
+  source.onended = () => {
+    source.onended = null;
+    for (const node of nodes) {
+      try {
+        node.disconnect();
+      } catch {
+        // Ignore already-disconnected nodes.
+      }
+    }
+  };
+}
+
 /** Creates a procedural SFX synthesizer bound to `ctx` and outputting into `dest`. */
 export function createSfx(ctx: AudioContext, dest: AudioNode): SfxPlayer {
   const noise = createNoiseBuffer(ctx);
@@ -64,16 +77,19 @@ export function createSfx(ctx: AudioContext, dest: AudioNode): SfxPlayer {
     gain.gain.linearRampToValueAtTime(Math.max(0.0002, peakGain), start + Math.min(attack, dur * 0.4));
     gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
 
+    const nodes: AudioNode[] = [osc, gain];
     if (filterHz !== undefined) {
       const filter = ctx.createBiquadFilter();
       filter.type = "lowpass";
       filter.frequency.setValueAtTime(filterHz, start);
       osc.connect(filter);
       filter.connect(gain);
+      nodes.push(filter);
     } else {
       osc.connect(gain);
     }
     gain.connect(dest);
+    disconnectOnEnd(osc, nodes);
     osc.start(start);
     osc.stop(start + dur + 0.015);
   }
@@ -103,6 +119,7 @@ export function createSfx(ctx: AudioContext, dest: AudioNode): SfxPlayer {
     src.connect(filter);
     filter.connect(gain);
     gain.connect(dest);
+    disconnectOnEnd(src, [src, filter, gain]);
     src.start(start);
     src.stop(start + dur + 0.015);
   }
@@ -202,6 +219,7 @@ export function createSfx(ctx: AudioContext, dest: AudioNode): SfxPlayer {
 
       osc.connect(gain);
       gain.connect(dest);
+      disconnectOnEnd(osc, [osc, gain]);
       osc.start(now);
       osc.stop(now + 0.17);
     },
