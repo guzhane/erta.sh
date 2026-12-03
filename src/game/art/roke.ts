@@ -14,6 +14,12 @@ type Ctx = CanvasRenderingContext2D;
 
 /** Sea horizon y in world pixels. */
 export const ROKE_HORIZON_Y = 158;
+/** World-x origin of the cached static mountain island canvas. */
+export const ROKE_MOUNTAIN_LEFT = -24;
+/** Height of the cached static mountain island canvas above the horizon. */
+export const ROKE_MOUNTAIN_H = 52;
+/** World-x origin of the cached static knoll/tree/jetty canvas. */
+export const ROKE_WORLD_LEFT = 80;
 /** Height of Lookfar's mast & sail above the ground line, so the E prompt floats cleanly above it. */
 export const LOOKFAR_PROMPT_H = 56;
 
@@ -159,26 +165,97 @@ function drawCumulus(ctx: Ctx, baseX: number, baseY: number, lobes: readonly [nu
   }
 }
 
-/** Builds the luminous golden-hour Ghibli sky with a soft sun and towering cumulus clouds. */
-export function createRokeSky(W: number, H: number, artY: number): HTMLCanvasElement {
-  const { canvas, ctx } = createCanvas(W, H);
-  const horizonY = Math.min(H, artY + ROKE_HORIZON_Y);
+const rgbCache = new Map<string, readonly [number, number, number]>();
 
-  // Smooth Bayer-dithered sky gradient from deep cerulean zenith to warm golden-cream horizon.
+function hexRgb(hex: string): readonly [number, number, number] {
+  const cached = rgbCache.get(hex);
+  if (cached) return cached;
+  const n = Number.parseInt(hex.slice(1), 16);
+  const rgb: readonly [number, number, number] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  rgbCache.set(hex, rgb);
+  return rgb;
+}
+
+/** Builds the static golden-hour Ghibli sky, sun, towering cumulus clouds, and dithered Archipelago sea. */
+export function createRokeBackdrop(W: number, H: number, artY: number): HTMLCanvasElement {
+  const { canvas, ctx } = createCanvas(W, H);
+  const horizonY = Math.min(H, Math.max(0, artY + ROKE_HORIZON_Y));
+
+  // Paint both the sky and sea Bayer-dithered gradients directly into ImageData (one blit instead of W*H fillRects).
+  const img = ctx.createImageData(W, H);
+  const data = img.data;
+  const skyZenith = hexRgb(P.skyZenith);
+  const skyMid = hexRgb(P.skyMid);
+  const skyLow = hexRgb(P.skyLow);
+  const skyHorizon = hexRgb(P.skyHorizon);
+  const seaDeep = hexRgb(P.seaDeep);
+  const seaMid = hexRgb(P.seaMid);
+  const seaShallow = hexRgb(P.seaShallow);
+
   for (let y = 0; y < horizonY; y++) {
     const t = y / Math.max(1, horizonY);
+    const rowOff = y * W * 4;
+    let colorA: readonly [number, number, number];
+    let colorB: readonly [number, number, number];
+    let tone: number;
+    if (t < 0.28) {
+      colorA = skyZenith;
+      colorB = skyMid;
+      tone = Math.round((t / 0.28) * 16);
+    } else if (t < 0.68) {
+      colorA = skyMid;
+      colorB = skyLow;
+      tone = Math.round(((t - 0.28) / 0.4) * 16);
+    } else {
+      colorA = skyLow;
+      colorB = skyHorizon;
+      tone = Math.round(((t - 0.68) / 0.32) * 16);
+    }
     for (let x = 0; x < W; x++) {
-      let color: string;
-      if (t < 0.28) {
-        color = ditherColor(x, y, P.skyZenith, P.skyMid, Math.round((t / 0.28) * 16));
-      } else if (t < 0.68) {
-        color = ditherColor(x, y, P.skyMid, P.skyLow, Math.round(((t - 0.28) / 0.4) * 16));
-      } else {
-        color = ditherColor(x, y, P.skyLow, P.skyHorizon, Math.round(((t - 0.68) / 0.32) * 16));
-      }
-      rect(ctx, color, x, y, 1, 1);
+      const rgb = inked(x, y, tone) ? colorB : colorA;
+      const idx = rowOff + x * 4;
+      data[idx] = rgb[0];
+      data[idx + 1] = rgb[1];
+      data[idx + 2] = rgb[2];
+      data[idx + 3] = 255;
     }
   }
+
+  const seaH = Math.max(0, H - horizonY);
+  for (let dy = 0; dy < seaH; dy++) {
+    const y = horizonY + dy;
+    const depth = dy / Math.max(1, seaH);
+    const rowOff = y * W * 4;
+    let colorA: readonly [number, number, number];
+    let colorB: readonly [number, number, number];
+    let tone: number;
+    if (dy === 0) {
+      colorA = seaDeep;
+      colorB = seaDeep;
+      tone = 0;
+    } else if (depth < 0.34) {
+      colorA = seaDeep;
+      colorB = seaMid;
+      tone = Math.round((depth / 0.34) * 16);
+    } else if (depth < 0.72) {
+      colorA = seaMid;
+      colorB = seaShallow;
+      tone = Math.round(((depth - 0.34) / 0.38) * 16);
+    } else {
+      colorA = seaShallow;
+      colorB = seaShallow;
+      tone = 0;
+    }
+    for (let x = 0; x < W; x++) {
+      const rgb = tone > 0 && inked(x, y, tone) ? colorB : colorA;
+      const idx = rowOff + x * 4;
+      data[idx] = rgb[0];
+      data[idx + 1] = rgb[1];
+      data[idx + 2] = rgb[2];
+      data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
 
   // Soft golden afternoon sun hanging above the western sea (left).
   const sunX = Math.round(W * 0.18);
@@ -400,16 +477,18 @@ function drawDetailedMountain(
   }
 }
 
-/** Draws the distant Archipelago islands and the shimmering, multi-layered Ghibli sea. */
-export function drawRokeSea(ctx: Ctx, offsetX: number, artY: number, W: number, H: number, time: number, reducedMotion: boolean) {
-  const horizonY = artY + ROKE_HORIZON_Y;
+/** Bakes the static distant Archipelago islands and Mount Gont once in world coordinates. */
+export function createRokeMountains(): HTMLCanvasElement {
+  const mountainW = 134 + 52 + 1 - ROKE_MOUNTAIN_LEFT; // 211 px, covering [-24 .. 186]
+  const { canvas, ctx } = createCanvas(mountainW, ROKE_MOUNTAIN_H);
+  const horizonY = ROKE_MOUNTAIN_H;
 
   // Far misty archipelago range (atmospheric peaks & saddles receding behind the cumulus clouds).
   drawDetailedMountain(
     ctx,
-    offsetX + 134,
+    134 - ROKE_MOUNTAIN_LEFT,
     horizonY,
-    W,
+    mountainW,
     [
       [-52, 0],
       [-40, 8],
@@ -444,9 +523,9 @@ export function drawRokeSea(ctx: Ctx, offsetX: number, artY: number, W: number, 
   // forested foothills, sea cliffs, and a thin wisp of cloud curling across its waist).
   drawDetailedMountain(
     ctx,
-    offsetX + 36,
+    36 - ROKE_MOUNTAIN_LEFT,
     horizonY,
-    W,
+    mountainW,
     [
       [-60, 0],
       [-48, 12],
@@ -484,6 +563,21 @@ export function drawRokeSea(ctx: Ctx, offsetX: number, artY: number, W: number, 
     },
   );
 
+  return canvas;
+}
+
+/** Draws only the animated elements over the baked backdrop & mountains (mist wisp, distant sail, sun-path shimmer, wave glints). */
+export function drawRokeSeaMotion(
+  ctx: Ctx,
+  offsetX: number,
+  artY: number,
+  W: number,
+  H: number,
+  time: number,
+  reducedMotion: boolean,
+) {
+  const horizonY = artY + ROKE_HORIZON_Y;
+
   // Delicate Miyazaki mist wisp curling lazily across the mountain's middle saddle.
   const wispX = offsetX + 28 + (reducedMotion ? 0 : Math.round(Math.sin(time * 0.25) * 2));
   const wispY = horizonY - 14;
@@ -501,26 +595,6 @@ export function drawRokeSea(ctx: Ctx, offsetX: number, artY: number, W: number, 
     rect(ctx, P.cloudLit, farSailX, horizonY - 4, 1, 3);
     rect(ctx, P.cloudLit, farSailX + 1, horizonY - 3, 1, 2);
     rect(ctx, P.isleNear, farSailX - 1, horizonY - 1, 4, 1);
-  }
-
-  // Layered cerulean-to-turquoise Archipelago sea extending to the bottom and across widescreen edges.
-  const seaH = Math.max(0, H - horizonY);
-  for (let dy = 0; dy < seaH; dy++) {
-    const py = horizonY + dy;
-    const depth = dy / Math.max(1, seaH);
-    for (let px = 0; px < W; px++) {
-      let color: string;
-      if (dy === 0) {
-        color = P.seaDeep;
-      } else if (depth < 0.34) {
-        color = ditherColor(px, py, P.seaDeep, P.seaMid, Math.round((depth / 0.34) * 16));
-      } else if (depth < 0.72) {
-        color = ditherColor(px, py, P.seaMid, P.seaShallow, Math.round(((depth - 0.34) / 0.38) * 16));
-      } else {
-        color = P.seaShallow;
-      }
-      rect(ctx, color, px, py, 1, 1);
-    }
   }
 
   // Shimmering golden-cream sun-path on the water beneath the afternoon sun.
@@ -686,16 +760,19 @@ function drawKnollAndShore(ctx: Ctx, offsetX: number, groundY: number, W: number
 
     // Deep earth & verdant grassy cliff face beneath the walking line.
     const belowH = Math.max(0, H - groundY - 3);
-    for (let dy = 0; dy < belowH; dy++) {
+    const ditherRows = Math.min(18, belowH);
+    for (let dy = 0; dy < ditherRows; dy++) {
       const py = groundY + 3 + dy;
       for (let px = landLeft; px < W; px++) {
         let color: string;
         if (dy < 4) color = ditherColor(px, py, P.grassMid, P.grassDeep, 10);
         else if (dy < 10) color = ditherColor(px, py, P.grassDeep, P.woodMid, Math.round(((dy - 4) / 6) * 16));
-        else if (dy < 18) color = ditherColor(px, py, P.woodMid, P.woodDark, Math.round(((dy - 10) / 8) * 16));
-        else color = P.woodDark;
+        else color = ditherColor(px, py, P.woodMid, P.woodDark, Math.round(((dy - 10) / 8) * 16));
         rect(ctx, color, px, py, 1, 1);
       }
+    }
+    if (belowH > ditherRows) {
+      rect(ctx, P.woodDark, landLeft, groundY + 3 + ditherRows, W - landLeft, belowH - ditherRows);
     }
 
     // Rocky coastal bank dropping into foaming turquoise water at the shore edge.
@@ -784,12 +861,18 @@ function drawJetty(ctx: Ctx, offsetX: number, groundY: number, H: number) {
   rect(ctx, P.woodLit, bx, groundY - 8, 4, 1);
 }
 
-/** Draws the baked static midground layer (knoll, wildflowers, wind-bent tree, jetty). */
-export function createRokeWorld(W: number, H: number, offsetX: number, groundY: number): HTMLCanvasElement {
-  const { canvas, ctx } = createCanvas(W, H);
-  drawKnollAndShore(ctx, offsetX, groundY, W, H);
-  drawWindTree(ctx, offsetX + ROKE_TREE_X, groundY);
-  drawJetty(ctx, offsetX, groundY, H);
+/**
+ * Draws the baked static midground layer (knoll, wildflowers, wind-bent tree, jetty) in world coordinates
+ * starting at ROKE_WORLD_LEFT, so panning on narrow viewports never rebuilds it.
+ */
+export function createRokeWorld(W: number, H: number, groundY: number): HTMLCanvasElement {
+  const worldRight = Math.max(ROKE_W, Math.ceil((W + ROKE_W) / 2) + 2);
+  const canvasW = worldRight - ROKE_WORLD_LEFT;
+  const origin = -ROKE_WORLD_LEFT;
+  const { canvas, ctx } = createCanvas(canvasW, H);
+  drawKnollAndShore(ctx, origin, groundY, canvasW, H);
+  drawWindTree(ctx, origin + ROKE_TREE_X, groundY);
+  drawJetty(ctx, origin, groundY, H);
   return canvas;
 }
 
