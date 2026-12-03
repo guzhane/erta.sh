@@ -2,12 +2,23 @@
 import { getCollection } from "astro:content";
 import { profile } from "../../data/profile.ts";
 import Plain from "../../layouts/Plain.astro";
+import { jsonLd } from "../../lib/jsonLd.ts";
 import { formatDate, isoDate, newestFirst } from "../../lib/posts.ts";
+import { blogIndexJsonLd } from "../../lib/seo.ts";
 
 const posts = newestFirst(await getCollection("blog"));
+const structuredData = blogIndexJsonLd(
+  posts.map((post) => ({
+    id: post.id,
+    title: post.data.title,
+    summary: post.data.summary,
+    publishedAt: post.data.publishedAt,
+  })),
+);
 ---
 
-<Plain title={`Writing · ${profile.name}`} description={`Writing by ${profile.name}.`}>
+<Plain title={`Writing · ${profile.name}`} description={profile.descriptions.blog}>
+  <script slot="head" type="application/ld+json" set:html={jsonLd(structuredData)} />
   <nav slot="top-left" class="top-nav-links" aria-label="Breadcrumb">
     <a href="/plain/">&larr; {profile.name}</a>
   </nav>

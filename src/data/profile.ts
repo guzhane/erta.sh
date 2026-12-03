@@ -15,6 +15,7 @@ export const profile = {
   descriptions: {
     home: `${name}, ${title} in Istanbul. His portfolio is a two-color pixel-art platformer: walk past his work, projects and talks, then visit the office.`,
     plain: `${name}, ${title} in Istanbul. Plain one-page portfolio with work history, projects, talks and writing.`,
+    blog: `Writing by ${name}: notes on software engineering, AI tools, web development, and side projects.`,
   },
   email: "oguzhan@erta.sh",
   site: "https://erta.sh",

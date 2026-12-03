@@ -7,15 +7,19 @@ import { profile } from "../data/profile.ts";
 import { projects } from "../data/projects.ts";
 import { talks } from "../data/talks.ts";
 import Plain from "../layouts/Plain.astro";
+import { jsonLd } from "../lib/jsonLd.ts";
 import { formatDate, isoDate, newestFirst } from "../lib/posts.ts";
 import { jobsNewestFirst } from "../lib/resume.ts";
+import { plainJsonLd } from "../lib/seo.ts";
 
 const posts = newestFirst(await getCollection("blog"));
 const orderedJobs = jobsNewestFirst(jobs);
-const title = `${profile.name} · ${profile.title}`;
+const title = `${profile.name} · Plain Portfolio`;
+const structuredData = plainJsonLd();
 ---
 
 <Plain title={title} description={profile.descriptions.plain}>
+  <script slot="head" type="application/ld+json" set:html={jsonLd(structuredData)} />
   <section class="intro" aria-label="Introduction">
     <h1>{profile.name}</h1>
     <p class="subtitle">{profile.title} &middot; {profile.location}</p>

@@ -176,6 +176,7 @@ async function readJson(response: Response): Promise<Record<string, unknown>> {
   assert.equal(response.headers.get("Content-Type"), "application/json; charset=utf-8");
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.equal(response.headers.get("X-Robots-Tag"), "noindex");
   return (await response.json()) as Record<string, unknown>;
 }
 
@@ -591,13 +592,13 @@ test("non-/api/* paths delegate directly to ASSETS.fetch", async () => {
 });
 
 test("plain subdomain root rewrites to /plain/ while subpaths delegate unchanged", async () => {
-  for (const [input, expected] of [
-    ["https://plain.erta.sh/", "https://plain.erta.sh/plain/"],
-    ["https://plain.erta.sh/index.html", "https://plain.erta.sh/plain/"],
-    ["https://plain.staging.erta.sh/", "https://plain.staging.erta.sh/plain/"],
-    ["https://plain.erta.sh/blog/hello/", "https://plain.erta.sh/blog/hello/"],
-    ["https://plain.erta.sh/blog/", "https://plain.erta.sh/blog/"],
-  ]) {
+  for (const [input, expected, expectNoindex] of [
+    ["https://plain.erta.sh/", "https://plain.erta.sh/plain/", false],
+    ["https://plain.erta.sh/index.html", "https://plain.erta.sh/plain/", false],
+    ["https://plain.staging.erta.sh/", "https://plain.staging.erta.sh/plain/", true],
+    ["https://plain.erta.sh/blog/hello/", "https://plain.erta.sh/blog/hello/", false],
+    ["https://plain.erta.sh/blog/", "https://plain.erta.sh/blog/", false],
+  ] as const) {
     const assetResponse = new Response(`asset:${expected}`, {
       status: 200,
       headers: { "Content-Type": "text/html; charset=utf-8" },
@@ -606,9 +607,29 @@ test("plain subdomain root rewrites to /plain/ while subpaths delegate unchanged
       assetsFetch: async () => assetResponse,
     });
     const res = await handleRequest(new Request(input), env);
-    assert.equal(res, assetResponse);
+    assert.equal(res.status, 200);
+    assert.equal(await res.text(), `asset:${expected}`);
+    assert.equal(res.headers.get("X-Robots-Tag"), expectNoindex ? "noindex, nofollow" : null);
     assert.equal(assetsCalls.length, 1);
     assert.equal(assetsCalls[0].url, expected);
+  }
+});
+
+test("staging hosts disallow crawling via robots.txt and X-Robots-Tag", async () => {
+  for (const host of ["staging.erta.sh", "plain.staging.erta.sh"]) {
+    const { env, assetsCalls } = createTestEnv();
+
+    const robotsRes = await handleRequest(new Request(`https://${host}/robots.txt`), env);
+    assert.equal(robotsRes.status, 200);
+    assert.equal(robotsRes.headers.get("Content-Type"), "text/plain; charset=utf-8");
+    assert.equal(robotsRes.headers.get("X-Robots-Tag"), "noindex, nofollow");
+    assert.equal(await robotsRes.text(), "User-agent: *\nDisallow: /\n");
+    assert.equal(assetsCalls.length, 0);
+
+    const pageRes = await handleRequest(new Request(`https://${host}/blog/`), env);
+    assert.equal(pageRes.status, 200);
+    assert.equal(pageRes.headers.get("X-Robots-Tag"), "noindex, nofollow");
+    assert.equal(assetsCalls.length, 1);
   }
 });
 

@@ -9,7 +9,7 @@ export async function GET(context: APIContext) {
   const site = context.site ?? "https://erta.sh";
   return rss({
     title: profile.name,
-    description: `Writing by ${profile.name}.`,
+    description: profile.descriptions.blog,
     site,
     // The atom namespace is only for <atom:link rel="self">, which tells readers the feed's own address.
     xmlns: { atom: "http://www.w3.org/2005/Atom" },

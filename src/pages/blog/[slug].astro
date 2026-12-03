@@ -2,7 +2,9 @@
 import { getCollection, render } from "astro:content";
 import { profile } from "../../data/profile.ts";
 import Plain from "../../layouts/Plain.astro";
+import { jsonLd } from "../../lib/jsonLd.ts";
 import { formatDate, isoDate } from "../../lib/posts.ts";
+import { blogPostJsonLd } from "../../lib/seo.ts";
 
 export async function getStaticPaths() {
   const posts = await getCollection("blog");
@@ -12,10 +14,15 @@ export async function getStaticPaths() {
 const { post } = Astro.props;
 const { title, summary, publishedAt } = post.data;
 const { Content } = await render(post);
+const structuredData = blogPostJsonLd({ id: post.id, title, summary, publishedAt });
 ---
 
 <Plain title={`${title} · ${profile.name}`} description={summary} ogType="article">
-  <meta slot="head" property="article:published_time" content={publishedAt.toISOString()} />
+  <Fragment slot="head">
+    <meta property="article:published_time" content={publishedAt.toISOString()} />
+    <meta property="article:author" content={profile.name} />
+    <script type="application/ld+json" set:html={jsonLd(structuredData)} />
+  </Fragment>
 
   <nav slot="top-left" class="top-nav-links" aria-label="Breadcrumb">
     <a href="/blog/">&larr; All posts</a>

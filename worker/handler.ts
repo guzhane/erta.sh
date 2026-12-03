@@ -10,11 +10,13 @@ export const MISO_ENDPOINT_PATH = "/api/miso";
 export const MISO_MAX_BODY_BYTES = 2048;
 export const MISO_RATE_LIMIT_RETRY_SECONDS = "60";
 export const PLAIN_HOSTS = new Set(["plain.erta.sh", "plain.staging.erta.sh"]);
+export const STAGING_HOSTS = new Set(["staging.erta.sh", "plain.staging.erta.sh"]);
 
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
+  "X-Robots-Tag": "noindex",
 } as const;
 
 const ALLOWED_ORIGINS = new Set<string>(["https://erta.sh", "https://staging.erta.sh"]);
@@ -84,6 +86,20 @@ function isApiPath(pathname: string): boolean {
 
 function isPlainHost(hostname: string): boolean {
   return PLAIN_HOSTS.has(hostname.toLowerCase());
+}
+
+function isStagingHost(hostname: string): boolean {
+  return STAGING_HOSTS.has(hostname.toLowerCase());
+}
+
+function withNoindexHeader(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set("X-Robots-Tag", "noindex, nofollow");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
 function isJsonContentType(header: string | null): boolean {
@@ -336,11 +352,25 @@ export async function handleRequest(
     return jsonResponse({ error: "Not found" }, 404);
   }
 
+  const staging = isStagingHost(url.hostname);
+  if (staging && pathname === "/robots.txt") {
+    return new Response("User-agent: *\nDisallow: /\n", {
+      status: 200,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
+  }
+
+  let response: Response;
   if (isPlainHost(url.hostname) && (pathname === "/" || pathname === "/index.html")) {
     const rewritten = new URL(url);
     rewritten.pathname = "/plain/";
-    return env.ASSETS.fetch(new Request(rewritten, request));
+    response = await env.ASSETS.fetch(new Request(rewritten, request));
+  } else {
+    response = await env.ASSETS.fetch(request);
   }
 
-  return env.ASSETS.fetch(request);
+  return staging ? withNoindexHeader(response) : response;
 }

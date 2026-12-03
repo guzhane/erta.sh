@@ -73,9 +73,10 @@ test("each page has its own meta description, short enough not to be cut off in 
   }
 });
 
-test("robots.txt points to the sitemap index on the site's own origin", () => {
-  const robots = readFileSync(new URL("../../public/robots.txt", import.meta.url), "utf8");
-  assert.ok(robots.split("\n").includes(`Sitemap: ${profile.site}/sitemap-index.xml`));
+test("robots.txt points to the sitemap index on the site's own origin and disallows /api/", () => {
+  const lines = readFileSync(new URL("../../public/robots.txt", import.meta.url), "utf8").split("\n");
+  assert.ok(lines.includes(`Sitemap: ${profile.site}/sitemap-index.xml`));
+  assert.ok(lines.includes("Disallow: /api/"));
 });
 
 test("treat counter text and screen-reader announcement format counts cleanly", () => {

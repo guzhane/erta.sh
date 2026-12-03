@@ -9,7 +9,6 @@ import RecruiterQuiz from "../components/RecruiterQuiz.astro";
 import SeoHead from "../components/SeoHead.astro";
 import { wanderer } from "../data/forest.ts";
 import { intro, pageIntro } from "../data/intro.ts";
-import { currentJob } from "../data/jobs.ts";
 import { profile } from "../data/profile.ts";
 import { questNpcs } from "../data/quests.ts";
 import { rokeMage } from "../data/roke.ts";
@@ -18,6 +17,7 @@ import { OFFICE_STOPS } from "../game/levels/office.ts";
 import { STOPS } from "../game/levels/outside.ts";
 import { jsonLd } from "../lib/jsonLd.ts";
 import { jobsNewestFirst } from "../lib/resume.ts";
+import { homeJsonLd } from "../lib/seo.ts";
 
 // Doors change scene, bubbles open by themselves, the radio toggles music, the light switch toggles the theme
 // and the computer opens the desktop: only the other stops have panels.
@@ -33,15 +33,7 @@ const groups = [
 ];
 
 const title = `${profile.name} \u00b7 ${profile.title}`;
-const person = {
-  "@context": "https://schema.org",
-  "@type": "Person",
-  name: profile.name,
-  jobTitle: profile.title,
-  url: `${profile.site}/`,
-  sameAs: profile.links.map((link) => link.url),
-  worksFor: { "@type": "Organization", name: currentJob.company, url: currentJob.url },
-};
+const structuredData = homeJsonLd();
 ---
 
 <html lang="en">
@@ -51,7 +43,7 @@ const person = {
 		<meta name="generator" content={Astro.generator} />
 		<SeoHead title={title} description={profile.descriptions.home} />
 		<link rel="alternate" type="application/rss+xml" title={`${profile.name}'s blog`} href="/rss.xml" />
-		<script type="application/ld+json" set:html={jsonLd(person)} />
+		<script type="application/ld+json" set:html={jsonLd(structuredData)} />
 		<script is:inline>document.documentElement.classList.add("js");</script>
 	</head>
 	<body>

@@ -5,8 +5,24 @@ import { fileURLToPath } from "node:url";
 import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
 import { defineConfig } from "astro/config";
-import { syncMisoPosts } from "./scripts/sync-miso-posts.mjs";
+import { collectMisoPosts, syncMisoPosts } from "./scripts/sync-miso-posts.mjs";
 import { checkCsp } from "./src/lib/csp.ts";
+
+const SITE = "https://erta.sh";
+
+/** Builds exact `lastmod` ISO dates for blog posts and `/blog/` from frontmatter so the sitemap never fakes dates. */
+function blogLastmodByUrl() {
+  const posts = collectMisoPosts();
+  /** @type {Map<string, string>} */
+  const map = new Map();
+  for (const post of posts) {
+    map.set(`${SITE}/blog/${post.slug}/`, `${post.date}T00:00:00.000Z`);
+  }
+  if (posts.length > 0) {
+    map.set(`${SITE}/blog/`, `${posts[0].date}T00:00:00.000Z`);
+  }
+  return map;
+}
 
 /**
  * Keeps src/data/miso-posts.ts in sync with src/content/blog/*.mdx before bundling so Miso's facts never drift.
@@ -53,10 +69,22 @@ function cspCheck() {
   };
 }
 
+const sitemapLastmod = blogLastmodByUrl();
+
 // https://astro.build/config
 export default defineConfig({
-  site: "https://erta.sh",
-  integrations: [misoPostsSync(), mdx(), sitemap(), cspCheck()],
+  site: SITE,
+  integrations: [
+    misoPostsSync(),
+    mdx(),
+    sitemap({
+      serialize(item) {
+        const lastmod = sitemapLastmod.get(item.url);
+        return lastmod ? { ...item, lastmod } : item;
+      },
+    }),
+    cspCheck(),
+  ],
   markdown: {
     // Shiki would paint code in many colors. Code blocks are styled in ink and cream by src/styles/page.css.
     syntaxHighlight: false,
