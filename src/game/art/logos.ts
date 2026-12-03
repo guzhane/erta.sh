@@ -1,9 +1,8 @@
-// Company logos redrawn by hand for tiny sign boards (about 7px tall).
+// Company logos redrawn by hand for tiny sign boards (8–9px tall).
 // Real logos turn to mush when shrunk that far, so these follow each brand's shapes instead. The game is two colors,
 // so every key in a logo is drawn in ink.
 
 import { INK } from "../render/palette.ts";
-import { textRows } from "../render/pixel-font.ts";
 
 export type Logo = { rows: string[]; palette: Record<string, string> };
 
@@ -18,30 +17,106 @@ function hcat(parts: string[][], gap = 2): string[] {
   return Array.from({ length: height }, (_, y) => padded.map((p) => p[y]).join(".".repeat(gap)));
 }
 
-const reyzLetters = {
-  R: ["#####.", "##..##", "##..##", "#####.", "##.##.", "##..##", "##..##"],
-  e: [".....", ".....", ".###.", "##.##", "#####", "##...", ".####"],
-  y: [".....", ".....", "##.##", "##.##", ".####", "...##", "####."],
-  z: [".....", ".....", "#####", "..##.", ".##..", "##...", "#####"],
+// Places parts side by side, top-aligned, with a gap between them.
+function hcatTop(parts: string[][], gap = 1): string[] {
+  const height = Math.max(...parts.map((p) => p.length));
+  const padded = parts.map((p) => {
+    const w = p[0].length;
+    return Array.from({ length: height }, (_, y) => p[y] ?? ".".repeat(w));
+  });
+  return Array.from({ length: height }, (_, y) => padded.map((p) => p[y]).join(".".repeat(gap)));
+}
+
+// ---------- Yöneliş: two forward-slanted chevrons nested into bold title-case "Yöneliş" ----------
+const yonelisChevrons = ["##.##...", ".##.##..", "..##.##.", "..##.##.", "...##.##", "..##.##.", ".##.##..", "........"];
+
+const yonelisLetters = {
+  Y: ["##..##", ".##.##", ".##.##", "..###.", "..##..", ".##...", ".##...", "......"],
+  oe: [".#.#.", ".....", ".###.", "##.##", "##.##", "##.##", ".###.", "....."],
+  n: [".....", ".....", "####.", "##.##", "##.##", "##.##", "##.##", "....."],
+  e: [".....", ".....", ".###.", "##.##", "#####", "##...", ".####", "....."],
+  l: ["##", "##", "##", "##", "##", "##", "##", ".."],
+  i: ["##", "..", "##", "##", "##", "##", "##", ".."],
+  s: [".....", ".....", ".####", "##...", ".###.", "...##", "####.", "..#.."],
 };
 
-const atolyeIcon = ["...#...", ".#.#.#.", "#..#..#", "#.....#", "#.....#", ".#...#.", "..###.."];
+// ---------- Atolye15: circular "15" emblem + thin "ATOLYE" + extra-bold "15" ----------
+const atolyeIcon = [
+  "..##.##..",
+  "...#.#...",
+  "#..#.##.#",
+  "#..#..#.#",
+  "#..#..#.#",
+  "#.#...#.#",
+  "#..###..#",
+  ".#.....#.",
+  "..#####..",
+];
 
-const yonelisChevrons = [".......", "##.##..", ".##.##.", "..##.##", ".##.##.", "##.##..", "......."];
+const atolyeLetters = {
+  A: ["..#..", ".#.#.", ".#.#.", "#...#", "#####", "#...#", "#...#"],
+  T: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
+  O: [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+  L: ["#...", "#...", "#...", "#...", "#...", "#...", "####"],
+  Y: ["#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."],
+  E: ["####", "#...", "#...", "###.", "#...", "#...", "####"],
+  one: [".##", "###", ".##", ".##", ".##", ".##", ".##"],
+  five: ["#####", "#####", "##...", "####.", "...##", "##.##", ".###."],
+};
+
+// ---------- Reyz: notched geometric "R" monogram + heavy lowercase "eyz" ----------
+const reyzLetters = {
+  R: ["#####..", "######.", "....###", "..#####", "..##...", "#####..", "##.###.", "##..###", "......."],
+  e: ["......", "......", ".####.", "##..##", "######", "##....", "##..##", ".####.", "......"],
+  y: ["......", "......", "##..##", "##..##", ".##.##", "..###.", "..##..", ".##...", "###..."],
+  z: ["......", "......", "######", "...###", "..###.", ".###..", "###...", "######", "......"],
+};
 
 const ink = (rows: string[], key: string) => rows.map((r) => r.replaceAll("#", key));
 
 export const logos = {
   reyz: {
-    rows: ink(hcat([reyzLetters.R, reyzLetters.e, reyzLetters.y, reyzLetters.z], 1), "k"),
+    rows: ink(hcatTop([reyzLetters.R, reyzLetters.e, reyzLetters.y, reyzLetters.z], 1), "k"),
     palette: { k: INK },
   },
   atolye15: {
-    rows: hcat([ink(atolyeIcon, "p"), textRows("ATÖLYE15", "t")]),
+    rows: hcat(
+      [
+        ink(atolyeIcon, "p"),
+        ink(
+          hcat(
+            [
+              atolyeLetters.A,
+              atolyeLetters.T,
+              atolyeLetters.O,
+              atolyeLetters.L,
+              atolyeLetters.Y,
+              atolyeLetters.E,
+              atolyeLetters.one,
+              atolyeLetters.five,
+            ],
+            1,
+          ),
+          "t",
+        ),
+      ],
+      3,
+    ),
     palette: { p: INK, t: INK },
   },
   yonelis: {
-    rows: hcat([ink(yonelisChevrons, "n"), textRows("YÖNELİŞ", "t")]),
+    rows: hcatTop(
+      [
+        hcatTop([ink(yonelisChevrons, "n"), ink(yonelisLetters.Y, "t")], 0),
+        ink(yonelisLetters.oe, "t"),
+        ink(yonelisLetters.n, "t"),
+        ink(yonelisLetters.e, "t"),
+        ink(yonelisLetters.l, "t"),
+        ink(yonelisLetters.i, "t"),
+        ink(yonelisLetters.s, "t"),
+      ],
+      1,
+    ),
     palette: { n: INK, t: INK },
   },
 } satisfies Record<string, Logo>;

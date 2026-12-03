@@ -179,15 +179,15 @@ function atolye15(ctx: CanvasRenderingContext2D, left: number, top: number) {
   p.box(2, by, AW - 4, AH - by, wall(AW - 4, 1));
   // Big windows either side of the door: glass with a diagonal glint and mullions.
   const glass = (x: number, w: number) => {
-    const y = by + 14;
-    const h = 28;
+    const y = by + 17;
+    const h = 25;
     p.box(x, y, w, h, (i) => (i > x + w - 6 ? 6 : 3));
     for (let k = 0; k < 9; k++) {
       p.dot(x + 4 + k, y + h - 6 - k, CREAM);
       p.dot(x + 5 + k, y + h - 6 - k, CREAM);
     }
     p.fill(x + Math.floor(w / 2), y, 1, h, INK);
-    p.fill(x, y + 16, w, 1, INK);
+    p.fill(x, y + 14, w, 1, INK);
   };
   glass(6, 22);
   glass(56, 22);
@@ -230,7 +230,7 @@ function reyz(ctx: CanvasRenderingContext2D, left: number, top: number) {
   }
   // Fascia with the sign, then the glass ground floor.
   p.fill(3, 31, RW - 6, 1, INK);
-  sign(ctx, p, left, top, "reyz", centered(RW, "reyz"), 34);
+  sign(ctx, p, left, top, "reyz", centered(RW, "reyz"), 33);
   p.fill(3, 49, RW - 6, 1, INK);
   const dx = RW / 2 - 7;
   p.box(dx, RH - 30, 15, 30, 0);
