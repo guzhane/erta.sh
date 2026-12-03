@@ -1,0 +1,331 @@
+/*
+ * Styles for the plain site (/plain/, /blog/, /blog/<slug>/, and 404), used by src/layouts/Plain.astro.
+ * Two colors only: ink and cream (from tokens.css). No grays, opacity, blur or shadows.
+ */
+
+@import "./tokens.css";
+
+:root {
+  --sans: "Inter", system-ui, -apple-system, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--cream);
+  color: var(--ink);
+  overflow-wrap: break-word;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+a:hover {
+  background: var(--ink);
+  color: var(--cream);
+  text-decoration: none;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+strong,
+b {
+  font-weight: 600;
+}
+
+.skip-link {
+  position: fixed;
+  left: 16px;
+  top: -100px;
+  z-index: 10;
+  padding: 6px 12px;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 0.875rem;
+}
+
+.skip-link:focus {
+  top: 16px;
+}
+
+.skip-link::selection {
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.wrap {
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 28px 20px 64px;
+}
+
+.top-note {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 16px;
+  margin-bottom: 36px;
+  font-size: 0.875rem;
+}
+
+.top-note-right {
+  margin-left: auto;
+}
+
+.top-nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.meta,
+time {
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+/* Lists of entries (used on /plain/ and /blog/) */
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.entry + .entry {
+  margin-top: 22px;
+}
+
+.entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin-bottom: 4px;
+}
+
+.entry h2,
+.entry h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.entry > p {
+  margin: 4px 0 0;
+}
+
+/* Blog post prose */
+
+.prose {
+  margin-top: 24px;
+}
+
+.prose h2 {
+  margin: 32px 0 10px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.prose h3 {
+  margin: 24px 0 8px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.prose h4 {
+  margin: 20px 0 6px;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.prose p,
+.prose ul,
+.prose ol,
+.prose blockquote,
+.prose pre,
+.prose figure,
+.prose table {
+  margin: 0 0 1.2em;
+}
+
+.prose ul,
+.prose ol {
+  padding-left: 1.35rem;
+}
+
+.prose li + li {
+  margin-top: 4px;
+}
+
+.prose blockquote {
+  margin-left: 0;
+  padding-left: 16px;
+  border-left: 2px solid var(--ink);
+  font-style: italic;
+}
+
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--ink);
+  margin: 28px 0;
+}
+
+.prose code,
+.prose kbd,
+.prose pre {
+  font-family: var(--mono);
+  font-size: 0.875em;
+}
+
+.prose :not(pre) > code {
+  padding: 0 4px;
+  border: 1px solid var(--ink);
+}
+
+.prose pre {
+  background: var(--ink);
+  color: var(--cream);
+  padding: 14px 16px;
+  overflow-x: auto;
+  line-height: 1.5;
+}
+
+.prose pre code {
+  font-size: inherit;
+}
+
+.prose pre::selection,
+.prose pre ::selection {
+  background: var(--cream);
+  color: var(--ink);
+}
+
+/* Blog images keep their own colors (exempt from two-color rule, docs/art-style.md), framed in ink. */
+.prose img,
+.prose video {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 2px solid var(--ink);
+}
+
+.prose figcaption {
+  font-size: 0.875rem;
+  margin-top: 8px;
+}
+
+.prose table {
+  border-collapse: collapse;
+  width: 100%;
+  display: block;
+  overflow-x: auto;
+}
+
+.prose th,
+.prose td {
+  border: 1px solid var(--ink);
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.prose th {
+  background: var(--ink);
+  color: var(--cream);
+  font-weight: 600;
+}
+
+.prose th::selection,
+.prose th ::selection {
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.prose > :last-child {
+  margin-bottom: 0;
+}
+
+.site-footer {
+  margin-top: 44px;
+  padding-top: 20px;
+  border-top: 1px solid var(--ink);
+  font-size: 0.875rem;
+}
+
+.site-footer p {
+  margin: 0;
+}
+
+@media print {
+  .top-note,
+  .site-footer,
+  .skip-link {
+    display: none;
+  }
+
+  .wrap {
+    max-width: none;
+    padding: 0;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+
+  .prose pre,
+  .prose th {
+    color: var(--ink);
+  }
+
+  .prose pre {
+    border: 1px solid var(--ink);
+  }
+}

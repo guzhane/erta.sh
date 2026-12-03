@@ -17,14 +17,7 @@ export const STOP_TARGETS = [
 ] as const;
 
 /** Exact site-internal page and asset paths that Miso's "Show me" button may open. */
-export const PAGE_TARGETS = [
-  "/about/",
-  "/plain/",
-  "/resume/",
-  "/blog/",
-  ...misoPostSlugs.map((slug) => `/blog/${slug}/`),
-  profile.cv.href,
-] as const;
+export const PAGE_TARGETS = ["/plain/", "/blog/", ...misoPostSlugs.map((slug) => `/blog/${slug}/`), profile.cv.href] as const;
 
 export type StopTarget = (typeof STOP_TARGETS)[number];
 export type PageTarget = (typeof PAGE_TARGETS)[number];

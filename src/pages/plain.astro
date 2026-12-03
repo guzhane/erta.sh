@@ -2,14 +2,11 @@
 // The boring, minimal, single-page portfolio (served at plain.erta.sh and /plain/).
 // No canvas, no pixel font, no game chrome: just clean HTML drawn from src/data/ and src/content/blog/.
 import { getCollection } from "astro:content";
-import "@fontsource/inter/400.css";
-import "@fontsource/inter/600.css";
-import "../styles/tokens.css";
-import SeoHead from "../components/SeoHead.astro";
 import { jobs } from "../data/jobs.ts";
 import { profile } from "../data/profile.ts";
 import { projects } from "../data/projects.ts";
 import { talks } from "../data/talks.ts";
+import Plain from "../layouts/Plain.astro";
 import { formatDate, isoDate, newestFirst } from "../lib/posts.ts";
 import { jobsNewestFirst } from "../lib/resume.ts";
 
@@ -18,227 +15,122 @@ const orderedJobs = jobsNewestFirst(jobs);
 const title = `${profile.name} · ${profile.title}`;
 ---
 
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="generator" content={Astro.generator} />
-    <SeoHead title={title} description={profile.descriptions.plain} />
-    <link rel="alternate" type="application/rss+xml" title={`${profile.name}'s blog`} href="/rss.xml" />
-  </head>
-  <body>
-    <a class="skip-link" href="#main">Skip to content</a>
+<Plain title={title} description={profile.descriptions.plain}>
+  <section class="intro" aria-label="Introduction">
+    <h1>{profile.name}</h1>
+    <p class="subtitle">{profile.title} &middot; {profile.location}</p>
+    <p class="summary">{profile.summary}</p>
+    <nav class="links" aria-label="Profile links">
+      <a href={`mailto:${profile.email}`}>{profile.email}</a>
+      {profile.links.map((link) => <a href={link.url}>{link.label}</a>)}
+      <a href={profile.cv.href} download={profile.cv.filename}>CV (PDF)</a>
+      <a href="/rss.xml">RSS</a>
+    </nav>
+  </section>
 
-    <div class="wrap">
-      <header class="top-note">
-        <a href={`${profile.site}/`}>Play the interactive version at erta.sh &rarr;</a>
-      </header>
+  {
+    posts.length > 0 && (
+      <section aria-labelledby="plain-writing">
+        <h2 id="plain-writing">Writing</h2>
+        <ol class="list">
+          {posts.map((post) => (
+            <li class="entry">
+              <div class="entry-head">
+                <h3>
+                  <a href={`/blog/${post.id}/`}>{post.data.title}</a>
+                </h3>
+                <time datetime={isoDate(post.data.publishedAt)}>{formatDate(post.data.publishedAt)}</time>
+              </div>
+              <p>{post.data.summary}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+    )
+  }
 
-      <main id="main">
-        <section class="intro" aria-label="Introduction">
-          <h1>{profile.name}</h1>
-          <p class="subtitle">{profile.title} &middot; {profile.location}</p>
-          <p class="summary">{profile.summary}</p>
-          <nav class="links" aria-label="Profile links">
-            <a href={`mailto:${profile.email}`}>{profile.email}</a>
-            {
-              profile.links.map((link) => (
-                <a href={link.url}>{link.label}</a>
-              ))
-            }
-            <a href="/resume/">Resume</a>
-            <a href={profile.cv.href} download={profile.cv.filename}>CV (PDF)</a>
-            <a href="/rss.xml">RSS</a>
-          </nav>
-        </section>
+  <section aria-labelledby="plain-work">
+    <h2 id="plain-work">Work</h2>
+    <ol class="list">
+      {
+        orderedJobs.map((job) => (
+          <li class="entry">
+            <div class="entry-head">
+              <h3>
+                {job.url ? <a href={job.url}>{job.company}</a> : job.company}
+                <span class="role-sep"> &mdash; {job.role}</span>
+              </h3>
+              <span class="meta">{job.dates}</span>
+            </div>
+            {job.previousRoles && job.previousRoles.length > 0 && (
+              <p class="earlier">Earlier: {job.previousRoles.join(", ")}</p>
+            )}
+            <ul class="bullets">
+              {job.points.map((point) => (
+                <li>{point}</li>
+              ))}
+            </ul>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
 
-        {
-          posts.length > 0 && (
-            <section aria-labelledby="plain-writing">
-              <h2 id="plain-writing">Writing</h2>
-              <ol class="list">
-                {posts.map((post) => (
-                  <li class="entry">
-                    <div class="entry-head">
-                      <h3>
-                        <a href={`/blog/${post.id}/`}>{post.data.title}</a>
-                      </h3>
-                      <time datetime={isoDate(post.data.publishedAt)}>{formatDate(post.data.publishedAt)}</time>
-                    </div>
-                    <p>{post.data.summary}</p>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )
-        }
+  <section aria-labelledby="plain-projects">
+    <h2 id="plain-projects">Projects</h2>
+    <ol class="list">
+      {
+        projects.map((project) => (
+          <li class="entry">
+            <div class="entry-head">
+              <h3>{project.url ? <a href={project.url}>{project.name}</a> : project.name}</h3>
+              <span class="meta">{project.status}</span>
+            </div>
+            <p>{project.summary}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
 
-        <section aria-labelledby="plain-work">
-          <h2 id="plain-work">Work</h2>
-          <ol class="list">
-            {
-              orderedJobs.map((job) => (
-                <li class="entry">
-                  <div class="entry-head">
-                    <h3>
-                      {job.url ? <a href={job.url}>{job.company}</a> : job.company}
-                      <span class="role-sep"> &mdash; {job.role}</span>
-                    </h3>
-                    <span class="meta">{job.dates}</span>
-                  </div>
-                  {job.previousRoles && job.previousRoles.length > 0 && (
-                    <p class="earlier">Earlier: {job.previousRoles.join(", ")}</p>
-                  )}
-                  <ul class="bullets">
-                    {job.points.map((point) => (
-                      <li>{point}</li>
-                    ))}
-                  </ul>
-                </li>
-              ))
-            }
-          </ol>
-        </section>
+  {
+    talks.length > 0 && (
+      <section aria-labelledby="plain-talks">
+        <h2 id="plain-talks">Talks</h2>
+        <ol class="list">
+          {talks.map((talk) => (
+            <li class="entry">
+              <div class="entry-head">
+                <h3>{talk.title}</h3>
+                <span class="meta">
+                  {talk.event} &middot; {talk.year}
+                </span>
+              </div>
+              <p>{talk.summary}</p>
+              {talk.links.length > 0 && (
+                <p class="inline-links">
+                  {talk.links.map((link) => (
+                    <a href={link.url}>{link.label}</a>
+                  ))}
+                </p>
+              )}
+            </li>
+          ))}
+        </ol>
+      </section>
+    )
+  }
 
-        <section aria-labelledby="plain-projects">
-          <h2 id="plain-projects">Projects</h2>
-          <ol class="list">
-            {
-              projects.map((project) => (
-                <li class="entry">
-                  <div class="entry-head">
-                    <h3>{project.url ? <a href={project.url}>{project.name}</a> : project.name}</h3>
-                    <span class="meta">{project.status}</span>
-                  </div>
-                  <p>{project.summary}</p>
-                </li>
-              ))
-            }
-          </ol>
-        </section>
-
-        {
-          talks.length > 0 && (
-            <section aria-labelledby="plain-talks">
-              <h2 id="plain-talks">Talks</h2>
-              <ol class="list">
-                {talks.map((talk) => (
-                  <li class="entry">
-                    <div class="entry-head">
-                      <h3>{talk.title}</h3>
-                      <span class="meta">
-                        {talk.event} &middot; {talk.year}
-                      </span>
-                    </div>
-                    <p>{talk.summary}</p>
-                    {talk.links.length > 0 && (
-                      <p class="inline-links">
-                        {talk.links.map((link) => (
-                          <a href={link.url}>{link.label}</a>
-                        ))}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )
-        }
-      </main>
-
-      <footer class="site-footer">
-        <p>
-          Plain version of <a href={`${profile.site}/`}>erta.sh</a> &middot; <a href="/blog/">All posts</a> &middot;{" "}
-          <a href="/resume/">Full resume</a> &middot; <a href="/rss.xml">RSS</a>
-        </p>
-      </footer>
-    </div>
-  </body>
-</html>
+  <p slot="footer">
+    Plain version of <a href={`${profile.site}/`}>erta.sh</a> &middot; <a href="/blog/">All posts</a> &middot;{" "}
+    <a href="/rss.xml">RSS</a>
+  </p>
+</Plain>
 
 <style>
-  *,
-  *::before,
-  *::after {
-    box-sizing: border-box;
-  }
-
-  html {
-    background: var(--cream);
-    color: var(--ink);
-    font-family: "Inter", system-ui, -apple-system, sans-serif;
-    font-size: 16px;
-    line-height: 1.6;
-  }
-
-  body {
-    margin: 0;
-    background: var(--cream);
-    color: var(--ink);
-  }
-
-  ::selection {
-    background: var(--ink);
-    color: var(--cream);
-  }
-
-  a {
-    color: inherit;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    text-decoration-thickness: 1px;
-  }
-
-  a:hover {
-    background: var(--ink);
-    color: var(--cream);
-    text-decoration: none;
-  }
-
-  a:focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
-  }
-
-  .skip-link {
-    position: fixed;
-    left: 16px;
-    top: -100px;
-    z-index: 10;
-    padding: 6px 12px;
-    background: var(--ink);
-    color: var(--cream);
-    font-size: 0.875rem;
-  }
-
-  .skip-link:focus {
-    top: 16px;
-  }
-
-  .wrap {
-    max-width: 660px;
-    margin: 0 auto;
-    padding: 28px 20px 64px;
-  }
-
-  .top-note {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 36px;
-    font-size: 0.875rem;
-  }
-
   .intro {
     padding-bottom: 28px;
     border-bottom: 1px solid var(--ink);
-  }
-
-  h1 {
-    margin: 0 0 4px;
-    font-size: 1.75rem;
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: -0.015em;
   }
 
   .subtitle {
@@ -277,49 +169,13 @@ const title = `${profile.name} · ${profile.title}`;
     text-transform: uppercase;
   }
 
-  .list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-
-  .entry + .entry {
-    margin-top: 22px;
-  }
-
-  .entry-head {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 4px 16px;
-    margin-bottom: 4px;
-  }
-
-  h3 {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
-    line-height: 1.4;
-  }
-
   .role-sep {
     font-weight: 400;
-  }
-
-  .meta,
-  time {
-    font-size: 0.875rem;
-    white-space: nowrap;
   }
 
   .earlier {
     margin: 0 0 6px;
     font-size: 0.875rem;
-  }
-
-  .entry > p {
-    margin: 4px 0 0;
   }
 
   .bullets {
@@ -336,29 +192,5 @@ const title = `${profile.name} · ${profile.title}`;
     flex-wrap: wrap;
     gap: 8px 14px;
     font-size: 0.875rem;
-  }
-
-  .site-footer {
-    margin-top: 44px;
-    padding-top: 20px;
-    border-top: 1px solid var(--ink);
-    font-size: 0.875rem;
-  }
-
-  .site-footer p {
-    margin: 0;
-  }
-
-  @media print {
-    .top-note,
-    .site-footer,
-    .skip-link {
-      display: none;
-    }
-
-    .wrap {
-      max-width: none;
-      padding: 0;
-    }
   }
 </style>

@@ -1,7 +1,7 @@
 ---
 import { getCollection, render } from "astro:content";
 import { profile } from "../../data/profile.ts";
-import Page from "../../layouts/Page.astro";
+import Plain from "../../layouts/Plain.astro";
 import { formatDate, isoDate } from "../../lib/posts.ts";
 
 export async function getStaticPaths() {
@@ -14,11 +14,17 @@ const { title, summary, publishedAt } = post.data;
 const { Content } = await render(post);
 ---
 
-<Page title={`${title} · ${profile.name}`} description={summary} ogType="article">
+<Plain title={`${title} · ${profile.name}`} description={summary} ogType="article">
   <meta slot="head" property="article:published_time" content={publishedAt.toISOString()} />
 
+  <nav slot="top-left" class="top-nav-links" aria-label="Breadcrumb">
+    <a href="/blog/">&larr; All posts</a>
+    <span aria-hidden="true">&middot;</span>
+    <a href="/plain/">{profile.name}</a>
+  </nav>
+
   <article>
-    <header>
+    <header class="post-head">
       <h1>{title}</h1>
       <p class="meta">
         <time datetime={isoDate(publishedAt)}>{formatDate(publishedAt)}</time>
@@ -28,14 +34,15 @@ const { Content } = await render(post);
       <Content />
     </div>
   </article>
-</Page>
+</Plain>
 
 <style>
-  header {
-    margin-bottom: 2rem;
+  .post-head {
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--ink);
   }
 
-  header h1 {
-    margin-bottom: 0.25em;
+  .post-head .meta {
+    margin: 8px 0 0;
   }
 </style>

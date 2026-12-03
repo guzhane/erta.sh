@@ -1,49 +1,27 @@
 ---
 import { profile } from "../data/profile.ts";
-import { front, palette } from "../game/art/character.ts";
-import Page from "../layouts/Page.astro";
-
-// The character's head (the same rows as the apple-touch-icon), drawn as one SVG rect per run of same-colored pixels.
-const head = front.slice(0, 16);
-const runs: { x: number; y: number; w: number; fill: string }[] = [];
-head.forEach((row, y) => {
-  let x = 0;
-  while (x < row.length) {
-    const key = row[x];
-    if (key === ".") {
-      x++;
-      continue;
-    }
-    let end = x + 1;
-    while (end < row.length && palette[row[end]] === palette[key]) end++;
-    runs.push({ x, y, w: end - x, fill: palette[key] });
-    x = end;
-  }
-});
-const width = Math.max(...head.map((row) => row.length));
+import Plain from "../layouts/Plain.astro";
 ---
 
-<Page title={`Not found · ${profile.name}`} description="This page does not exist." noindex topNav={false}>
-  <svg
-    class="lost"
-    viewBox={`0 0 ${width} ${head.length}`}
-    width={width * 6}
-    height={head.length * 6}
-    shape-rendering="crispEdges"
-    role="img"
-    aria-label="Oguzhan's pixel-art head, looking a little lost"
-  >
-    {runs.map((run) => <rect x={run.x} y={run.y} width={run.w} height="1" fill={run.fill} />)}
-  </svg>
+<Plain title={`Not found · ${profile.name}`} description="This page does not exist." noindex>
+  <nav slot="top-left" class="top-nav-links" aria-label="Breadcrumb">
+    <a href="/plain/">&larr; {profile.name}</a>
+  </nav>
+
   <h1>404</h1>
-  <p>You walked off the edge of the map. There is nothing here, but the way back is short.</p>
-  <p><a href="/">Back to the game</a> · <a href="/blog/">Read the blog</a></p>
-</Page>
+  <p class="lead">You walked off the edge of the map. There is nothing here, but the way back is short.</p>
+  <p class="actions">
+    <a href="/plain/">Plain site</a> &middot; <a href="/blog/">All posts</a> &middot;{" "}
+    <a href={`${profile.site}/`}>Interactive site</a>
+  </p>
+</Plain>
 
 <style>
-  .lost {
-    display: block;
-    margin: 1rem 0 0;
-    image-rendering: pixelated;
+  .lead {
+    margin: 12px 0 16px;
+  }
+
+  .actions {
+    margin: 0;
   }
 </style>

@@ -1,6 +1,6 @@
 ---
-// The plain links list: the blog, the resume, the CV PDF and ways to get in touch. Used by the no-JS view of the game
-// page and by /about, so both carry the same links. Rendered from src/data/profile.ts.
+// The plain links list: the blog, the CV PDF and ways to get in touch. Used by the no-JS view of the game
+// page. Rendered from src/data/profile.ts.
 import { profile } from "../data/profile.ts";
 
 interface Props {
@@ -17,7 +17,6 @@ const Heading = `h${level}` as "h2" | "h3";
   <Heading id={id}>Elsewhere</Heading>
   <ul class="elsewhere-list">
     <li><a href="/blog/">Blog</a></li>
-    <li><a href="/resume/">Resume</a></li>
     <li><a href={profile.cv.href} download={profile.cv.filename}>CV (PDF)</a></li>
     <li>Email: <a href={`mailto:${profile.email}`}>{profile.email}</a></li>
     {profile.links.map((link) => <li>{link.label}: <a href={link.url}>{link.handle}</a></li>)}

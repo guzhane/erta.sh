@@ -374,8 +374,7 @@ test("STOP_TARGETS exist in outside.ts or office.ts and cover navigable showcase
 
 test("PAGE_TARGETS cover exact site routes, non-draft posts, and the CV PDF", () => {
   assert.equal(new Set(PAGE_TARGETS).size, PAGE_TARGETS.length);
-  assert.ok(PAGE_TARGETS.includes("/about/"));
-  assert.ok(PAGE_TARGETS.includes("/resume/"));
+  assert.ok(PAGE_TARGETS.includes("/plain/"));
   assert.ok(PAGE_TARGETS.includes("/blog/"));
   assert.ok(PAGE_TARGETS.includes(profile.cv.href));
   for (const post of misoPosts) {
@@ -424,8 +423,7 @@ test("isAllowedAction and sanitizeMisoAction validate allowlisted actions and re
   }
 
   // Directory routes normalize missing trailing slashes cleanly; PDF does not accept trailing slash.
-  assert.deepEqual(sanitizeMisoAction({ type: "open_page", target: "/about" }), { type: "open_page", target: "/about/" });
-  assert.deepEqual(sanitizeMisoAction({ type: "open_page", target: "/resume" }), { type: "open_page", target: "/resume/" });
+  assert.deepEqual(sanitizeMisoAction({ type: "open_page", target: "/plain" }), { type: "open_page", target: "/plain/" });
   assert.deepEqual(sanitizeMisoAction({ type: "open_page", target: "/blog" }), { type: "open_page", target: "/blog/" });
   assert.deepEqual(sanitizeMisoAction({ type: "open_page", target: "/blog/anniversary-trip-website" }), {
     type: "open_page",

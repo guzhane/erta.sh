@@ -596,7 +596,7 @@ test("plain subdomain root rewrites to /plain/ while subpaths delegate unchanged
     ["https://plain.erta.sh/index.html", "https://plain.erta.sh/plain/"],
     ["https://plain.staging.erta.sh/", "https://plain.staging.erta.sh/plain/"],
     ["https://plain.erta.sh/blog/hello/", "https://plain.erta.sh/blog/hello/"],
-    ["https://plain.erta.sh/resume/", "https://plain.erta.sh/resume/"],
+    ["https://plain.erta.sh/blog/", "https://plain.erta.sh/blog/"],
   ]) {
     const assetResponse = new Response(`asset:${expected}`, {
       status: 200,
@@ -729,8 +729,8 @@ test("logs ok=1 and ok=0 rows anonymously via ctx.waitUntil without storing visi
     {
       now: () => fixedNow,
       askMiso: async () => ({
-        answer: "Try the resume page.",
-        action: { type: "open_page", target: "/resume/" },
+        answer: "Try the CV PDF.",
+        action: { type: "open_page", target: "/oguzhan-ertas-cv.pdf" },
         meta: { model: "gemini-3.5-flash-lite", inputTokens: 7200, outputTokens: 110 },
       }),
     },
@@ -777,8 +777,8 @@ test("logs ok=1 and ok=0 rows anonymously via ctx.waitUntil without storing visi
     {
       asked_at: "2026-12-01T19:00:00.000Z",
       question: "Where is his CV?",
-      answer: "Try the resume page.",
-      action: '{"type":"open_page","target":"/resume/"}',
+      answer: "Try the CV PDF.",
+      action: '{"type":"open_page","target":"/oguzhan-ertas-cv.pdf"}',
       model: "gemini-3.5-flash-lite",
       input_tokens: 7200,
       output_tokens: 110,

@@ -220,7 +220,7 @@ test("isMockEnabled and mockTreatsFromSearch require dev mode and clamp valid ?t
 test("mockActionFromSearch requires dev mode and ?miso=mock, splits on first colon, and enforces MISO_ALLOWLIST", () => {
   // Never active in production or without ?miso=mock.
   assert.equal(mockActionFromSearch("?miso=mock&action=go_to_stop:pinlet", false), undefined);
-  assert.equal(mockActionFromSearch("?miso=mock&action=open_page:/resume/", false), undefined);
+  assert.equal(mockActionFromSearch("?miso=mock&action=open_page:/plain/", false), undefined);
   assert.equal(mockActionFromSearch("?action=go_to_stop:pinlet", true), undefined);
   assert.equal(mockActionFromSearch("?miso=real&action=go_to_stop:pinlet", true), undefined);
   assert.equal(mockActionFromSearch("?miso=mock", true), undefined);
@@ -234,9 +234,9 @@ test("mockActionFromSearch requires dev mode and ?miso=mock, splits on first col
     type: "go_to_stop",
     target: "computer",
   });
-  assert.deepEqual(mockActionFromSearch("?miso=mock&action=open_page:/resume/", true), {
+  assert.deepEqual(mockActionFromSearch("?miso=mock&action=open_page:/plain/", true), {
     type: "open_page",
-    target: "/resume/",
+    target: "/plain/",
   });
   assert.deepEqual(mockActionFromSearch(`?miso=mock&action=open_page:${profile.cv.href}`, true), {
     type: "open_page",

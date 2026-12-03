@@ -160,7 +160,7 @@ test("askGemini sends exact model, byte-stable systemInstruction, minimal thinki
 });
 
 test("mapGeminiResponse extracts promptTokenCount, candidates+thoughts outputTokens, and null when metadata is missing", () => {
-  const validText = JSON.stringify({ answer: "Check his resume.", action: { type: "open_page", target: "/resume/" } });
+  const validText = JSON.stringify({ answer: "Check the plain site.", action: { type: "open_page", target: "/plain/" } });
 
   assert.deepEqual(
     mapGeminiResponse({
@@ -168,8 +168,8 @@ test("mapGeminiResponse extracts promptTokenCount, candidates+thoughts outputTok
       usageMetadata: { promptTokenCount: 500, candidatesTokenCount: 40 },
     }),
     {
-      answer: "Check his resume.",
-      action: { type: "open_page", target: "/resume/" },
+      answer: "Check the plain site.",
+      action: { type: "open_page", target: "/plain/" },
       meta: { model: MISO_GEMINI_MODEL, inputTokens: 500, outputTokens: 40 },
     },
   );
@@ -183,8 +183,8 @@ test("mapGeminiResponse extracts promptTokenCount, candidates+thoughts outputTok
       "gemini-4-hydrogen",
     ),
     {
-      answer: "Check his resume.",
-      action: { type: "open_page", target: "/resume/" },
+      answer: "Check the plain site.",
+      action: { type: "open_page", target: "/plain/" },
       meta: { model: "gemini-4-hydrogen", inputTokens: 500, outputTokens: 25 },
     },
   );
@@ -195,8 +195,8 @@ test("mapGeminiResponse extracts promptTokenCount, candidates+thoughts outputTok
       usageMetadata: { promptTokenCount: 0, candidatesTokenCount: 0, thoughtsTokenCount: 0 },
     }),
     {
-      answer: "Check his resume.",
-      action: { type: "open_page", target: "/resume/" },
+      answer: "Check the plain site.",
+      action: { type: "open_page", target: "/plain/" },
       meta: { model: MISO_GEMINI_MODEL, inputTokens: 0, outputTokens: 0 },
     },
   );
@@ -207,8 +207,8 @@ test("mapGeminiResponse extracts promptTokenCount, candidates+thoughts outputTok
     { promptTokenCount: Number.NaN, candidatesTokenCount: Number.POSITIVE_INFINITY, thoughtsTokenCount: -1 },
   ]) {
     assert.deepEqual(mapGeminiResponse({ text: validText, usageMetadata }), {
-      answer: "Check his resume.",
-      action: { type: "open_page", target: "/resume/" },
+      answer: "Check the plain site.",
+      action: { type: "open_page", target: "/plain/" },
       meta: { model: MISO_GEMINI_MODEL, inputTokens: null, outputTokens: null },
     });
   }
@@ -266,10 +266,10 @@ test("askGemini and parseGeminiReply handle valid actions, code fences, and answ
 
   // Markdown code fence wrapper around JSON is unwrapped safely.
   assert.deepEqual(
-    parseGeminiReply('```json\n{"answer":"Mrrp. Check the resume.","action":{"type":"open_page","target":"/resume/"}}\n```'),
+    parseGeminiReply('```json\n{"answer":"Mrrp. Check the plain site.","action":{"type":"open_page","target":"/plain/"}}\n```'),
     {
-      answer: "Mrrp. Check the resume.",
-      action: { type: "open_page", target: "/resume/" },
+      answer: "Mrrp. Check the plain site.",
+      action: { type: "open_page", target: "/plain/" },
     },
   );
 

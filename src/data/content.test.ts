@@ -29,10 +29,7 @@ test("the current job is the one still running, and the title, intro and descrip
   assert.equal(profile.title, currentJob.role);
   assert.equal(intro.lines[0], "I'm an AI Engineer at Reyz. I build web interfaces, design systems and AI tools.");
   assert.match(profile.descriptions.home, /^Oguzhan Ertas, AI Engineer in Istanbul\./);
-  assert.match(
-    profile.descriptions.resume,
-    /^Resume of Oguzhan Ertas, AI Engineer at Reyz in Istanbul: experience at Reyz, Atölye15 and Yöneliş,/,
-  );
+  assert.match(profile.descriptions.plain, /^Oguzhan Ertas, AI Engineer in Istanbul\./);
 });
 
 test("projects are only Pinlet and Ember, and Ember has no link yet", () => {

@@ -55,9 +55,7 @@ function describeStop(stopId: StopTarget): string {
 }
 
 function describePage(path: PageTarget): string {
-  if (path === "/about/") return "Plain-text overview of Oguzhan's work, projects, talks, and links";
   if (path === "/plain/") return "Minimal one-page plain HTML portfolio (also at https://plain.erta.sh)";
-  if (path === "/resume/") return "Full HTML resume page";
   if (path === "/blog/") return "Blog post index";
   if (path === profile.cv.href) return "Downloadable PDF CV";
   const post = misoPosts.find((item) => `/blog/${item.slug}/` === path);

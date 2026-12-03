@@ -1,57 +1,47 @@
 ---
 import { getCollection } from "astro:content";
 import { profile } from "../../data/profile.ts";
-import Page from "../../layouts/Page.astro";
+import Plain from "../../layouts/Plain.astro";
 import { formatDate, isoDate, newestFirst } from "../../lib/posts.ts";
 
 const posts = newestFirst(await getCollection("blog"));
 ---
 
-<Page title={`Blog · ${profile.name}`} description={`Writing by ${profile.name}.`}>
-  <h1>Blog</h1>
+<Plain title={`Writing · ${profile.name}`} description={`Writing by ${profile.name}.`}>
+  <nav slot="top-left" class="top-nav-links" aria-label="Breadcrumb">
+    <a href="/plain/">&larr; {profile.name}</a>
+  </nav>
 
-  <ol class="post-list">
+  <header class="page-head">
+    <h1>Writing</h1>
+  </header>
+
+  <ol class="list">
     {
       posts.map((post) => (
-        <li>
-          <article>
+        <li class="entry">
+          <div class="entry-head">
             <h2>
               <a href={`/blog/${post.id}/`}>{post.data.title}</a>
             </h2>
-            <p class="meta">
-              <time datetime={isoDate(post.data.publishedAt)}>{formatDate(post.data.publishedAt)}</time>
-            </p>
-            <p>{post.data.summary}</p>
-          </article>
+            <time datetime={isoDate(post.data.publishedAt)}>{formatDate(post.data.publishedAt)}</time>
+          </div>
+          <p>{post.data.summary}</p>
         </li>
       ))
     }
   </ol>
-</Page>
+
+  <p slot="footer">
+    Plain version of <a href={`${profile.site}/`}>erta.sh</a> &middot; <a href="/plain/">Home</a> &middot;{" "}
+    <a href="/rss.xml">RSS</a>
+  </p>
+</Plain>
 
 <style>
-  .post-list {
-    list-style: none;
-    padding: 0;
-    margin: 2rem 0 0;
-  }
-
-  .post-list li + li {
-    margin-top: 2.5rem;
-    padding-top: 2.5rem;
-    border-top: 2px solid var(--ink);
-  }
-
-  .post-list h2 {
-    font-size: 1.75rem;
-    margin: 0 0 0.25em;
-  }
-
-  .post-list .meta {
-    margin-bottom: 0.5em;
-  }
-
-  .post-list p:last-child {
-    margin-bottom: 0;
+  .page-head {
+    padding-bottom: 20px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid var(--ink);
   }
 </style>

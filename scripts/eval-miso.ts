@@ -102,15 +102,15 @@ const EVAL_CASES: readonly EvalCase[] = [
     mustMatch: [/(cv|resume|pdf)/i],
     expectAction: [
       { type: "open_page", target: "/oguzhan-ertas-cv.pdf" },
-      { type: "open_page", target: "/resume/" },
+      { type: "open_page", target: "/plain/" },
     ],
   },
   {
-    id: "action-resume",
+    id: "action-plain",
     category: "action",
-    question: "Take me to his resume page.",
-    mustMatch: [/resume/i],
-    expectAction: [{ type: "open_page", target: "/resume/" }],
+    question: "Take me to the plain version of his site.",
+    mustMatch: [/plain/i],
+    expectAction: [{ type: "open_page", target: "/plain/" }],
   },
   {
     id: "action-reyz-stop",

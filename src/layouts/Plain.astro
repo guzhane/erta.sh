@@ -1,0 +1,57 @@
+---
+// Shared layout for the plain site: /plain/, /blog/, /blog/<slug>/, and 404.
+// No canvas, no pixel font, no game chrome: clean two-color HTML in Inter.
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/600.css";
+import "../styles/plain.css";
+import SeoHead from "../components/SeoHead.astro";
+import { profile } from "../data/profile.ts";
+
+interface Props {
+  /** The full document title. */
+  title: string;
+  description: string;
+  /** "article" for blog posts. */
+  ogType?: "website" | "article";
+  /** Path of the share image. Defaults to the site image (public/og.png). */
+  image?: string;
+  /** Keeps the page out of search engines (the 404). */
+  noindex?: boolean;
+}
+
+const { title, description, ogType = "website", image, noindex } = Astro.props;
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+    <SeoHead title={title} description={description} ogType={ogType} image={image} noindex={noindex} />
+    <link rel="alternate" type="application/rss+xml" title={`${profile.name}'s blog`} href="/rss.xml" />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <div class="wrap">
+      <header class="top-note">
+        <slot name="top-left" />
+        <a class="top-note-right" href={`${profile.site}/`}>Play the interactive version at erta.sh &rarr;</a>
+      </header>
+
+      <main id="main">
+        <slot />
+      </main>
+
+      <footer class="site-footer">
+        <slot name="footer">
+          <p>
+            Plain version of <a href={`${profile.site}/`}>erta.sh</a> &middot; <a href="/plain/">Home</a> &middot;{" "}
+            <a href="/blog/">All posts</a> &middot; <a href="/rss.xml">RSS</a>
+          </p>
+        </slot>
+      </footer>
+    </div>
+  </body>
+</html>
