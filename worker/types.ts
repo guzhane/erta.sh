@@ -39,6 +39,7 @@ export interface D1PreparedStatementBinding {
 /** Minimal Cloudflare D1 database binding (`MISO_DB`). */
 export interface D1DatabaseBinding {
   prepare(query: string): D1PreparedStatementBinding;
+  batch?(statements: D1PreparedStatementBinding[]): Promise<unknown>;
 }
 
 /** Minimal controller passed to Cloudflare Workers module `scheduled` handlers. */
@@ -57,6 +58,8 @@ export interface WorkerEnv {
   MISO_MODEL?: string;
   MISO_DAILY_CAP?: string;
   GOOGLE_AI_STUDIO_API_KEY?: string;
+  TELEMETRY_RATE_LIMIT?: RateLimitBinding;
+  ANALYTICS_ENABLED?: string;
 }
 
 /** Optional navigation hint attached to a Miso answer. */

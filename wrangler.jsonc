@@ -20,6 +20,14 @@
         "limit": 6,
         "period": 60
       }
+    },
+    {
+      "name": "TELEMETRY_RATE_LIMIT",
+      "namespace_id": "1003",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
     }
   ],
   "d1_databases": [
@@ -34,7 +42,9 @@
     // Kill switch for /api/miso: set to "false" to shut Miso off immediately.
     "MISO_ENABLED": "true",
     "MISO_MODEL": "gemini-3.5-flash-lite",
-    "MISO_DAILY_CAP": "300"
+    "MISO_DAILY_CAP": "300",
+    // Kill switch for /api/events (gameplay telemetry): set to "false" to stop D1 writes immediately.
+    "ANALYTICS_ENABLED": "true"
   },
   "triggers": {
     "crons": ["0 3 * * *"]
@@ -58,6 +68,14 @@
             "limit": 6,
             "period": 60
           }
+        },
+        {
+          "name": "TELEMETRY_RATE_LIMIT",
+          "namespace_id": "1004",
+          "simple": {
+            "limit": 30,
+            "period": 60
+          }
         }
       ],
       "d1_databases": [
@@ -71,7 +89,8 @@
       "vars": {
         "MISO_ENABLED": "true",
         "MISO_MODEL": "gemini-3.5-flash-lite",
-        "MISO_DAILY_CAP": "50"
+        "MISO_DAILY_CAP": "50",
+        "ANALYTICS_ENABLED": "true"
       },
       "triggers": {
         "crons": ["0 3 * * *"]

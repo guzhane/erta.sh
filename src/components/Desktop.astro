@@ -1142,6 +1142,7 @@ const icons: {
     const openPost = async (slug: string, opener: HTMLButtonElement | null) => {
       const url = blogPostUrl(slug, allowedSlugs);
       if (!url || !blogArticle) return;
+      root.dispatchEvent(new CustomEvent("desktop:telemetry", { bubbles: true, detail: { kind: "blog_post", target: slug } }));
       lastPostOpener = opener;
       state = openBlogPost(state, slug);
       syncChrome();
@@ -1233,7 +1234,10 @@ const icons: {
 
     for (const trigger of windowTriggers) {
       const target = trigger.dataset.window;
-      if (target) trigger.addEventListener("click", () => show(target, trigger));
+      if (target) trigger.addEventListener("click", () => {
+        show(target, trigger);
+        root.dispatchEvent(new CustomEvent("desktop:telemetry", { bubbles: true, detail: { kind: "window", target: target.replace(/-window$/, "") } }));
+      });
     }
     for (const button of root.querySelectorAll("[data-close]")) button.addEventListener("click", close);
     windowsBox?.addEventListener("click", (e) => {
@@ -1241,6 +1245,7 @@ const icons: {
     });
     document.getElementById("desktop-shutdown")?.addEventListener("click", shutDown);
     document.getElementById("icon-cv")?.addEventListener("click", () => {
+      root.dispatchEvent(new CustomEvent("desktop:telemetry", { bubbles: true, detail: { kind: "link", target: "cv" } }));
       flashStatus("Downloading CV…");
       root.dispatchEvent(new CustomEvent("desktop:sfx", { bubbles: true, detail: { kind: "copy", ok: true } }));
     });
@@ -1328,6 +1333,7 @@ const icons: {
       statusTimer = setTimeout(clearContactStatus, 2000);
     };
     document.getElementById("contact-copy")?.addEventListener("click", async () => {
+      root.dispatchEvent(new CustomEvent("desktop:telemetry", { bubbles: true, detail: { kind: "link", target: "email_copy" } }));
       if (!email) return;
       const text = email.textContent ?? "";
       const result = await copyText(text, navigator.clipboard, () => {
@@ -1347,6 +1353,17 @@ const icons: {
         say("Couldn't copy. The address is selected: press Ctrl+C.", false);
       }
       root.dispatchEvent(new CustomEvent("desktop:sfx", { bubbles: true, detail: { kind: "copy", ok: result === "copied" } }));
+    });
+    root.addEventListener("click", (event) => {
+      const anchor = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>("a[href]");
+      if (!anchor || anchor.id === "icon-cv") return;
+      const href = anchor.getAttribute("href") ?? "";
+      let target: string;
+      if (href === "/rss.xml") target = "rss";
+      else if (href === "/resume/" || href.startsWith("/resume/")) target = "resume_page";
+      else if (href === "/blog/" || href.startsWith("/blog/")) target = "blog_page";
+      else target = "external";
+      root.dispatchEvent(new CustomEvent("desktop:telemetry", { bubbles: true, detail: { kind: "link", target } }));
     });
   }
 </script>

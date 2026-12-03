@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MISO_MAX_QUESTION_LENGTH, miso } from "../src/data/secrets.ts";
 import { mapMisoResponse } from "../src/game/miso-client.ts";
+import { TELEMETRY_MAX_BODY_BYTES } from "../src/lib/telemetry-schema.ts";
 import { handleRequest, MISO_MAX_BODY_BYTES } from "./handler.ts";
 import worker from "./index.ts";
 import type {
@@ -888,8 +889,10 @@ test("worker.scheduled prunes rows older than 90 days via ctx.waitUntil and logs
     assert.equal(waitUntilPromises.length, 1);
     await Promise.all(waitUntilPromises);
 
-    assert.equal(dbQueries.length, 1);
-    assert.equal(dbQueries[0].sql, "DELETE FROM questions WHERE asked_at < ?");
+    // Cron also prunes telemetry events; this test only asserts the questions prune.
+    const questionPrunes = dbQueries.filter((query) => query.sql.startsWith("DELETE FROM questions"));
+    assert.equal(questionPrunes.length, 1);
+    assert.equal(questionPrunes[0].sql, "DELETE FROM questions WHERE asked_at < ?");
     assert.equal(dbRows.length, 1);
     assert.equal(dbRows[0].question, "Recent question");
 
@@ -1068,6 +1071,470 @@ test("handler logs sanitized console.error events on D1 read/write and Gemini up
     ]) {
       assert.equal(serialized.includes(secret), false, `log output must not contain ${secret}`);
     }
+  } finally {
+    console.error = origError;
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/events (anonymous gameplay telemetry)
+// ---------------------------------------------------------------------------
+
+const TELEMETRY_URL = "https://erta.sh/api/events";
+const TELEMETRY_VISIT_ID = "3f2a9c10-7b1e-4d2a-9a0b-1c2d3e4f5a6b";
+const TELEMETRY_NOW = new Date("2026-12-03T12:00:00.000Z");
+
+const VALID_TELEMETRY_BATCH = {
+  visitId: TELEMETRY_VISIT_ID,
+  events: [{ type: "session_start" }, { type: "zone_reached", target: "work", meta: { zone: "work", count: 2 }, offsetMs: 1500 }],
+};
+
+interface TelemetryRow {
+  received_at: string;
+  visit_id: string;
+  event_type: string;
+  target: string | null;
+  meta: string | null;
+  offset_ms: number | null;
+}
+
+interface ExecutedStatement {
+  sql: string;
+  bindings: unknown[];
+}
+
+function createTelemetryEnv(
+  overrides: {
+    analytics?: string;
+    rateLimit?: (options: RateLimitOptions) => Promise<{ success: boolean }>;
+    omitRateLimit?: boolean;
+    omitDb?: boolean;
+    withBatch?: boolean;
+    insertError?: Error;
+    pruneEventsError?: Error;
+  } = {},
+) {
+  const rateLimitCalls: RateLimitOptions[] = [];
+  const rows: TelemetryRow[] = [];
+  const executed: ExecutedStatement[] = [];
+  const counters = { batch: 0 };
+  const assetsCalls: Request[] = [];
+
+  const limiter: RateLimitBinding = {
+    async limit(options) {
+      rateLimitCalls.push(options);
+      return overrides.rateLimit ? overrides.rateLimit(options) : { success: true };
+    },
+  };
+
+  const assets: AssetsBinding = {
+    async fetch(input, init) {
+      assetsCalls.push(input instanceof Request ? input : new Request(input, init));
+      return new Response("asset-ok", { status: 200 });
+    },
+  };
+
+  const db: D1DatabaseBinding = {
+    prepare(sql: string): D1PreparedStatementBinding {
+      let bindings: unknown[] = [];
+      const stmt: D1PreparedStatementBinding = {
+        bind(...values: unknown[]) {
+          bindings = values;
+          return stmt;
+        },
+        async first<T = Record<string, unknown>>(): Promise<T | null> {
+          return null;
+        },
+        async run() {
+          executed.push({ sql, bindings });
+          if (sql.startsWith("INSERT INTO events")) {
+            if (overrides.insertError) throw overrides.insertError;
+            const [received_at, visit_id, event_type, target, meta, offset_ms] = bindings;
+            rows.push({
+              received_at: received_at as string,
+              visit_id: visit_id as string,
+              event_type: event_type as string,
+              target: target as string | null,
+              meta: meta as string | null,
+              offset_ms: offset_ms as number | null,
+            });
+          } else if (sql.startsWith("DELETE FROM events") && overrides.pruneEventsError) {
+            throw overrides.pruneEventsError;
+          }
+          return { success: true };
+        },
+      };
+      return stmt;
+    },
+  };
+
+  if (overrides.withBatch) {
+    db.batch = async (statements) => {
+      counters.batch += 1;
+      for (const statement of statements) {
+        await statement.run();
+      }
+      return [];
+    };
+  }
+
+  const env: WorkerEnv = {
+    ASSETS: assets,
+    MISO_RATE_LIMIT: limiter,
+    ...(overrides.omitDb ? {} : { MISO_DB: db }),
+    ...(overrides.omitRateLimit ? {} : { TELEMETRY_RATE_LIMIT: limiter }),
+    ...(overrides.analytics !== undefined ? { ANALYTICS_ENABLED: overrides.analytics } : {}),
+  };
+
+  return { env, rateLimitCalls, rows, executed, counters, assetsCalls };
+}
+
+function makeTelemetryRequest(
+  body: string | Uint8Array | null,
+  options: {
+    method?: string;
+    contentType?: string | null;
+    origin?: string;
+    headers?: Record<string, string>;
+  } = {},
+): Request {
+  const method = options.method ?? "POST";
+  const headers = new Headers(options.headers);
+  if (options.contentType !== null) {
+    headers.set("Content-Type", options.contentType ?? "application/json");
+  }
+  if (options.origin !== undefined) {
+    headers.set("Origin", options.origin);
+  }
+  const init: RequestInit = { method, headers };
+  if (body !== null && method !== "GET") {
+    init.body = body instanceof Uint8Array ? new Blob([Uint8Array.from(body)]) : body;
+  }
+  return new Request(TELEMETRY_URL, init);
+}
+
+test("POST /api/events with ANALYTICS_ENABLED writes expected rows via ctx.waitUntil and returns 202", async () => {
+  const { env, rateLimitCalls, rows, counters } = createTelemetryEnv({ analytics: "true", withBatch: true });
+  const { ctx, waitUntilPromises } = createMockCtx();
+
+  const res = await handleRequest(
+    makeTelemetryRequest(JSON.stringify(VALID_TELEMETRY_BATCH)),
+    env,
+    { now: () => TELEMETRY_NOW },
+    ctx,
+  );
+
+  assert.equal(res.status, 202);
+  assert.equal(res.headers.get("Cache-Control"), "no-store");
+  assert.deepEqual(await readJson(res), { ok: true });
+  assert.equal(rateLimitCalls.length, 1);
+  assert.equal(rateLimitCalls[0].key, "local-dev");
+
+  assert.equal(waitUntilPromises.length, 1);
+  await Promise.all(waitUntilPromises);
+  assert.equal(counters.batch, 1, "rows are written in one D1 batch when supported");
+  assert.deepEqual(rows, [
+    {
+      received_at: TELEMETRY_NOW.toISOString(),
+      visit_id: TELEMETRY_VISIT_ID,
+      event_type: "session_start",
+      target: null,
+      meta: null,
+      offset_ms: null,
+    },
+    {
+      received_at: TELEMETRY_NOW.toISOString(),
+      visit_id: TELEMETRY_VISIT_ID,
+      event_type: "zone_reached",
+      target: "work",
+      meta: JSON.stringify({ zone: "work", count: 2 }),
+      offset_ms: 1500,
+    },
+  ]);
+});
+
+test("POST /api/events without ctx awaits the D1 write and falls back to sequential run() without batch()", async () => {
+  const { env, rows, counters } = createTelemetryEnv({ analytics: "true" });
+
+  const res = await handleRequest(makeTelemetryRequest(JSON.stringify(VALID_TELEMETRY_BATCH)), env, {
+    now: () => TELEMETRY_NOW,
+  });
+
+  assert.equal(res.status, 202);
+  assert.deepEqual(await readJson(res), { ok: true });
+  assert.equal(counters.batch, 0);
+  assert.equal(rows.length, 2, "write completes before the response resolves when ctx is omitted");
+  assert.equal(rows[1].event_type, "zone_reached");
+  assert.equal(rows[1].visit_id, TELEMETRY_VISIT_ID);
+});
+
+test("POST /api/events accepts application/json (with charset) and text/plain as sendBeacon may send either", async () => {
+  for (const contentType of ["application/json", "application/json; charset=utf-8", "text/plain;charset=UTF-8"]) {
+    const { env, rows } = createTelemetryEnv({ analytics: "true" });
+    const res = await handleRequest(makeTelemetryRequest(JSON.stringify(VALID_TELEMETRY_BATCH), { contentType }), env, {
+      now: () => TELEMETRY_NOW,
+    });
+    assert.equal(res.status, 202, `expected 202 for ${contentType}`);
+    assert.equal(rows.length, 2);
+  }
+});
+
+test("POST /api/events accepts visitId case-insensitively and stores it lowercased", async () => {
+  const { env, rows } = createTelemetryEnv({ analytics: "true" });
+  const res = await handleRequest(
+    makeTelemetryRequest(JSON.stringify({ visitId: TELEMETRY_VISIT_ID.toUpperCase(), events: [{ type: "session_start" }] })),
+    env,
+    { now: () => TELEMETRY_NOW },
+  );
+  assert.equal(res.status, 202);
+  assert.equal(rows[0].visit_id, TELEMETRY_VISIT_ID);
+});
+
+test("POST /api/events non-POST methods return 405 with Allow: POST and touch nothing", async () => {
+  for (const method of ["GET", "PUT", "DELETE"]) {
+    const { env, rateLimitCalls, rows, assetsCalls } = createTelemetryEnv({ analytics: "true" });
+    const res = await handleRequest(makeTelemetryRequest(null, { method }), env);
+    assert.equal(res.status, 405, `expected 405 for ${method}`);
+    assert.equal(res.headers.get("Allow"), "POST");
+    assert.equal(rateLimitCalls.length, 0);
+    assert.equal(rows.length, 0);
+    assert.equal(assetsCalls.length, 0);
+  }
+});
+
+test("POST /api/events rejects disallowed origins with 403 and accepts allowed origins", async () => {
+  for (const origin of ["https://evil.example", "http://erta.sh", "https://erta.sh.evil.example", "null"]) {
+    const { env, rateLimitCalls, rows } = createTelemetryEnv({ analytics: "true" });
+    const res = await handleRequest(makeTelemetryRequest(JSON.stringify(VALID_TELEMETRY_BATCH), { origin }), env);
+    assert.equal(res.status, 403, `expected 403 for origin=${origin}`);
+    assert.equal(typeof (await readJson(res)).error, "string");
+    assert.equal(rateLimitCalls.length, 0);
+    assert.equal(rows.length, 0);
+  }
+
+  for (const origin of ["https://erta.sh", "https://staging.erta.sh", "http://localhost:4321"]) {
+    const { env, rows } = createTelemetryEnv({ analytics: "true" });
+    const res = await handleRequest(makeTelemetryRequest(JSON.stringify(VALID_TELEMETRY_BATCH), { origin }), env, {
+      now: () => TELEMETRY_NOW,
+    });
+    assert.equal(res.status, 202, `expected 202 for origin=${origin}`);
+    assert.equal(rows.length, 2);
+  }
+});
+
+test("POST /api/events kill switch returns silent 204 when ANALYTICS_ENABLED is false or unset, without DB or rate-limit calls", async () => {
+  for (const analytics of ["false", undefined]) {
+    const { env, rateLimitCalls, rows, executed, assetsCalls } = createTelemetryEnv(analytics === undefined ? {} : { analytics });
+    const res = await handleRequest(makeTelemetryRequest(JSON.stringify(VALID_TELEMETRY_BATCH)), env);
+    assert.equal(res.status, 204, `expected 204 when ANALYTICS_ENABLED=${String(analytics)}`);
+    assert.equal(res.body, null);
+    assert.equal(res.headers.get("Cache-Control"), "no-store");
+    assert.equal(res.headers.get("X-Content-Type-Options"), "nosniff");
+    assert.equal(rateLimitCalls.length, 0);
+    assert.equal(executed.length, 0);
+    assert.equal(rows.length, 0);
+    assert.equal(assetsCalls.length, 0);
+  }
+});
+
+test("POST /api/events unsupported Content-Type returns 415", async () => {
+  for (const contentType of ["text/html", "application/x-www-form-urlencoded", "application/octet-stream"]) {
+    const { env, rateLimitCalls, rows } = createTelemetryEnv({ analytics: "true" });
+    const res = await handleRequest(makeTelemetryRequest(JSON.stringify(VALID_TELEMETRY_BATCH), { contentType }), env);
+    assert.equal(res.status, 415, `expected 415 for ${contentType}`);
+    assert.equal(rateLimitCalls.length, 0);
+    assert.equal(rows.length, 0);
+  }
+});
+
+test("POST /api/events oversized Content-Length and oversized raw body return 413 without rate limiting", async () => {
+  {
+    const { env, rateLimitCalls, rows } = createTelemetryEnv({ analytics: "true" });
+    const res = await handleRequest(
+      makeTelemetryRequest(JSON.stringify(VALID_TELEMETRY_BATCH), {
+        headers: { "Content-Length": String(TELEMETRY_MAX_BODY_BYTES + 1) },
+      }),
+      env,
+    );
+    assert.equal(res.status, 413);
+    assert.equal(rateLimitCalls.length, 0);
+    assert.equal(rows.length, 0);
+  }
+
+  {
+    const { env, rateLimitCalls, rows } = createTelemetryEnv({ analytics: "true" });
+    const oversized = JSON.stringify({
+      visitId: TELEMETRY_VISIT_ID,
+      events: [{ type: "session_start" }],
+      pad: "x".repeat(TELEMETRY_MAX_BODY_BYTES),
+    });
+    const res = await handleRequest(makeTelemetryRequest(oversized), env);
+    assert.equal(res.status, 413);
+    assert.equal(rateLimitCalls.length, 0);
+    assert.equal(rows.length, 0);
+  }
+});
+
+test("POST /api/events invalid Content-Length, invalid UTF-8, invalid JSON, and invalid batches return 400", async () => {
+  for (const badLength of ["abc", "-5", "12.5"]) {
+    const { env, rateLimitCalls } = createTelemetryEnv({ analytics: "true" });
+    const res = await handleRequest(
+      makeTelemetryRequest(JSON.stringify(VALID_TELEMETRY_BATCH), { headers: { "Content-Length": badLength } }),
+      env,
+    );
+    assert.equal(res.status, 400, `expected 400 for Content-Length=${JSON.stringify(badLength)}`);
+    assert.equal(rateLimitCalls.length, 0);
+  }
+
+  {
+    const { env, rateLimitCalls } = createTelemetryEnv({ analytics: "true" });
+    const res = await handleRequest(makeTelemetryRequest(new Uint8Array([0xff, 0xfe, 0xfd])), env);
+    assert.equal(res.status, 400);
+    assert.equal(typeof (await readJson(res)).error, "string");
+    assert.equal(rateLimitCalls.length, 0);
+  }
+
+  const invalidBatches: Array<{ body: string; error: string }> = [
+    { body: "{not json", error: "Invalid JSON" },
+    { body: "[]", error: "Batch must be a plain object" },
+    { body: JSON.stringify({ visitId: "bad", events: [{ type: "session_start" }] }), error: "Invalid visitId" },
+    { body: JSON.stringify({ visitId: TELEMETRY_VISIT_ID, events: [] }), error: "events must be a non-empty array" },
+    {
+      body: JSON.stringify({ visitId: TELEMETRY_VISIT_ID, events: [{ type: "not_a_real_event" }] }),
+      error: "Unknown event type",
+    },
+    {
+      body: JSON.stringify({ visitId: TELEMETRY_VISIT_ID, events: [{ type: "session_start", meta: { a: { nested: 1 } } }] }),
+      error: "Invalid meta value",
+    },
+  ];
+
+  for (const { body, error } of invalidBatches) {
+    const { env, rateLimitCalls, rows } = createTelemetryEnv({ analytics: "true" });
+    const res = await handleRequest(makeTelemetryRequest(body), env);
+    assert.equal(res.status, 400, `expected 400 for ${body}`);
+    assert.deepEqual(await readJson(res), { error });
+    assert.equal(rateLimitCalls.length, 0);
+    assert.equal(rows.length, 0);
+  }
+});
+
+test("POST /api/events returns 429 with Retry-After when TELEMETRY_RATE_LIMIT denies, and writes nothing", async () => {
+  const { env, rateLimitCalls, rows } = createTelemetryEnv({
+    analytics: "true",
+    rateLimit: async () => ({ success: false }),
+  });
+  const res = await handleRequest(makeTelemetryRequest(JSON.stringify(VALID_TELEMETRY_BATCH)), env);
+  assert.equal(res.status, 429);
+  assert.equal(res.headers.get("Retry-After"), "60");
+  assert.equal(typeof (await readJson(res)).error, "string");
+  assert.equal(rateLimitCalls.length, 1);
+  assert.equal(rows.length, 0);
+});
+
+test("POST /api/events returns 503 when the rate limiter throws, logging only a sanitized error name", async () => {
+  const seenErrorCalls: unknown[][] = [];
+  const origError = console.error;
+  console.error = (...args) => seenErrorCalls.push(args);
+  try {
+    const { env, rows } = createTelemetryEnv({
+      analytics: "true",
+      rateLimit: async () => {
+        throw new Error("secret-limiter-message");
+      },
+    });
+    const res = await handleRequest(makeTelemetryRequest(JSON.stringify(VALID_TELEMETRY_BATCH)), env);
+    assert.equal(res.status, 503);
+    assert.equal(rows.length, 0);
+
+    const serialized = seenErrorCalls.map((call) => call.map(String).join(" ")).join("\n");
+    assert.ok(serialized.includes('"event":"telemetry_rate_limit_error"'));
+    assert.equal(serialized.includes("secret-limiter-message"), false);
+  } finally {
+    console.error = origError;
+  }
+});
+
+test("POST /api/events without a configured TELEMETRY_RATE_LIMIT skips limiting and still writes", async () => {
+  const { env, rows } = createTelemetryEnv({ analytics: "true", omitRateLimit: true });
+  const res = await handleRequest(makeTelemetryRequest(JSON.stringify(VALID_TELEMETRY_BATCH)), env, {
+    now: () => TELEMETRY_NOW,
+  });
+  assert.equal(res.status, 202);
+  assert.equal(rows.length, 2);
+});
+
+test("POST /api/events returns 503 when MISO_DB is missing and logs a sanitized event", async () => {
+  const seenErrorCalls: unknown[][] = [];
+  const origError = console.error;
+  console.error = (...args) => seenErrorCalls.push(args);
+  try {
+    const { env, rateLimitCalls, executed } = createTelemetryEnv({ analytics: "true", omitDb: true });
+    const res = await handleRequest(makeTelemetryRequest(JSON.stringify(VALID_TELEMETRY_BATCH)), env);
+    assert.equal(res.status, 503);
+    assert.equal(rateLimitCalls.length, 1);
+    assert.equal(executed.length, 0);
+    const serialized = seenErrorCalls.map((call) => call.map(String).join(" ")).join("\n");
+    assert.ok(serialized.includes('"event":"telemetry_d1_missing"'));
+  } finally {
+    console.error = origError;
+  }
+});
+
+test("POST /api/events D1 write failure is logged without failing the 202 response or leaking the message", async () => {
+  const seenErrorCalls: unknown[][] = [];
+  const origError = console.error;
+  console.error = (...args) => seenErrorCalls.push(args);
+  try {
+    const { env } = createTelemetryEnv({ analytics: "true", insertError: new Error("secret-telemetry-write") });
+
+    const { ctx, waitUntilPromises } = createMockCtx();
+    const withCtx = await handleRequest(
+      makeTelemetryRequest(JSON.stringify(VALID_TELEMETRY_BATCH)),
+      env,
+      { now: () => TELEMETRY_NOW },
+      ctx,
+    );
+    assert.equal(withCtx.status, 202);
+    await Promise.all(waitUntilPromises);
+
+    const withoutCtx = await handleRequest(makeTelemetryRequest(JSON.stringify(VALID_TELEMETRY_BATCH)), env, {
+      now: () => TELEMETRY_NOW,
+    });
+    assert.equal(withoutCtx.status, 202);
+
+    const serialized = seenErrorCalls.map((call) => call.map(String).join(" ")).join("\n");
+    assert.ok(serialized.includes('"event":"telemetry_d1_write_error"'));
+    assert.equal(serialized.includes("secret-telemetry-write"), false);
+  } finally {
+    console.error = origError;
+  }
+});
+
+test("worker.scheduled prunes both questions and telemetry events, isolating a failure in one from the other", async () => {
+  const seenErrorCalls: unknown[][] = [];
+  const origError = console.error;
+  console.error = (...args) => seenErrorCalls.push(args);
+  try {
+    const { env, executed } = createTelemetryEnv({
+      analytics: "true",
+      pruneEventsError: new Error("secret-events-prune"),
+    });
+    const { ctx, waitUntilPromises } = createMockCtx();
+    await worker.scheduled({ scheduledTime: TELEMETRY_NOW.getTime(), cron: "0 3 * * *" }, env, ctx);
+    await Promise.all(waitUntilPromises);
+
+    const pruneQuestions = executed.find((statement) => statement.sql.startsWith("DELETE FROM questions"));
+    const pruneEvents = executed.find((statement) => statement.sql.startsWith("DELETE FROM events"));
+    assert.ok(pruneQuestions, "questions prune still runs when events prune fails");
+    assert.ok(pruneEvents, "events prune runs");
+    assert.equal(typeof pruneEvents.bindings[0], "string");
+    const cutoffMs = Date.parse(String(pruneEvents.bindings[0]));
+    assert.ok(cutoffMs < Date.now(), "retention cutoff is in the past");
+
+    const serialized = seenErrorCalls.map((call) => call.map(String).join(" ")).join("\n");
+    assert.ok(serialized.includes('"event":"telemetry_d1_prune_error"'));
+    assert.equal(serialized.includes("secret-events-prune"), false);
   } finally {
     console.error = origError;
   }

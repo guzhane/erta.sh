@@ -111,6 +111,7 @@ import { createOutsideArt } from "./scenes/outside.ts";
 import { createRokeArt } from "./scenes/roke.ts";
 import { createSkyArt } from "./scenes/sky.ts";
 import type { SceneArt } from "./scenes/types.ts";
+import { createBrowserTelemetry } from "./telemetry.ts";
 import { setupTouchControls } from "./touch-controls.ts";
 import {
   available,
@@ -296,6 +297,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
 
   let layout: Layout = { scale: 1, W: 0, H: 0, artY: 0 };
   const start = startFromSearch(window.location.search);
+  const telemetry = createBrowserTelemetry(start.scene);
+  let firstMoveTracked = false;
   let level = LEVELS[start.scene];
   let sceneState = sceneAt(start.scene);
   // ?y= (street only) starts on a platform; the spot is always on a platform or the ground, never inside the art.
@@ -580,7 +583,13 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const keyboardDirection =
       interaction.open !== null || changing || interactiveTarget(document.activeElement) ? 0 : movementDirection(keys);
     const direction = keyboardDirection || (touch?.direction() ?? 0);
+    if (keyboardDirection !== 0) telemetry.setInputMode("keyboard");
+    else if (touch?.direction()) telemetry.setInputMode("touch");
     if (touch?.consumeJump() && !changing) jumpPressed = true;
+    if (!firstMoveTracked && (direction !== 0 || jumpPressed)) {
+      firstMoveTracked = true;
+      telemetry.trackFirstMove(jumpPressed ? "jump" : direction < 0 ? "left" : "right");
+    }
     ensureCurrentDay();
     const previousX = player.x;
     // Behind an open panel or the desktop the game is paused: no physics, and a frame only when something changed.
@@ -678,6 +687,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const previousScene = sceneState.scene;
     sceneState = stepTransition(sceneState, animationMs);
     if (sceneState.scene !== previousScene) enterScene(sceneState.scene, previousScene);
+    if (level.id === "outside") telemetry.trackStreetX(player.x);
 
     let announcedPickupThisFrame = false;
     if (work === "play" && !changing && interaction.open === null) {
@@ -686,6 +696,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         const next = pickUp(treatState, spot.id);
         if (!next.picked) continue;
         treatState = next.state;
+        telemetry.trackTreatFound(spot.id);
         foundSet.add(spot.id);
         saveTreatState();
         updateTreatCounter();
@@ -707,7 +718,10 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const step = footstepEvent(prevWalked, walked, player.grounded, player.vx);
     if (step && !landedThisFrame) audio.sfx.step(surfaceFor(level.id, player.supportId, player.x), step.foot);
     const nowCatAwake = level.id === "office" && misoSpot !== undefined && catAwake(player, misoSpot);
-    if (!prevCatAwake && nowCatAwake) audio.sfx.catWake();
+    if (!prevCatAwake && nowCatAwake) {
+      audio.sfx.catWake();
+      telemetry.trackMiso(available(treatState) > 0 ? "wake_treats" : "wake_empty");
+    }
     prevCatAwake = nowCatAwake;
     if (radioPlaying) audio.updateRadioMix(radioMix(level.id, player.x, RADIO_X));
     if (Math.abs(player.x - startX) > 8 || !player.grounded) prompt?.classList.add("is-hidden");
@@ -827,6 +841,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
 
     const bubbleStops = level.stops.filter((item) => item.kind === "bubble");
     const bubbleStop = interaction.open === null && !changing ? activeStop(bubbleStops, player.x, STOP_RANGE) : undefined;
+    if (bubbleStop?.id === rokeMage.id) telemetry.trackQuest("sparrowhawk");
     // Miso speaks on the office floor once you walk right beside her; no ground bubble exists in the office.
     const catAwakeSpot = level.id === "office" ? catSpeaking(player) : undefined;
     const catHead = interaction.open === null && !changing ? catAwakeSpot : undefined;
@@ -966,6 +981,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   function showDesktop() {
     activeNpcBubble = null;
     desktopOpen = true;
+    telemetry.trackDesktopOpen();
     stale = true;
     if (desktop) {
       desktop.setAttribute("role", "dialog");
@@ -1018,6 +1034,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
 
   // The player arrives in the new scene: standing at the spot the old scene leads to, with the camera on them.
   function enterScene(to: SceneId, from: SceneId) {
+    telemetry.trackScene(to);
     const arriveX = pendingArrivalX ?? arrivalX(from, to);
     pendingArrivalX = null;
     activeNpcBubble = null;
@@ -1109,6 +1126,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       saveTreatState();
       updateTreatCounter();
       if (!result.correct) {
+        telemetry.trackQuest("recruiter_wrong");
         if (quizFeedback) {
           quizFeedback.textContent = result.lines[0] ?? "";
           quizFeedback.hidden = false;
@@ -1117,6 +1135,8 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
         return;
       }
       closePanelUi(false);
+      telemetry.trackQuest("recruiter_right");
+      if (result.rewardTreat) telemetry.trackTreatFound(questNpcs.recruiter.treatId);
       activeNpcBubble = { id: "recruiter", lines: result.lines };
       stale = true;
       if (result.rewardTreat) audio.sfx.copyFeedback(true);
@@ -1156,12 +1176,14 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     if (!valid) return;
 
     if (valid.type === "open_page") {
+      telemetry.trackMiso("action_click");
       window.location.assign(valid.target);
       return;
     }
 
     const target = resolveStopTarget(valid.target);
     if (!target) return;
+    telemetry.trackMiso("action_click");
 
     clearKeys();
     touch?.clear();
@@ -1221,6 +1243,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       return;
     }
     const controller = new AbortController();
+    telemetry.trackMiso("ask_sent");
     misoAbort = controller;
     misoAction = null;
     syncMisoBubble();
@@ -1262,6 +1285,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     if (next.open === null) return;
     if (next.open === "radio") {
       radioPlaying = audio.toggleRadio(radioMix(level.id, player.x, RADIO_X));
+      telemetry.trackRadio(radioPlaying);
       stale = true;
       const heard = announcement(announcedStop, radioPlaying, darkMode);
       if (heard !== announcedStopText) {
@@ -1270,6 +1294,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       }
       return;
     }
+    if (next.open === "lookfar") telemetry.trackQuest("lookfar");
     if (next.open === "light-switch") {
       const toggled = toggleTheme(themePref);
       themePref = toggled.preference;
@@ -1296,9 +1321,15 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     }
     const nearStop = currentStops(false).find((item) => item.id === next.open);
     if (nearStop?.kind === "npc") {
+      if (nearStop.id === "fisherman") telemetry.trackQuest("fisherman");
+      if (nearStop.id === "recruiter") telemetry.trackQuest("recruiter_start");
+      if (nearStop.id === "pig") telemetry.trackQuest("pig");
+      if (nearStop.id === "stagehand") telemetry.trackQuest("stagehand");
+      if (nearStop.id === "warrior") telemetry.trackQuest("warrior_shortcut");
       if (nearStop.id === "recruiter" && !hasFound(treatState, questNpcs.recruiter.treatId)) {
         const quizPanel = panelFor("recruiter");
         if (quizPanel) {
+          telemetry.trackStopOpen("recruiter");
           activeNpcBubble = null;
           interaction = next;
           populateRecruiterQuiz();
@@ -1320,6 +1351,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       saveTreatState();
       updateTreatCounter();
       if (result.shortcutTo) {
+        telemetry.trackQuest("warrior_shortcut");
         activeNpcBubble = null;
         if (gameStatus) gameStatus.textContent = questAnnouncements.warriorShortcut;
         goTo(result.shortcutTo);
@@ -1327,8 +1359,14 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       }
       activeNpcBubble = { id: nearStop.id, lines: result.lines };
       stale = true;
-      if (result.rewardTreat) audio.sfx.copyFeedback(true);
-      else audio.sfx.bubble("wanderer");
+      if (result.rewardTreat) {
+        audio.sfx.copyFeedback(true);
+        if (nearStop.id === "pig" || nearStop.id === "stagehand") {
+          telemetry.trackTreatFound(questNpcs[nearStop.id].treatId);
+        }
+      } else {
+        audio.sfx.bubble("wanderer");
+      }
       // Preserve NPC dialogue or treat reward in #game-status across the next frame by syncing the current stop announcement first.
       announcedStop = nearStop;
       announcedStopText = announcement(nearStop, radioPlaying);
@@ -1352,6 +1390,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     if (!panel) return;
     activeNpcBubble = null;
     interaction = next;
+    telemetry.trackStopOpen(next.open);
     if (next.open !== cat.id) {
       const recorded = recordStopOpened(quests, next.open);
       if (recorded.changed) {
@@ -1366,6 +1405,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     panel.classList.add("is-open");
     audio.sfx.panelOpen(openedStop?.content.type === "talk" ? "talk" : next.open);
     if (next.open === cat.id) {
+      telemetry.trackMiso("open_dialog");
       setMisoWaiting(false);
       if (misoInput && available(treatState) > 0) {
         misoInput.value = "";
@@ -1497,6 +1537,13 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   }
 
   desktop?.addEventListener("desktop:exit", closeDesktop);
+  desktop?.addEventListener("desktop:telemetry", (event) => {
+    const detail = (event as CustomEvent<{ kind?: string; target?: string }>).detail;
+    if (!detail?.target) return;
+    if (detail.kind === "window") telemetry.trackDesktopWindow(detail.target);
+    else if (detail.kind === "blog_post") telemetry.trackDesktopBlogPost(detail.target);
+    else if (detail.kind === "link") telemetry.trackDesktopLink(detail.target);
+  });
   desktop?.addEventListener("desktop:mute-toggle", () => toggleMute(false));
   desktop?.addEventListener("desktop:sfx", (event) => {
     const detail = (event as CustomEvent<{ kind: string; open?: boolean; ok?: boolean }>).detail;
