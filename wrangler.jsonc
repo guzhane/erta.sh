@@ -49,6 +49,41 @@
   "triggers": {
     "crons": ["0 3 * * *"]
   },
+  // Preview-safe bindings for Cloudflare Worker Previews (PR/branch builds). Uses staging resources with APIs off.
+  "previews": {
+    "vars": {
+      "MISO_ENABLED": "false",
+      "MISO_MODEL": "gemini-3.5-flash-lite",
+      "MISO_DAILY_CAP": "50",
+      "ANALYTICS_ENABLED": "false"
+    },
+    "d1_databases": [
+      {
+        "binding": "MISO_DB",
+        "database_name": "erta-sh-miso-staging",
+        "database_id": "692c0407-94cd-4f35-a830-b8a00a6a8a8b",
+        "migrations_dir": "migrations"
+      }
+    ],
+    "ratelimits": [
+      {
+        "name": "MISO_RATE_LIMIT",
+        "namespace_id": "1002",
+        "simple": {
+          "limit": 6,
+          "period": 60
+        }
+      },
+      {
+        "name": "TELEMETRY_RATE_LIMIT",
+        "namespace_id": "1004",
+        "simple": {
+          "limit": 30,
+          "period": 60
+        }
+      }
+    ]
+  },
   // Isolated staging Worker (https://staging.erta.sh/) so testing never touches production `erta-sh`.
   "env": {
     "staging": {
