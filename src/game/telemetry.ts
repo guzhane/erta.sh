@@ -8,7 +8,7 @@ import {
   type TelemetryMeta,
 } from "../lib/telemetry-schema.ts";
 
-type Scene = "outside" | "office" | "sky" | "roke";
+type Scene = "outside" | "office" | "sky" | "sky2" | "sky3" | "roke";
 type Input = "keyboard" | "touch";
 type Options = {
   now?: () => number;

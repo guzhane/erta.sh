@@ -1,6 +1,8 @@
 // Keyboard routing as a pure decision: what a key press or release means right now. main.ts turns the answer into
 // effects (preventDefault, opening a panel, changing scene); nothing here touches the DOM.
 
+import type { SceneId } from "../levels/scenes.ts";
+import { isSkyScene } from "../levels/sky.ts";
 import { isDropKey, isGameKey, isJumpKey } from "./movement.ts";
 
 export type KeyInput = {
@@ -25,7 +27,7 @@ export type KeyState = {
   /** The zoom into or out of the computer is running. */
   zooming: boolean;
   panelOpen: boolean;
-  scene: "outside" | "office" | "sky" | "roke";
+  scene: SceneId;
   /** A scene change is running. */
   transition: boolean;
 };
@@ -77,7 +79,7 @@ export function routeKey(input: KeyInput, state: KeyState): KeyAction {
   if (input.ctrlKey || input.metaKey || input.altKey) return NONE;
 
   if (input.key === "Escape") {
-    return (state.scene === "office" || state.scene === "roke") && !input.repeat && !state.transition
+    return (state.scene === "office" || state.scene === "roke" || isSkyScene(state.scene)) && !input.repeat && !state.transition
       ? { kind: "leave-office" }
       : NONE;
   }

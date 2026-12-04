@@ -2,6 +2,7 @@
 // muffled mix when listening from inside the office.
 
 import type { SceneId } from "../levels/scenes.ts";
+import { isSkyScene } from "../levels/sky.ts";
 
 export type RadioMix = {
   /** Gain multiplier in [0, 1] applied after the radio's base music level. */
@@ -32,7 +33,7 @@ function clamp(value: number, min: number, max: number): number {
 
 /** Computes gain, low-pass cutoff and stereo pan for the street radio given the player's scene and position. */
 export function radioMix(scene: SceneId, playerX: number, radioX: number): RadioMix {
-  if (scene === "sky" || scene === "roke") {
+  if (isSkyScene(scene) || scene === "roke") {
     return { gain: 0, filterHz: RADIO_SPATIAL.officeFilterHz, pan: 0 };
   }
   if (scene === "office") {

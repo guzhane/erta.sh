@@ -36,7 +36,10 @@ export const SIGN_RIGHT = signLabels.right;
 export const SIGN_LEFT = signLabels.left;
 
 export type StopKind = "bubble" | "building" | "object" | "door" | "radio" | "switch";
-export type StopContent = { type: "intro" | "job" | "project" | "talk" | "office" | "radio" | "wanderer" | "roke"; id: string };
+export type StopContent = {
+  type: "intro" | "job" | "project" | "talk" | "office" | "radio" | "wanderer" | "roke" | "sky";
+  id: string;
+};
 export type Stop = {
   id: string;
   /** Where the character stands to use the stop. */
