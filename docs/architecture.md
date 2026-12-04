@@ -208,17 +208,14 @@ slugs the schema checks, and no IP, cookie or device identifier is stored. `work
 `events` table (`migrations/0002_telemetry_events.sql`, in the Miso D1 database), and the daily cron prunes rows older than 90
 days. `pnpm analytics` reads the table into a terminal report. Kill switch, rate limit and migration steps are in `docs/deploy.md`.
 
-## Normal pages
+## Plain pages
 
-`/about`, `/blog`, `/blog/<slug>`, `/resume` and the 404 are ordinary pages, not part of the game. Posts are MDX files in
+`/plain` (also served at `plain.erta.sh`), `/blog`, `/blog/<slug>` and the 404 are ordinary pages, not part of the game. Posts are MDX files in
 `src/content/blog/` (a content collection defined in `src/content.config.ts`: title, publishedAt, summary),
-rendered with `src/layouts/Page.astro` and `src/styles/page.css`. The layout sets the title, description,
+rendered with `src/layouts/Plain.astro` and `src/styles/plain.css`. The layout sets the title, description,
 canonical URL and OG tags. The same two colors apply: code blocks are cream on ink
 (Shiki is off), images get an ink frame and keep their own colors (blog images are exempt from the two-color rule, see
-`docs/art-style.md`). `Page.astro` puts the same row of links in a `<header class="site-header">` before
-`<main>` (so the skip link passes them) and again in the footer (back to the game at `/?at=office`, Blog, Resume, About,
-RSS), with the current page marked by `aria-current`. Printing drops both, prints in ink without backgrounds (status chips
-get an ink frame, `pre` and `th` print ink on white) and keeps headings with what follows. The build also
+`docs/art-style.md`). Legacy `/about` and `/resume` URLs 301-redirect to `/plain/` via `public/_redirects`. The build also
 writes `/rss.xml` and a sitemap.
 
 `/resume` renders `src/components/Resume.astro` (profile, jobs newest first, projects, talks, education, skills, and a CV
@@ -231,8 +228,8 @@ and employer shown everywhere come from `currentJob` in `src/data/jobs.ts` (the 
 
 ## Accessibility, no-JS and SEO
 
-- **Skip link.** The first focusable element on `/` is "Skip the game, read it as a page" (visible on focus), linking to `/about/`
-  (`pages/about.astro`: intro, work, projects, talks and links on `Page.astro`). It is inert while the desktop is open.
+- **Skip link.** The first focusable element on `/` is "Skip the game, read it as a page" (visible on focus), linking to `/plain/`
+  (`pages/plain.astro`: intro, writing, work, projects and talks on `Plain.astro`). It is inert while the desktop is open.
 - **Without JS** (`html:not(.js)`): the page reads top to bottom as h1 (name), the intro, then Work, Projects and Talks (`h2`; each stop's
   panel is an `h3`, grouped in `index.astro`) and an Elsewhere list (`components/Elsewhere.astro`: blog, resume, CV, email, LinkedIn,
   GitHub). Hidden (`display: none`): the canvas, the touch buttons, the desktop (a second copy of the resume), the speech bubbles (`.stops`), the skip link, the panels' close buttons and scroll cue, and the

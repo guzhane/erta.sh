@@ -1,0 +1,5 @@
+# Redirect legacy routes consolidated into /plain/
+/about /plain/ 301
+/about/ /plain/ 301
+/resume /plain/ 301
+/resume/ /plain/ 301

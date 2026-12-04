@@ -1360,7 +1360,6 @@ const icons: {
       const href = anchor.getAttribute("href") ?? "";
       let target: string;
       if (href === "/rss.xml") target = "rss";
-      else if (href === "/resume/" || href.startsWith("/resume/")) target = "resume_page";
       else if (href === "/blog/" || href.startsWith("/blog/")) target = "blog_page";
       else target = "external";
       root.dispatchEvent(new CustomEvent("desktop:telemetry", { bubbles: true, detail: { kind: "link", target } }));
