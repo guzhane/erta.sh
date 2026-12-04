@@ -42,11 +42,11 @@ pnpm check        # lint, typecheck, tests and build: what CI runs
 
 ```
 src/
-  pages/        routes: the game at /, /about, /blog, /blog/<slug>, /resume, /rss.xml and the 404
+  pages/        routes: the game at /, /plain (also plain.erta.sh), /blog, /blog/<slug>, /rss.xml and the 404
   content/blog/ blog posts as MDX; the file name is the slug
-  layouts/      Page.astro, the layout for normal (non-game) pages
-  styles/       page.css, two-color styles for those pages; tokens.css, the two colors and the checker tile for every page
-  components/   Resume.astro (the /resume page and the desktop's Resume window), Desktop.astro and Window.astro (the retro desktop on the office computer), AskMiso.astro (the Ask Miso dialog), Panel.astro and StopContent.astro (a stop's text), ExternalLink.astro (a new-tab link with its arrow cue)
+  layouts/      Plain.astro, the layout for plain (non-game) pages
+  styles/       plain.css, two-color styles for those pages; tokens.css, the two colors and the checker tile for every page
+  components/   Resume.astro (the desktop's Resume window), Desktop.astro and Window.astro (the retro desktop on the office computer), AskMiso.astro (the Ask Miso dialog), Panel.astro and StopContent.astro (a stop's text), ExternalLink.astro (a new-tab link with its arrow cue)
   lib/          small pure helpers (post dates and sorting, resume ordering, the CSP hash check, JSON-LD escaping, Miso knowledge & action allowlist)
   data/         the content: jobs, projects, talks, profile, resume extras, generated Miso post text, and the words shown in the game
   game/

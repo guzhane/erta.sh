@@ -23,6 +23,19 @@ export const STAGING_HOSTS = new Set(["staging.erta.sh", "plain.staging.erta.sh"
 // `navigator.sendBeacon` may send either type, so both are accepted for telemetry.
 const TELEMETRY_MEDIA_TYPES = new Set<string>(["application/json", "text/plain"]);
 
+// Security and cache headers mirrored from `public/_headers` (tested in `worker/handler.test.ts` to stay in lockstep).
+// Cloudflare Workers Static Assets does not apply `_headers` to requests intercepted by `run_worker_first` (`/` and
+// `/index.html` in production; `/*` in staging), so the Worker attaches them on every `ASSETS.fetch` response.
+export const ASSET_SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Content-Security-Policy":
+    "default-src 'self'; script-src 'self' 'sha256-WZRJfWvsnNCPcxzZwvyhovnZGqhZaC+8gPGPRbx6wTk=' 'sha256-KDR1+fWtUWx0cIQf2PbBNhRda2Ea/G9qLcnCc+j9Qrc='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+} as const;
+export const ASSET_DEFAULT_CACHE_CONTROL = "public, max-age=0, must-revalidate";
+export const ASSET_IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
+
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "no-store",
@@ -103,9 +116,15 @@ function isStagingHost(hostname: string): boolean {
   return STAGING_HOSTS.has(hostname.toLowerCase());
 }
 
-function withNoindexHeader(response: Response): Response {
+function withAssetHeaders(response: Response, pathname: string, staging: boolean): Response {
   const headers = new Headers(response.headers);
-  headers.set("X-Robots-Tag", "noindex, nofollow");
+  for (const [name, value] of Object.entries(ASSET_SECURITY_HEADERS)) {
+    headers.set(name, value);
+  }
+  headers.set("Cache-Control", pathname.startsWith("/_astro/") ? ASSET_IMMUTABLE_CACHE_CONTROL : ASSET_DEFAULT_CACHE_CONTROL);
+  if (staging) {
+    headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -491,5 +510,5 @@ export async function handleRequest(
     response = await env.ASSETS.fetch(request);
   }
 
-  return staging ? withNoindexHeader(response) : response;
+  return withAssetHeaders(response, pathname, staging);
 }

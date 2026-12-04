@@ -1,6 +1,6 @@
 # Deploying to Cloudflare
 
-erta.sh is a static Astro build (`dist/`) served by **Cloudflare Workers static assets** behind a small Worker (`worker/index.ts`) that runs only for `/api/*` (`assets.run_worker_first: ["/api/*"]`). Every other path is served directly from static assets, with headers from [`public/_headers`](../public/_headers) and unknown URLs returning `dist/404.html` (from `src/pages/404.astro`). The config is [`wrangler.jsonc`](../wrangler.jsonc).
+erta.sh is a static Astro build (`dist/`) served by **Cloudflare Workers static assets** behind a small Worker (`worker/index.ts`) that runs first for `/`, `/index.html`, and `/api/*` (`assets.run_worker_first: ["/", "/index.html", "/api/*"]`, and `["/*"]` in staging). Every other path is served directly from static assets, with headers from [`public/_headers`](../public/_headers), legacy redirects from [`public/_redirects`](../public/_redirects), and unknown URLs returning `dist/404.html` (from `src/pages/404.astro`). Because Cloudflare Workers Static Assets does not apply `_headers` to `run_worker_first` responses returned via `ASSETS.fetch`, `worker/handler.ts` mirrors the same security and cache headers on those responses (tested in lockstep in `worker/handler.test.ts`). The config is [`wrangler.jsonc`](../wrangler.jsonc).
 
 Reference: [Workers static assets](https://developers.cloudflare.com/workers/static-assets/) (config keys, `not_found_handling`, `run_worker_first`), [headers](https://developers.cloudflare.com/workers/static-assets/headers/), [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/), [D1](https://developers.cloudflare.com/d1/).
 
@@ -22,14 +22,14 @@ Wrangler runs through `pnpm dlx wrangler@4.169.1` instead of a devDependency. Wr
 ## First deploy (by hand)
 
 1. `pnpm dlx wrangler@4.169.1 login` (opens a browser to authorize your Cloudflare account).
-2. `pnpm run deploy` (not bare `pnpm deploy`, which is a different built-in pnpm command). The first run creates the `erta-sh` Worker and prints a `https://erta-sh.<account>.workers.dev` URL. Open it and click through `/`, `/blog/`, `/resume/` and a bogus URL (should show the 404 page).
+2. `pnpm run deploy` (not bare `pnpm deploy`, which is a different built-in pnpm command). The first run creates the `erta-sh` Worker and prints a `https://erta-sh.<account>.workers.dev` URL. Open it and click through `/`, `/plain/`, `/blog/` and a bogus URL (should show the 404 page).
 
 ## Attach erta.sh
 
 The erta.sh zone must be on Cloudflare (nameservers pointed at Cloudflare at the registrar).
 
 1. Cloudflare dashboard, Workers & Pages, the `erta-sh` Worker, Settings, Domains & Routes, **Add**, Custom Domain, enter `erta.sh`. Cloudflare creates the DNS record and issues the certificate itself.
-2. Add `plain.erta.sh` the same way on the `erta-sh` Worker (and optionally `plain.staging.erta.sh` on `erta-sh-staging`). `worker/handler.ts` rewrites `/` and `/index.html` on `plain.erta.sh` (and `plain.staging.erta.sh`) to `/plain/`, while `/blog/*`, `/resume/`, `/oguzhan-ertas-cv.pdf` and `/rss.xml` serve directly from static assets.
+2. Add `plain.erta.sh` the same way on the `erta-sh` Worker (and optionally `plain.staging.erta.sh` on `erta-sh-staging`). `worker/handler.ts` rewrites `/` and `/index.html` on `plain.erta.sh` (and `plain.staging.erta.sh`) to `/plain/`, while `/blog/*`, `/oguzhan-ertas-cv.pdf` and `/rss.xml` serve directly from static assets.
 3. Optional: add `www.erta.sh` the same way, or leave it unset.
 4. Wait for the certificate to go active (minutes), then check https://erta.sh and https://plain.erta.sh.
 5. Alternative: put `"routes": [{ "pattern": "erta.sh", "custom_domain": true }]` in `wrangler.jsonc` and redeploy. Not done yet, so that the first deploy cannot touch DNS by accident.
@@ -52,7 +52,7 @@ Dashboard: Worker, Deployments, pick an earlier version, **Rollback**. CLI: `pnp
 
 ## Headers
 
-`public/_headers` ships with every deploy: `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a CSP, `no-cache`-style revalidation for HTML, and a one-year `immutable` cache for `/_astro/*` (hashed file names). The CSP allows only same-origin resources, plus inline styles because Astro emits per-page `<style>` blocks. It was checked with `pnpm preview:cf` on every page and the 404: no violations and the game still draws. If a new feature loads something from another origin (analytics, embeds), extend the CSP in the same change.
+`public/_headers` ships with every deploy (and `worker/handler.ts` mirrors it on `run_worker_first` asset responses): `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, a CSP, `no-cache`-style revalidation for HTML, and a one-year `immutable` cache for `/_astro/*` (hashed file names). The CSP allows only same-origin resources, plus inline styles because Astro emits per-page `<style>` blocks. It was checked with `pnpm preview:cf` on every page and the 404: no violations and the game still draws. If a new feature loads something from another origin (analytics, embeds), extend the CSP in the same change.
 
 Scripts have no `'unsafe-inline'`. The one inline script (the `js` class toggle in `src/pages/index.astro`) is allowed by its SHA-256 hash in `script-src`; bundled scripts are kept out of the HTML by `vite.build.assetsInlineLimit` in `astro.config.mjs`, so they load from `/_astro/` under `'self'`. `pnpm build` fails if a built page has an inline script whose hash is not in `_headers`, and prints the hash to add (`src/lib/csp.ts`).
 

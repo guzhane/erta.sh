@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { MISO_MAX_QUESTION_LENGTH, miso } from "../src/data/secrets.ts";
 import { mapMisoResponse } from "../src/game/miso-client.ts";
 import { TELEMETRY_MAX_BODY_BYTES } from "../src/lib/telemetry-schema.ts";
-import { handleRequest, MISO_MAX_BODY_BYTES } from "./handler.ts";
+import {
+  ASSET_DEFAULT_CACHE_CONTROL,
+  ASSET_IMMUTABLE_CACHE_CONTROL,
+  ASSET_SECURITY_HEADERS,
+  handleRequest,
+  MISO_MAX_BODY_BYTES,
+} from "./handler.ts";
 import worker from "./index.ts";
 import type {
   AssetsBinding,
@@ -569,15 +576,17 @@ test("injected askMiso dependency receives trimmed question, strips meta, and ma
   assert.deepEqual(JSON.parse(rawErrText), { reason: "upstream", error: miso.canned.napping });
 });
 
-test("non-/api/* paths delegate directly to ASSETS.fetch", async () => {
+test("non-/api/* paths delegate to ASSETS.fetch with security and cache headers applied", async () => {
   for (const url of [
     "https://erta.sh/",
-    "https://erta.sh/about/",
+    "https://erta.sh/plain/",
+    "https://erta.sh/_astro/index.abc123.js",
     "https://erta.sh/does-not-exist",
     "https://erta.sh/api-info",
   ]) {
+    const expectedStatus = url.endsWith("does-not-exist") ? 404 : 200;
     const assetResponse = new Response(`asset:${url}`, {
-      status: url.endsWith("does-not-exist") ? 404 : 200,
+      status: expectedStatus,
       headers: { "Content-Type": "text/html; charset=utf-8" },
     });
     const { env, assetsCalls, rateLimitCalls } = createTestEnv({
@@ -585,11 +594,51 @@ test("non-/api/* paths delegate directly to ASSETS.fetch", async () => {
     });
     const req = new Request(url);
     const res = await handleRequest(req, env);
-    assert.equal(res, assetResponse);
+    assert.equal(res.status, expectedStatus);
+    assert.equal(await res.text(), `asset:${url}`);
+    assert.equal(res.headers.get("Content-Type"), "text/html; charset=utf-8");
+    for (const [name, value] of Object.entries(ASSET_SECURITY_HEADERS)) {
+      assert.equal(res.headers.get(name), value, `${url} missing or mismatched header ${name}`);
+    }
+    const expectedCache = new URL(url).pathname.startsWith("/_astro/")
+      ? ASSET_IMMUTABLE_CACHE_CONTROL
+      : ASSET_DEFAULT_CACHE_CONTROL;
+    assert.equal(res.headers.get("Cache-Control"), expectedCache);
+    assert.equal(res.headers.get("X-Robots-Tag"), null);
     assert.equal(assetsCalls.length, 1);
     assert.equal(assetsCalls[0].url, url);
     assert.equal(rateLimitCalls.length, 0);
   }
+});
+
+test("Worker asset security and cache headers stay in lockstep with public/_headers", () => {
+  const raw = readFileSync(new URL("../public/_headers", import.meta.url), "utf8");
+  const blocks = new Map<string, Map<string, string>>();
+  let currentPath: string | null = null;
+  for (const line of raw.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    if (!line.startsWith(" ") && !line.startsWith("\t")) {
+      currentPath = trimmed;
+      blocks.set(currentPath, new Map());
+      continue;
+    }
+    if (!currentPath || trimmed.startsWith("!")) continue;
+    const sep = trimmed.indexOf(":");
+    if (sep <= 0) continue;
+    blocks.get(currentPath)?.set(trimmed.slice(0, sep).trim(), trimmed.slice(sep + 1).trim());
+  }
+
+  const rootHeaders = blocks.get("/*");
+  const astroHeaders = blocks.get("/_astro/*");
+  assert.ok(rootHeaders, "public/_headers must define a /* block");
+  assert.ok(astroHeaders, "public/_headers must define a /_astro/* block");
+
+  for (const [name, value] of Object.entries(ASSET_SECURITY_HEADERS)) {
+    assert.equal(rootHeaders.get(name), value, `public/_headers /* ${name} must match ASSET_SECURITY_HEADERS`);
+  }
+  assert.equal(rootHeaders.get("Cache-Control"), ASSET_DEFAULT_CACHE_CONTROL);
+  assert.equal(astroHeaders.get("Cache-Control"), ASSET_IMMUTABLE_CACHE_CONTROL);
 });
 
 test("plain subdomain root rewrites to /plain/ while subpaths delegate unchanged", async () => {
