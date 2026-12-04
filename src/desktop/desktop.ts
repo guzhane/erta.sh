@@ -34,8 +34,25 @@ export function moveFocus(index: number, count: number, cols: number, key: Focus
 
 const FOCUS_KEYS: readonly string[] = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"];
 
+const WASD_FOCUS_MAP: Readonly<Record<string, FocusKey>> = {
+  w: "ArrowUp",
+  W: "ArrowUp",
+  a: "ArrowLeft",
+  A: "ArrowLeft",
+  s: "ArrowDown",
+  S: "ArrowDown",
+  d: "ArrowRight",
+  D: "ArrowRight",
+};
+
 export function isFocusKey(key: string): key is FocusKey {
   return FOCUS_KEYS.includes(key);
+}
+
+/** Maps arrow keys, Home/End, and WASD to a desktop `FocusKey`, or `null` for any other key. */
+export function focusKeyFor(key: string): FocusKey | null {
+  if (isFocusKey(key)) return key;
+  return WASD_FOCUS_MAP[key] ?? null;
 }
 
 /** One window open at a time; `opener` is the id of the control that gets focus back when it closes. */

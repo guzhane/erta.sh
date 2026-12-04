@@ -7,6 +7,7 @@ import {
   closeWindow,
   copyText,
   escapeAction,
+  focusKeyFor,
   formatClock,
   moveFocus,
   openBlogPost,
@@ -31,6 +32,17 @@ test("moveFocus works in a single column and with odd counts", () => {
   assert.equal(moveFocus(0, 4, 1, "ArrowDown"), 1);
   assert.equal(moveFocus(2, 3, 2, "ArrowDown"), 2);
   assert.equal(moveFocus(0, 0, 2, "ArrowDown"), 0);
+});
+
+test("focusKeyFor maps WASD, arrows, and Home/End", () => {
+  assert.equal(focusKeyFor("w"), "ArrowUp");
+  assert.equal(focusKeyFor("W"), "ArrowUp");
+  assert.equal(focusKeyFor("a"), "ArrowLeft");
+  assert.equal(focusKeyFor("s"), "ArrowDown");
+  assert.equal(focusKeyFor("d"), "ArrowRight");
+  assert.equal(focusKeyFor("ArrowLeft"), "ArrowLeft");
+  assert.equal(focusKeyFor("Home"), "Home");
+  assert.equal(focusKeyFor("x"), null);
 });
 
 test("window state, blog post reader, Esc and status hints", () => {
