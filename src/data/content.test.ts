@@ -93,7 +93,7 @@ test("desktop Contact and Privacy notes have headings and non-empty lines", () =
   assert.ok(contactNote.lines.length > 0);
   assert.equal(privacyNote.linkLabel, "Privacy");
   assert.equal(privacyNote.heading, "Privacy");
-  assert.equal(privacyNote.lines.length, 3);
+  assert.equal(privacyNote.lines.length, 4);
   for (const line of privacyNote.lines) assert.ok(line.trim().length > 0);
 });
 

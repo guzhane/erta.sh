@@ -29,10 +29,11 @@ export interface WorkerExecutionContext {
   passThroughOnException(): void;
 }
 
-/** Minimal Cloudflare D1 prepared statement subset used by Miso cap and logging queries. */
+/** Minimal Cloudflare D1 prepared statement subset used by Miso cap, logging, and scores queries. */
 export interface D1PreparedStatementBinding {
   bind(...values: unknown[]): D1PreparedStatementBinding;
   first<T = Record<string, unknown>>(): Promise<T | null>;
+  all?<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
   run(): Promise<unknown>;
 }
 
@@ -60,6 +61,8 @@ export interface WorkerEnv {
   GOOGLE_AI_STUDIO_API_KEY?: string;
   TELEMETRY_RATE_LIMIT?: RateLimitBinding;
   ANALYTICS_ENABLED?: string;
+  SCORES_RATE_LIMIT?: RateLimitBinding;
+  SCORES_ENABLED?: string;
 }
 
 /** Optional navigation hint attached to a Miso answer. */

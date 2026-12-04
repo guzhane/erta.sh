@@ -1,0 +1,998 @@
+---
+// Playable 1-bit Minesweeper (9x9, 10 mines) + Top 10 leaderboard inside a desktop window.
+// Strictly two colors (--ink and --cream), crisp 1-bit stipple and pixel SVGs.
+import { MINES_COLS, MINES_COUNT, MINES_ROWS } from "../desktop/games/minesweeper.ts";
+import Window from "./Window.astro";
+
+const totalCells = MINES_COLS * MINES_ROWS;
+---
+
+<Window id="minesweeper-window" title="Minesweeper">
+  <div class="mines-win">
+    <div class="mines-hud">
+      <div class="mines-stats">
+        <span class="mines-stat">MINES <strong id="mines-remaining">{MINES_COUNT}</strong></span>
+        <span class="mines-stat">TIME <strong id="mines-time">0.0s</strong></span>
+        <span class="mines-stat">BEST <strong id="mines-best">--</strong></span>
+      </div>
+      <div class="mines-actions">
+        <button class="mines-btn" type="button" id="mines-flag-mode" aria-pressed="false">Flag</button>
+        <button class="mines-btn" type="button" id="mines-new">New</button>
+        <button class="mines-btn" type="button" id="mines-board-toggle" aria-pressed="false">Top 10</button>
+      </div>
+    </div>
+
+    <div id="mines-play-view">
+      <div class="mines-stage">
+        <div
+          class="mines-grid"
+          id="mines-grid"
+          role="grid"
+          aria-label="Minesweeper 9 by 9 board"
+          data-status="idle"
+        >
+          {
+            Array.from({ length: totalCells }, (_, i) => {
+              const row = Math.floor(i / MINES_COLS) + 1;
+              const col = (i % MINES_COLS) + 1;
+              return (
+                <button
+                  type="button"
+                  class="mine-cell"
+                  data-cell={i}
+                  data-state="unrevealed"
+                  tabindex={i === 0 ? 0 : -1}
+                  aria-label={`Row ${row}, Column ${col}: unrevealed`}
+                />
+              );
+            })
+          }
+        </div>
+      </div>
+
+      <div class="mines-panel">
+        <div class="mines-status-row">
+          <p class="mines-status" id="mines-status" role="status" aria-live="polite">
+            Click any square to start · Right-click or F to flag
+          </p>
+          <span class="mines-badge" id="mines-new-best" hidden>NEW BEST!</span>
+        </div>
+
+        <form class="mines-submit-form" id="mines-submit-form" hidden>
+          <label class="sr-only" for="mines-name">Player name</label>
+          <input
+            class="mines-name-input"
+            id="mines-name"
+            type="text"
+            minlength="2"
+            maxlength="12"
+            placeholder="Name (2-12)"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button class="mines-btn mines-btn-primary" id="mines-save" type="submit">Save time</button>
+        </form>
+
+        <div class="mines-panel-footer">
+          <span class="mines-submit-status" id="mines-submit-status" role="status" aria-live="polite"></span>
+          <button class="mines-btn mines-btn-primary" id="mines-again" type="button" hidden>Play again</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="mines-board-view" hidden>
+      <div class="mines-board-head">
+        <h2 class="mines-board-title">Top 10 — Minesweeper</h2>
+        <div class="mines-board-actions">
+          <button class="mines-btn mines-btn-primary" type="button" id="mines-back">Back to game</button>
+          <button class="mines-btn" type="button" id="mines-refresh">Refresh</button>
+        </div>
+      </div>
+
+      <p class="mines-board-status" id="mines-board-status" role="status" aria-live="polite"></p>
+
+      <table class="mines-board-table" id="mines-board-table" hidden>
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">Name</th>
+            <th scope="col" class="mines-col-score">Time</th>
+          </tr>
+        </thead>
+        <tbody id="mines-board-rows"></tbody>
+      </table>
+    </div>
+
+    <template id="mines-flag-tpl">
+      <svg class="mine-icon" viewBox="0 0 9 9" width="18" height="18" aria-hidden="true" shape-rendering="crispEdges">
+        <path fill="currentColor" d="M4 1h1v5H4zM2 2h2v1H2zM1 3h3v1H1zM2 4h2v1H2zM2 6h5v1H2zM1 7h7v1H1z" />
+      </svg>
+    </template>
+
+    <template id="mines-mine-tpl">
+      <svg class="mine-icon" viewBox="0 0 9 9" width="18" height="18" aria-hidden="true" shape-rendering="crispEdges">
+        <path
+          fill="currentColor"
+          d="M4 0h1v1H4zM1 1h1v1H1zM3 1h3v1H3zM7 1h1v1H7zM2 2h1v1H2zM4 2h3v1H4zM1 3h7v1H1zM0 4h9v1H0zM1 5h7v1H1zM2 6h5v1H2zM1 7h1v1H1zM3 7h3v1H3zM7 7h1v1H7zM4 8h1v1H4z"
+        />
+      </svg>
+    </template>
+  </div>
+</Window>
+
+<style is:global>
+  .desktop .mines-win {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-family: var(--pixel);
+    color: var(--ink);
+  }
+
+  .desktop .mines-hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .desktop .mines-stats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    font-size: 1.375rem;
+    line-height: 1.1;
+  }
+
+  .desktop .mines-stat strong {
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    margin-left: 4px;
+  }
+
+  .desktop .mines-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .desktop .mines-btn {
+    padding: 3px 10px;
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    color: var(--ink);
+    font: inherit;
+    font-size: 1.125rem;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+
+  .desktop .mines-btn[aria-pressed="true"],
+  .desktop .mines-btn-primary {
+    background: var(--ink);
+    color: var(--cream);
+  }
+
+  .desktop .mines-btn[disabled] {
+    border-style: dashed;
+    cursor: default;
+  }
+
+  @media (hover: hover) {
+    .desktop .mines-btn:not([disabled]):hover {
+      background: var(--ink);
+      color: var(--cream);
+    }
+
+    .desktop .mines-btn[aria-pressed="true"]:not([disabled]):hover,
+    .desktop .mines-btn-primary:not([disabled]):hover {
+      background: var(--cream);
+      color: var(--ink);
+    }
+  }
+
+  .desktop:not([data-pointer]) .mines-btn:focus-visible,
+  .desktop:not([data-pointer]) .mines-name-input:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .desktop .mines-btn-primary::selection,
+  .desktop .mines-btn[aria-pressed="true"]::selection,
+  .desktop .mines-badge::selection,
+  .desktop .mines-board-table th::selection,
+  .desktop .mine-cell[data-state="detonated"]::selection {
+    background: var(--cream);
+    color: var(--ink);
+  }
+
+  .desktop .mines-stage {
+    display: flex;
+    justify-content: center;
+  }
+
+  .desktop .mines-grid {
+    display: grid;
+    grid-template-columns: repeat(9, 32px);
+    gap: 2px;
+    border: 2px solid var(--ink);
+    background: var(--ink);
+    width: fit-content;
+    max-width: 100%;
+    touch-action: manipulation;
+  }
+
+  .desktop .mine-cell {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    background-color: var(--cream);
+    background-image: var(--stipple);
+    background-size: 8px 8px;
+    image-rendering: pixelated;
+    color: var(--ink);
+    font-family: var(--pixel);
+    font-size: 1.375rem;
+    line-height: 1;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .desktop .mine-cell[data-state="revealed"],
+  .desktop .mine-cell[data-state="flagged"],
+  .desktop .mine-cell[data-state="mine"] {
+    background: var(--cream);
+    background-image: none;
+    color: var(--ink);
+  }
+
+  .desktop .mine-cell[data-state="detonated"] {
+    background: var(--ink);
+    background-image: none;
+    color: var(--cream);
+  }
+
+  .desktop .mines-grid[data-status="won"] .mine-cell,
+  .desktop .mines-grid[data-status="lost"] .mine-cell,
+  .desktop .mine-cell[data-state="revealed"][data-adjacent="0"] {
+    cursor: default;
+  }
+
+  @media (hover: hover) {
+    .desktop .mines-grid[data-status="idle"] .mine-cell[data-state="unrevealed"]:hover,
+    .desktop .mines-grid[data-status="playing"] .mine-cell[data-state="unrevealed"]:hover {
+      background: var(--ink);
+      background-image: none;
+      color: var(--cream);
+    }
+  }
+
+  .desktop:not([data-pointer]) .mine-cell:focus-visible {
+    position: relative;
+    z-index: 1;
+    outline: 2px solid var(--ink);
+    outline-offset: -4px;
+  }
+
+  .desktop:not([data-pointer]) .mine-cell[data-state="detonated"]:focus-visible {
+    outline-color: var(--cream);
+  }
+
+  .desktop .mine-icon {
+    display: block;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    image-rendering: pixelated;
+  }
+
+  @media (max-width: 420px) {
+    .desktop .mines-grid {
+      width: 100%;
+      max-width: 308px;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+    }
+
+    .desktop .mine-cell {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1;
+      font-size: 1.25rem;
+    }
+
+    .desktop .mine-icon {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  .desktop .mines-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 8px 10px;
+    border: 2px solid var(--ink);
+    background: var(--cream);
+  }
+
+  .desktop .mines-status-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+  }
+
+  .desktop .mines-status {
+    margin: 0;
+    font-size: 1.188rem;
+    line-height: 1.25;
+  }
+
+  .desktop .mines-badge {
+    padding: 1px 8px;
+    border: 2px solid var(--ink);
+    background: var(--ink);
+    color: var(--cream);
+    font-size: 1.063rem;
+    line-height: 1.2;
+  }
+
+  .desktop .mines-submit-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .desktop .mines-submit-form[hidden] {
+    display: none;
+  }
+
+  .desktop .mines-name-input {
+    flex: 1 1 130px;
+    min-width: 0;
+    padding: 3px 8px;
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 0.9375rem;
+    line-height: 1.3;
+    border-radius: 0;
+  }
+
+  .desktop .mines-name-input::placeholder {
+    color: var(--ink);
+  }
+
+  .desktop .mines-panel-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .desktop .mines-panel-footer:empty {
+    display: none;
+  }
+
+  .desktop .mines-submit-status {
+    font-size: 1.125rem;
+    line-height: 1.25;
+  }
+
+  .desktop .mines-submit-status:empty {
+    display: none;
+  }
+
+  .desktop .mines-board-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 10px;
+  }
+
+  .desktop .mines-board-title {
+    margin: 0;
+    font-weight: 400;
+    font-size: 1.5rem;
+    line-height: 1.15;
+  }
+
+  .desktop .mines-board-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .desktop .mines-board-status {
+    margin: 0 0 10px;
+    font-size: 1.188rem;
+    line-height: 1.3;
+  }
+
+  .desktop .mines-board-status:empty {
+    display: none;
+  }
+
+  .desktop .mines-board-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 1.188rem;
+  }
+
+  .desktop .mines-board-table[hidden] {
+    display: none;
+  }
+
+  .desktop .mines-board-table th,
+  .desktop .mines-board-table td {
+    padding: 4px 8px;
+    border: 2px solid var(--ink);
+    text-align: left;
+  }
+
+  .desktop .mines-board-table th {
+    background: var(--ink);
+    color: var(--cream);
+    font-weight: 400;
+  }
+
+  .desktop .mines-board-table .mines-col-score {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+</style>
+
+<script>
+  import {
+    chordCell,
+    clampMinesScoreMs,
+    createMinesGame,
+    formatMinesTime,
+    MINES_COLS,
+    MINES_ROWS,
+    type MinesActionResult,
+    type MinesState,
+    revealCell,
+    toggleFlag,
+  } from "../desktop/games/minesweeper.ts";
+  import {
+    fetchLeaderboard,
+    isMockScoresSearch,
+    loadBestScore,
+    loadPlayerName,
+    saveBestScore,
+    savePlayerName,
+    submitScore,
+  } from "../desktop/scores-client.ts";
+  import { isValidPlayerName, normalizePlayerName, type ScoreEntry } from "../lib/scores-schema.ts";
+
+  const desktop = document.getElementById("desktop");
+  const minesWindow = document.getElementById("minesweeper-window");
+  const gridEl = document.getElementById("mines-grid");
+
+  if (desktop && minesWindow && gridEl) {
+    const remainingEl = document.getElementById("mines-remaining");
+    const timeEl = document.getElementById("mines-time");
+    const bestEl = document.getElementById("mines-best");
+    const flagModeBtn = document.getElementById("mines-flag-mode") as HTMLButtonElement | null;
+    const newBtn = document.getElementById("mines-new") as HTMLButtonElement | null;
+    const boardToggleBtn = document.getElementById("mines-board-toggle") as HTMLButtonElement | null;
+
+    const playView = document.getElementById("mines-play-view");
+    const boardView = document.getElementById("mines-board-view");
+
+    const statusEl = document.getElementById("mines-status");
+    const newBestEl = document.getElementById("mines-new-best");
+    const submitForm = document.getElementById("mines-submit-form") as HTMLFormElement | null;
+    const nameInput = document.getElementById("mines-name") as HTMLInputElement | null;
+    const saveBtn = document.getElementById("mines-save") as HTMLButtonElement | null;
+    const submitStatusEl = document.getElementById("mines-submit-status");
+    const againBtn = document.getElementById("mines-again") as HTMLButtonElement | null;
+
+    const backBtn = document.getElementById("mines-back") as HTMLButtonElement | null;
+    const refreshBtn = document.getElementById("mines-refresh") as HTMLButtonElement | null;
+    const boardStatusEl = document.getElementById("mines-board-status");
+    const boardTable = document.getElementById("mines-board-table");
+    const boardRows = document.getElementById("mines-board-rows");
+
+    const flagTpl = document.getElementById("mines-flag-tpl") as HTMLTemplateElement | null;
+    const mineTpl = document.getElementById("mines-mine-tpl") as HTMLTemplateElement | null;
+    const cellButtons = [...gridEl.querySelectorAll<HTMLButtonElement>(".mine-cell")];
+
+    let state: MinesState = createMinesGame();
+    let flagMode = false;
+    let runId = 0;
+    let bestScore: number | null = null;
+    let isNewBest = false;
+    let runScoreMs: number | null = null;
+    let submittedThisRun = false;
+    let submitting = false;
+
+    let elapsedMs = 0;
+    let timerStartedAt: number | null = null;
+    let timerInterval: ReturnType<typeof setInterval> | null = null;
+
+    let boardLoaded = false;
+    let boardLoading = false;
+    let boardRequestId = 0;
+    let cachedScores: ScoreEntry[] = [];
+
+    const getStorage = (): Storage | null => {
+      try {
+        return window.localStorage;
+      } catch {
+        return null;
+      }
+    };
+
+    const isMock = (): boolean => isMockScoresSearch(window.location.search);
+
+    const isMinesOpen = (): boolean =>
+      desktop.classList.contains("is-open") && !minesWindow.hasAttribute("hidden");
+
+    const isPlayViewVisible = (): boolean => Boolean(playView && !playView.hasAttribute("hidden"));
+
+    const dispatchSfx = (detail: { kind: "tick" } | { kind: "copy"; ok: boolean }) => {
+      desktop.dispatchEvent(new CustomEvent("desktop:sfx", { bubbles: true, detail }));
+    };
+
+    const currentElapsedMs = (): number =>
+      timerStartedAt !== null ? elapsedMs + (performance.now() - timerStartedAt) : elapsedMs;
+
+    const syncTimeHud = () => {
+      if (timeEl) {
+        timeEl.textContent = formatMinesTime(currentElapsedMs());
+      }
+    };
+
+    const stopTimerInterval = () => {
+      if (timerInterval !== null) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    };
+
+    const pauseTimer = () => {
+      if (timerStartedAt !== null) {
+        elapsedMs += performance.now() - timerStartedAt;
+        timerStartedAt = null;
+      }
+      stopTimerInterval();
+      syncTimeHud();
+    };
+
+    const resumeTimerIfActive = () => {
+      if (state.status !== "playing" || !isMinesOpen() || !isPlayViewVisible() || document.hidden) {
+        return;
+      }
+      if (timerStartedAt === null) {
+        timerStartedAt = performance.now();
+      }
+      if (timerInterval === null) {
+        timerInterval = setInterval(() => {
+          syncTimeHud();
+        }, 100);
+      }
+      syncTimeHud();
+    };
+
+    const cloneIcon = (tpl: HTMLTemplateElement | null): Node | null =>
+      tpl ? tpl.content.cloneNode(true) : null;
+
+    const renderGrid = () => {
+      gridEl.dataset.status = state.status;
+      for (let i = 0; i < cellButtons.length; i++) {
+        const btn = cellButtons[i];
+        const cell = state.cells[i];
+        if (!cell) continue;
+
+        const row = Math.floor(i / MINES_COLS) + 1;
+        const col = (i % MINES_COLS) + 1;
+
+        if (cell.revealed) {
+          if (cell.mine) {
+            const detonated = state.detonatedIndex === i;
+            btn.dataset.state = detonated ? "detonated" : "mine";
+            delete btn.dataset.adjacent;
+            const icon = cloneIcon(mineTpl);
+            if (icon) btn.replaceChildren(icon);
+            else btn.textContent = "*";
+            btn.setAttribute("aria-label", `Row ${row}, Column ${col}: ${detonated ? "detonated mine" : "mine"}`);
+          } else {
+            btn.dataset.state = "revealed";
+            btn.dataset.adjacent = String(cell.adjacent);
+            btn.textContent = cell.adjacent > 0 ? String(cell.adjacent) : "";
+            btn.setAttribute(
+              "aria-label",
+              cell.adjacent > 0
+                ? `Row ${row}, Column ${col}: ${cell.adjacent} adjacent ${cell.adjacent === 1 ? "mine" : "mines"}`
+                : `Row ${row}, Column ${col}: empty`,
+            );
+          }
+        } else if (cell.flagged) {
+          btn.dataset.state = "flagged";
+          delete btn.dataset.adjacent;
+          const icon = cloneIcon(flagTpl);
+          if (icon) btn.replaceChildren(icon);
+          else btn.textContent = "F";
+          btn.setAttribute("aria-label", `Row ${row}, Column ${col}: flagged`);
+        } else {
+          btn.dataset.state = "unrevealed";
+          delete btn.dataset.adjacent;
+          btn.textContent = "";
+          btn.setAttribute("aria-label", `Row ${row}, Column ${col}: unrevealed`);
+        }
+      }
+    };
+
+    const syncHud = () => {
+      if (remainingEl) remainingEl.textContent = String(state.mineCount - state.flagCount);
+      syncTimeHud();
+      if (bestEl) bestEl.textContent = bestScore === null ? "--" : formatMinesTime(bestScore);
+      if (flagModeBtn) flagModeBtn.setAttribute("aria-pressed", String(flagMode));
+    };
+
+    const syncBanner = () => {
+      const finished = state.status === "won" || state.status === "lost";
+
+      if (statusEl) {
+        if (state.status === "idle") {
+          statusEl.textContent = flagMode
+            ? "Flag mode ON — tap squares to flag"
+            : "Click any square to start · Right-click or F to flag";
+        } else if (state.status === "playing") {
+          statusEl.textContent = flagMode
+            ? "Flag mode ON — tap squares to flag"
+            : "Clear all safe squares · Right-click or F to flag";
+        } else if (state.status === "won") {
+          statusEl.textContent = `Cleared in ${formatMinesTime(elapsedMs)}!`;
+        } else {
+          statusEl.textContent = "Boom! Hit a mine.";
+        }
+      }
+
+      if (newBestEl) {
+        newBestEl.hidden = !(state.status === "won" && isNewBest);
+      }
+
+      if (submitForm) {
+        submitForm.hidden = !(state.status === "won" && !submittedThisRun);
+      }
+
+      if (againBtn) {
+        againBtn.hidden = !finished;
+      }
+    };
+
+    const syncAll = () => {
+      renderGrid();
+      syncHud();
+      syncBanner();
+    };
+
+    const applyActionResult = (result: MinesActionResult, prevStatus: MinesState["status"]) => {
+      if (!result.changed) return;
+      state = result.state;
+
+      if (prevStatus === "idle" && state.status === "playing") {
+        elapsedMs = 0;
+        timerStartedAt = performance.now();
+        resumeTimerIfActive();
+      }
+
+      if (result.hitMine) {
+        pauseTimer();
+        dispatchSfx({ kind: "copy", ok: false });
+      } else if (result.won) {
+        pauseTimer();
+        runScoreMs = clampMinesScoreMs(elapsedMs);
+        const saved = saveBestScore(getStorage(), "minesweeper", runScoreMs);
+        if (saved.best !== null) bestScore = saved.best;
+        if (saved.isNewBest) isNewBest = true;
+        dispatchSfx({ kind: "copy", ok: true });
+      } else {
+        dispatchSfx({ kind: "tick" });
+      }
+
+      syncAll();
+    };
+
+    const resetGame = () => {
+      pauseTimer();
+      elapsedMs = 0;
+      timerStartedAt = null;
+      runId++;
+      state = createMinesGame();
+      flagMode = false;
+      isNewBest = false;
+      runScoreMs = null;
+      submittedThisRun = false;
+      submitting = false;
+      if (saveBtn) saveBtn.disabled = false;
+      if (submitStatusEl) submitStatusEl.textContent = "";
+      syncAll();
+    };
+
+    const focusCell = (index: number) => {
+      for (let i = 0; i < cellButtons.length; i++) {
+        cellButtons[i].tabIndex = i === index ? 0 : -1;
+      }
+      cellButtons[index]?.focus();
+    };
+
+    const renderLeaderboardRows = (scores: ScoreEntry[]) => {
+      if (!boardRows || !boardTable) return;
+      boardRows.replaceChildren();
+      if (scores.length === 0) {
+        boardTable.hidden = true;
+        if (boardStatusEl) boardStatusEl.textContent = "No scores yet. Be the first!";
+        return;
+      }
+      for (let i = 0; i < scores.length; i++) {
+        const entry = scores[i];
+        const tr = document.createElement("tr");
+
+        const rankTd = document.createElement("td");
+        rankTd.textContent = String(i + 1);
+
+        const nameTd = document.createElement("td");
+        nameTd.textContent = entry.name;
+
+        const scoreTd = document.createElement("td");
+        scoreTd.className = "mines-col-score";
+        scoreTd.textContent = formatMinesTime(entry.score);
+
+        tr.append(rankTd, nameTd, scoreTd);
+        boardRows.appendChild(tr);
+      }
+      boardTable.hidden = false;
+      if (boardStatusEl) boardStatusEl.textContent = "";
+    };
+
+    const refreshBoard = async () => {
+      const token = ++boardRequestId;
+      boardLoading = true;
+      if (refreshBtn) refreshBtn.disabled = true;
+      if (!boardLoaded && boardStatusEl) {
+        boardStatusEl.textContent = "Loading Top 10…";
+        if (boardTable) boardTable.hidden = true;
+      }
+
+      const res = await fetchLeaderboard("minesweeper", { mock: isMock() });
+      if (token !== boardRequestId) return;
+      boardLoading = false;
+      if (refreshBtn) refreshBtn.disabled = false;
+
+      if (res.ok) {
+        boardLoaded = true;
+        cachedScores = res.scores;
+        renderLeaderboardRows(cachedScores);
+      } else {
+        if (boardTable) boardTable.hidden = cachedScores.length === 0;
+        if (boardStatusEl) {
+          boardStatusEl.textContent = `${res.error} Local bests still save on this device.`;
+        }
+      }
+    };
+
+    const setView = (view: "play" | "board") => {
+      const showBoard = view === "board";
+      if (showBoard) {
+        pauseTimer();
+      }
+      if (playView) playView.hidden = showBoard;
+      if (boardView) boardView.hidden = !showBoard;
+      if (boardToggleBtn) boardToggleBtn.setAttribute("aria-pressed", String(showBoard));
+
+      if (showBoard) {
+        if (boardLoaded) renderLeaderboardRows(cachedScores);
+        void refreshBoard();
+      } else {
+        resumeTimerIfActive();
+      }
+    };
+
+    // Grid interactions (event delegation across the 81 cells).
+    gridEl.addEventListener("focusin", (e) => {
+      const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".mine-cell");
+      if (!btn) return;
+      const idx = Number(btn.dataset.cell);
+      if (!Number.isInteger(idx)) return;
+      for (let i = 0; i < cellButtons.length; i++) {
+        cellButtons[i].tabIndex = i === idx ? 0 : -1;
+      }
+    });
+
+    gridEl.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".mine-cell");
+      if (!btn) return;
+      const idx = Number(btn.dataset.cell);
+      const cell = state.cells[idx];
+      if (!cell) return;
+
+      const prevStatus = state.status;
+      if (cell.revealed) {
+        if (cell.adjacent > 0) {
+          applyActionResult(chordCell(state, idx), prevStatus);
+        }
+      } else if (flagMode) {
+        applyActionResult(toggleFlag(state, idx), prevStatus);
+      } else {
+        applyActionResult(revealCell(state, idx), prevStatus);
+      }
+    });
+
+    gridEl.addEventListener("contextmenu", (e) => {
+      const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".mine-cell");
+      if (!btn) return;
+      e.preventDefault();
+      const idx = Number(btn.dataset.cell);
+      if (!Number.isInteger(idx)) return;
+      const prevStatus = state.status;
+      applyActionResult(toggleFlag(state, idx), prevStatus);
+    });
+
+    gridEl.addEventListener("keydown", (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".mine-cell");
+      if (!btn) return;
+      const idx = Number(btn.dataset.cell);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= cellButtons.length) return;
+
+      const row = Math.floor(idx / MINES_COLS);
+      const col = idx % MINES_COLS;
+
+      switch (e.key) {
+        case "ArrowUp":
+          e.preventDefault();
+          if (row > 0) focusCell(idx - MINES_COLS);
+          break;
+        case "ArrowDown":
+          e.preventDefault();
+          if (row < MINES_ROWS - 1) focusCell(idx + MINES_COLS);
+          break;
+        case "ArrowLeft":
+          e.preventDefault();
+          if (col > 0) focusCell(idx - 1);
+          break;
+        case "ArrowRight":
+          e.preventDefault();
+          if (col < MINES_COLS - 1) focusCell(idx + 1);
+          break;
+        case "f":
+        case "F": {
+          e.preventDefault();
+          const prevStatus = state.status;
+          applyActionResult(toggleFlag(state, idx), prevStatus);
+          break;
+        }
+      }
+    });
+
+    // HUD buttons
+    flagModeBtn?.addEventListener("click", () => {
+      flagMode = !flagMode;
+      syncHud();
+      syncBanner();
+      dispatchSfx({ kind: "tick" });
+    });
+
+    newBtn?.addEventListener("click", (e) => {
+      setView("play");
+      resetGame();
+      if (e.detail > 0) minesWindow.focus();
+      dispatchSfx({ kind: "tick" });
+    });
+
+    boardToggleBtn?.addEventListener("click", () => {
+      setView(isPlayViewVisible() ? "board" : "play");
+      dispatchSfx({ kind: "tick" });
+    });
+
+    backBtn?.addEventListener("click", () => {
+      setView("play");
+      minesWindow.focus();
+      dispatchSfx({ kind: "tick" });
+    });
+
+    refreshBtn?.addEventListener("click", () => {
+      void refreshBoard();
+      dispatchSfx({ kind: "tick" });
+    });
+
+    againBtn?.addEventListener("click", () => {
+      resetGame();
+      minesWindow.focus();
+      dispatchSfx({ kind: "tick" });
+    });
+
+    // Score submission form.
+    submitForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (submitting || submittedThisRun || state.status !== "won" || runScoreMs === null) return;
+      const raw = nameInput?.value ?? "";
+      const name = normalizePlayerName(raw);
+      if (!isValidPlayerName(name)) {
+        if (submitStatusEl) submitStatusEl.textContent = "Use 2-12 letters, numbers, _ or -.";
+        nameInput?.focus();
+        return;
+      }
+
+      submitting = true;
+      const submitRunId = runId;
+      if (saveBtn) saveBtn.disabled = true;
+      if (submitStatusEl) submitStatusEl.textContent = "Saving…";
+      savePlayerName(getStorage(), name);
+
+      const res = await submitScore({ game: "minesweeper", name, score: runScoreMs }, { mock: isMock() });
+      if (submitRunId !== runId) return;
+      submitting = false;
+      if (saveBtn) saveBtn.disabled = false;
+
+      if (res.ok) {
+        submittedThisRun = true;
+        cachedScores = res.scores;
+        boardLoaded = true;
+        if (submitStatusEl) submitStatusEl.textContent = "Time saved!";
+        dispatchSfx({ kind: "copy", ok: true });
+        syncBanner();
+      } else {
+        if (submitStatusEl) submitStatusEl.textContent = res.error;
+        dispatchSfx({ kind: "copy", ok: false });
+      }
+    });
+
+    // Desktop window lifecycle.
+    desktop.addEventListener("desktop:window-change", (event) => {
+      const open = (event as CustomEvent<{ open?: string | null }>).detail?.open ?? null;
+      if (open === "minesweeper-window" && desktop.classList.contains("is-open")) {
+        const storage = getStorage();
+        bestScore = loadBestScore(storage, "minesweeper");
+        if (nameInput) {
+          const savedName = loadPlayerName(storage);
+          if (savedName && !nameInput.value) nameInput.value = savedName;
+        }
+        setView("play");
+        syncAll();
+        if (!boardLoaded && !boardLoading) {
+          void refreshBoard();
+        }
+      } else {
+        pauseTimer();
+      }
+    });
+
+    desktop.addEventListener("desktop:hide", () => {
+      pauseTimer();
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        pauseTimer();
+      } else {
+        resumeTimerIfActive();
+      }
+    });
+
+    // Initial render.
+    bestScore = loadBestScore(getStorage(), "minesweeper");
+    if (nameInput) nameInput.value = loadPlayerName(getStorage());
+    syncAll();
+  }
+</script>

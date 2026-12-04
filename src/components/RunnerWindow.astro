@@ -1,0 +1,977 @@
+---
+// Playable 1-bit One-Button Runner mini-game + Top 10 leaderboard inside a desktop window.
+// Strictly two colors (--ink and --cream), no alpha/blur/smoothing, whole-pixel canvas drawing.
+import Window from "./Window.astro";
+---
+
+<Window id="runner-window" title="Runner">
+  <div class="runner-win">
+    <div class="runner-hud">
+      <div class="runner-stats">
+        <span class="runner-stat">SCORE <strong id="runner-score">0</strong></span>
+        <span class="runner-stat">BEST <strong id="runner-best">--</strong></span>
+      </div>
+      <div class="runner-actions">
+        <button class="runner-btn" type="button" id="runner-pause" disabled>Pause</button>
+        <button class="runner-btn" type="button" id="runner-new">New</button>
+        <button class="runner-btn" type="button" id="runner-board-toggle" aria-pressed="false">Top 10</button>
+      </div>
+    </div>
+
+    <div id="runner-play-view">
+      <div class="runner-stage">
+        <canvas
+          id="runner-canvas"
+          width="320"
+          height="128"
+          aria-label="Runner game board"
+        ></canvas>
+      </div>
+
+      <div class="runner-panel">
+        <div class="runner-status-row">
+          <p class="runner-status" id="runner-status" role="status" aria-live="polite">
+            Press Space, Up, or tap to jump
+          </p>
+          <span class="runner-badge" id="runner-new-best" hidden>NEW BEST!</span>
+        </div>
+
+        <form class="runner-submit-form" id="runner-submit-form" hidden>
+          <label class="sr-only" for="runner-name">Player name</label>
+          <input
+            class="runner-name-input"
+            id="runner-name"
+            type="text"
+            minlength="2"
+            maxlength="12"
+            placeholder="Name (2-12)"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button class="runner-btn runner-btn-primary" id="runner-save" type="submit">Save score</button>
+        </form>
+
+        <div class="runner-panel-footer">
+          <span class="runner-submit-status" id="runner-submit-status" role="status" aria-live="polite"></span>
+          <button class="runner-btn runner-btn-primary" id="runner-again" type="button" hidden>Play again</button>
+        </div>
+      </div>
+
+      <div class="runner-controls">
+        <button class="runner-jump-btn" type="button" id="runner-jump">JUMP</button>
+      </div>
+    </div>
+
+    <div id="runner-board-view" hidden>
+      <div class="runner-board-head">
+        <h2 class="runner-board-title">Top 10 — Runner</h2>
+        <div class="runner-board-actions">
+          <button class="runner-btn runner-btn-primary" type="button" id="runner-back">Back to game</button>
+          <button class="runner-btn" type="button" id="runner-refresh">Refresh</button>
+        </div>
+      </div>
+
+      <p class="runner-board-status" id="runner-board-status" role="status" aria-live="polite"></p>
+
+      <table class="runner-board-table" id="runner-board-table" hidden>
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">Name</th>
+            <th scope="col" class="runner-col-score">Score</th>
+          </tr>
+        </thead>
+        <tbody id="runner-board-rows"></tbody>
+      </table>
+    </div>
+  </div>
+</Window>
+
+<style is:global>
+  .desktop .runner-win {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-family: var(--pixel);
+    color: var(--ink);
+  }
+
+  .desktop .runner-hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .desktop .runner-stats {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 1.375rem;
+    line-height: 1.1;
+  }
+
+  .desktop .runner-stat strong {
+    font-weight: 400;
+    margin-left: 4px;
+  }
+
+  .desktop .runner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .desktop .runner-btn {
+    padding: 3px 10px;
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    color: var(--ink);
+    font: inherit;
+    font-size: 1.125rem;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+
+  .desktop .runner-btn[aria-pressed="true"],
+  .desktop .runner-btn-primary {
+    background: var(--ink);
+    color: var(--cream);
+  }
+
+  .desktop .runner-btn[disabled] {
+    border-style: dashed;
+    cursor: default;
+  }
+
+  @media (hover: hover) {
+    .desktop .runner-btn:not([disabled]):hover {
+      background: var(--ink);
+      color: var(--cream);
+    }
+
+    .desktop .runner-btn[aria-pressed="true"]:not([disabled]):hover,
+    .desktop .runner-btn-primary:not([disabled]):hover {
+      background: var(--cream);
+      color: var(--ink);
+    }
+  }
+
+  .desktop:not([data-pointer]) .runner-btn:focus-visible,
+  .desktop:not([data-pointer]) .runner-jump-btn:focus-visible,
+  .desktop:not([data-pointer]) .runner-name-input:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .desktop .runner-btn-primary::selection,
+  .desktop .runner-btn[aria-pressed="true"]::selection,
+  .desktop .runner-badge::selection,
+  .desktop .runner-board-table th::selection {
+    background: var(--cream);
+    color: var(--ink);
+  }
+
+  .desktop .runner-stage {
+    display: flex;
+    justify-content: center;
+  }
+
+  .desktop #runner-canvas {
+    display: block;
+    width: 320px;
+    max-width: 100%;
+    height: auto;
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    image-rendering: pixelated;
+    touch-action: none;
+  }
+
+  .desktop .runner-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 8px 10px;
+    border: 2px solid var(--ink);
+    background: var(--cream);
+  }
+
+  .desktop .runner-status-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+  }
+
+  .desktop .runner-status {
+    margin: 0;
+    font-size: 1.188rem;
+    line-height: 1.25;
+  }
+
+  .desktop .runner-badge {
+    padding: 1px 8px;
+    border: 2px solid var(--ink);
+    background: var(--ink);
+    color: var(--cream);
+    font-size: 1.063rem;
+    line-height: 1.2;
+  }
+
+  .desktop .runner-submit-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .desktop .runner-submit-form[hidden] {
+    display: none;
+  }
+
+  .desktop .runner-name-input {
+    flex: 1 1 130px;
+    min-width: 0;
+    padding: 3px 8px;
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 0.9375rem;
+    line-height: 1.3;
+    border-radius: 0;
+  }
+
+  .desktop .runner-name-input::placeholder {
+    color: var(--ink);
+  }
+
+  .desktop .runner-panel-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .desktop .runner-panel-footer:empty {
+    display: none;
+  }
+
+  .desktop .runner-submit-status {
+    font-size: 1.125rem;
+    line-height: 1.25;
+  }
+
+  .desktop .runner-submit-status:empty {
+    display: none;
+  }
+
+  .desktop .runner-controls {
+    display: flex;
+    justify-content: center;
+    margin-top: 10px;
+  }
+
+  .desktop .runner-jump-btn {
+    width: 100%;
+    padding: 10px 16px;
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    color: var(--ink);
+    font: inherit;
+    font-size: 1.375rem;
+    line-height: 1.1;
+    cursor: pointer;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  .desktop .runner-jump-btn:active {
+    background: var(--ink);
+    color: var(--cream);
+  }
+
+  @media (hover: hover) {
+    .desktop .runner-jump-btn:hover {
+      background: var(--ink);
+      color: var(--cream);
+    }
+  }
+
+  @media (pointer: coarse) {
+    .desktop .runner-jump-btn {
+      padding: 14px 16px;
+    }
+  }
+
+  .desktop .runner-board-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 10px;
+  }
+
+  .desktop .runner-board-title {
+    margin: 0;
+    font-weight: 400;
+    font-size: 1.5rem;
+    line-height: 1.15;
+  }
+
+  .desktop .runner-board-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .desktop .runner-board-status {
+    margin: 0 0 10px;
+    font-size: 1.188rem;
+    line-height: 1.3;
+  }
+
+  .desktop .runner-board-status:empty {
+    display: none;
+  }
+
+  .desktop .runner-board-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 1.188rem;
+  }
+
+  .desktop .runner-board-table[hidden] {
+    display: none;
+  }
+
+  .desktop .runner-board-table th,
+  .desktop .runner-board-table td {
+    padding: 4px 8px;
+    border: 2px solid var(--ink);
+    text-align: left;
+  }
+
+  .desktop .runner-board-table th {
+    background: var(--ink);
+    color: var(--cream);
+    font-weight: 400;
+  }
+
+  .desktop .runner-board-table .runner-col-score {
+    text-align: right;
+  }
+</style>
+
+<script>
+  import {
+    createRunnerGame,
+    GROUND_Y,
+    PLAYER_X,
+    RUNNER_H,
+    RUNNER_W,
+    type RunnerState,
+    startRunner,
+    stepRunner,
+    togglePauseRunner,
+    triggerJump,
+  } from "../desktop/games/runner.ts";
+  import {
+    fetchLeaderboard,
+    isMockScoresSearch,
+    loadBestScore,
+    loadPlayerName,
+    saveBestScore,
+    savePlayerName,
+    submitScore,
+  } from "../desktop/scores-client.ts";
+  import { isValidPlayerName, normalizePlayerName, type ScoreEntry } from "../lib/scores-schema.ts";
+
+  const GROUND_PATTERN_PERIOD = 64;
+
+  const desktop = document.getElementById("desktop");
+  const runnerWindow = document.getElementById("runner-window");
+  const canvas = document.getElementById("runner-canvas") as HTMLCanvasElement | null;
+  const ctx = canvas?.getContext("2d") ?? null;
+
+  if (desktop && runnerWindow && canvas && ctx) {
+    const scoreEl = document.getElementById("runner-score");
+    const bestEl = document.getElementById("runner-best");
+    const pauseBtn = document.getElementById("runner-pause") as HTMLButtonElement | null;
+    const newBtn = document.getElementById("runner-new") as HTMLButtonElement | null;
+    const boardToggleBtn = document.getElementById("runner-board-toggle") as HTMLButtonElement | null;
+
+    const playView = document.getElementById("runner-play-view");
+    const boardView = document.getElementById("runner-board-view");
+
+    const statusEl = document.getElementById("runner-status");
+    const newBestEl = document.getElementById("runner-new-best");
+    const submitForm = document.getElementById("runner-submit-form") as HTMLFormElement | null;
+    const nameInput = document.getElementById("runner-name") as HTMLInputElement | null;
+    const saveBtn = document.getElementById("runner-save") as HTMLButtonElement | null;
+    const submitStatusEl = document.getElementById("runner-submit-status");
+    const againBtn = document.getElementById("runner-again") as HTMLButtonElement | null;
+    const jumpBtn = document.getElementById("runner-jump") as HTMLButtonElement | null;
+
+    const backBtn = document.getElementById("runner-back") as HTMLButtonElement | null;
+    const refreshBtn = document.getElementById("runner-refresh") as HTMLButtonElement | null;
+    const boardStatusEl = document.getElementById("runner-board-status");
+    const boardTable = document.getElementById("runner-board-table");
+    const boardRows = document.getElementById("runner-board-rows");
+
+    let state: RunnerState = createRunnerGame();
+    let runId = 0;
+    let bestScore: number | null = null;
+    let isNewBest = false;
+    let submittedThisRun = false;
+    let submitting = false;
+    let rafId: number | null = null;
+    let lastFrameAt = 0;
+
+    let boardLoaded = false;
+    let boardLoading = false;
+    let boardRequestId = 0;
+    let cachedScores: ScoreEntry[] = [];
+
+    const getStorage = (): Storage | null => {
+      try {
+        return window.localStorage;
+      } catch {
+        return null;
+      }
+    };
+
+    const isMock = (): boolean => isMockScoresSearch(window.location.search);
+
+    const isRunnerOpen = (): boolean =>
+      desktop.classList.contains("is-open") && !runnerWindow.hasAttribute("hidden");
+
+    const isPlayViewVisible = (): boolean => Boolean(playView && !playView.hasAttribute("hidden"));
+
+    const dispatchSfx = (detail: { kind: "tick" } | { kind: "copy"; ok: boolean }) => {
+      desktop.dispatchEvent(new CustomEvent("desktop:sfx", { bubbles: true, detail }));
+    };
+
+    const readPalette = (): { ink: string; cream: string } => {
+      const styles = getComputedStyle(document.documentElement);
+      const ink = styles.getPropertyValue("--ink").trim() || "#1b1b1b";
+      const cream = styles.getPropertyValue("--cream").trim() || "#f2ead8";
+      return { ink, cream };
+    };
+
+    const drawRunnerSprite = (ink: string, cream: string) => {
+      const px = PLAYER_X;
+      const py = Math.round(state.playerY);
+
+      ctx.fillStyle = ink;
+      // Head (6px tall, rounded 1-bit block)
+      ctx.fillRect(px + 5, py, 5, 1);
+      ctx.fillRect(px + 4, py + 1, 7, 4);
+      ctx.fillRect(px + 5, py + 5, 5, 1);
+      // Torso
+      ctx.fillRect(px + 4, py + 6, 5, 6);
+
+      if (!state.onGround) {
+        // Raised arms + tucked jump legs
+        ctx.fillRect(px + 9, py + 6, 3, 2);
+        ctx.fillRect(px + 1, py + 7, 3, 2);
+        ctx.fillRect(px + 7, py + 12, 3, 2);
+        ctx.fillRect(px + 9, py + 14, 2, 2);
+        ctx.fillRect(px + 3, py + 12, 3, 2);
+        ctx.fillRect(px + 2, py + 14, 2, 2);
+      } else if (Math.floor(state.animTime / 110) % 2 === 0) {
+        // Stride frame 0
+        ctx.fillRect(px + 9, py + 7, 3, 2);
+        ctx.fillRect(px + 2, py + 8, 2, 2);
+        ctx.fillRect(px + 7, py + 12, 2, 3);
+        ctx.fillRect(px + 8, py + 15, 2, 2);
+        ctx.fillRect(px + 9, py + 17, 3, 1);
+        ctx.fillRect(px + 4, py + 12, 2, 3);
+        ctx.fillRect(px + 2, py + 15, 2, 2);
+        ctx.fillRect(px + 1, py + 17, 2, 1);
+      } else {
+        // Stride frame 1
+        ctx.fillRect(px + 9, py + 8, 2, 2);
+        ctx.fillRect(px + 2, py + 7, 2, 2);
+        ctx.fillRect(px + 5, py + 12, 2, 5);
+        ctx.fillRect(px + 6, py + 17, 3, 1);
+        ctx.fillRect(px + 7, py + 12, 2, 3);
+        ctx.fillRect(px + 6, py + 15, 2, 1);
+      }
+
+      // Crisp cream eye facing right
+      ctx.fillStyle = cream;
+      ctx.fillRect(px + 8, py + 2, 2, 2);
+    };
+
+    const drawObstacle = (obs: RunnerState["obstacles"][number], ink: string, cream: string) => {
+      const ox = Math.round(obs.x);
+      const oy = Math.round(obs.y);
+
+      if (obs.kind === "crate") {
+        ctx.fillStyle = ink;
+        ctx.fillRect(ox, oy, 14, 14);
+        ctx.fillStyle = cream;
+        ctx.fillRect(ox + 2, oy + 2, 10, 10);
+        ctx.fillStyle = ink;
+        for (let i = 0; i < 10; i++) {
+          ctx.fillRect(ox + 2 + i, oy + 2 + i, 1, 1);
+          ctx.fillRect(ox + 11 - i, oy + 2 + i, 1, 1);
+        }
+      } else if (obs.kind === "tall") {
+        ctx.fillStyle = ink;
+        ctx.fillRect(ox + 5, oy, 2, 2);
+        ctx.fillRect(ox + 4, oy + 2, 4, 2);
+        ctx.fillRect(ox + 3, oy + 4, 6, 2);
+        ctx.fillRect(ox + 2, oy + 6, 8, 2);
+        ctx.fillRect(ox + 3, oy + 8, 6, 2);
+        ctx.fillRect(ox + 2, oy + 10, 8, 2);
+        ctx.fillRect(ox + 1, oy + 12, 10, 2);
+        ctx.fillRect(ox + 2, oy + 14, 8, 2);
+        ctx.fillRect(ox + 1, oy + 16, 10, 2);
+        ctx.fillRect(ox, oy + 18, 12, 2);
+        ctx.fillRect(ox + 4, oy + 20, 4, 4);
+      } else {
+        const flap = Math.floor(state.animTime / 150) % 2;
+        ctx.fillStyle = ink;
+        ctx.fillRect(ox, oy + 4, 3, 2);
+        ctx.fillRect(ox + 3, oy + 3, 4, 4);
+        ctx.fillRect(ox + 7, oy + 4, 6, 3);
+        ctx.fillRect(ox + 13, oy + 3, 3, 2);
+        if (flap === 0) {
+          ctx.fillRect(ox + 6, oy, 4, 3);
+          ctx.fillRect(ox + 8, oy + 2, 3, 2);
+        } else {
+          ctx.fillRect(ox + 6, oy + 7, 4, 3);
+          ctx.fillRect(ox + 8, oy + 6, 3, 2);
+        }
+        ctx.fillStyle = cream;
+        ctx.fillRect(ox + 4, oy + 4, 1, 1);
+      }
+    };
+
+    const renderCanvas = () => {
+      const { ink, cream } = readPalette();
+      ctx.imageSmoothingEnabled = false;
+
+      ctx.fillStyle = cream;
+      ctx.fillRect(0, 0, RUNNER_W, RUNNER_H);
+
+      // Solid 2px ground line + scrolling 1-bit pixel dashes/pebbles underneath.
+      ctx.fillStyle = ink;
+      ctx.fillRect(0, GROUND_Y, RUNNER_W, 2);
+
+      const offset = Math.floor(state.distance) % GROUND_PATTERN_PERIOD;
+      for (let x = -offset; x < RUNNER_W; x += GROUND_PATTERN_PERIOD) {
+        ctx.fillRect(x + 4, GROUND_Y + 6, 8, 1);
+        ctx.fillRect(x + 12, GROUND_Y + 17, 2, 1);
+        ctx.fillRect(x + 18, GROUND_Y + 11, 2, 2);
+        ctx.fillRect(x + 28, GROUND_Y + 5, 5, 1);
+        ctx.fillRect(x + 42, GROUND_Y + 14, 3, 1);
+        ctx.fillRect(x + 52, GROUND_Y + 8, 6, 1);
+        ctx.fillRect(x + 58, GROUND_Y + 16, 2, 2);
+      }
+
+      for (const obs of state.obstacles) {
+        drawObstacle(obs, ink, cream);
+      }
+
+      drawRunnerSprite(ink, cream);
+    };
+
+    const syncHud = () => {
+      if (scoreEl) scoreEl.textContent = String(state.score);
+      if (bestEl) bestEl.textContent = bestScore === null ? "--" : String(bestScore);
+      if (pauseBtn) {
+        const canPause = state.status === "running" || state.status === "paused";
+        pauseBtn.disabled = !canPause;
+        pauseBtn.textContent = state.status === "paused" ? "Resume" : "Pause";
+      }
+    };
+
+    const syncBanner = () => {
+      const finished = state.status === "over";
+
+      if (statusEl) {
+        let nextText: string;
+        if (state.status === "idle") {
+          nextText = "Press Space, Up, or tap to jump";
+        } else if (state.status === "paused") {
+          nextText = "Paused — press P or Space to resume";
+        } else if (state.status === "running") {
+          nextText = "Space / Up / Tap to jump · P pause";
+        } else {
+          nextText = `Game over — Score ${state.score}`;
+        }
+        if (statusEl.textContent !== nextText) {
+          statusEl.textContent = nextText;
+        }
+      }
+
+      if (newBestEl) {
+        newBestEl.hidden = !(finished && isNewBest);
+      }
+
+      if (submitForm) {
+        submitForm.hidden = !(finished && state.score >= 1 && !submittedThisRun);
+      }
+
+      if (againBtn) {
+        againBtn.hidden = !finished;
+      }
+    };
+
+    const syncAll = () => {
+      syncHud();
+      syncBanner();
+      renderCanvas();
+    };
+
+    const stopLoop = () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+
+    const persistCurrentBest = () => {
+      if (state.score < 1) return;
+      const saved = saveBestScore(getStorage(), "runner", state.score);
+      if (saved.best !== null) bestScore = saved.best;
+      if (saved.isNewBest) isNewBest = true;
+    };
+
+    const onFrame = (now: number) => {
+      if (!isRunnerOpen() || !isPlayViewVisible() || state.status !== "running") {
+        rafId = null;
+        return;
+      }
+
+      const dtMs = Math.max(0, now - lastFrameAt);
+      lastFrameAt = now;
+      const result = stepRunner(state, dtMs);
+      state = result.state;
+
+      if (result.jumped || result.milestone) {
+        dispatchSfx({ kind: "tick" });
+      }
+
+      if (state.score >= 1 && (bestScore === null || state.score > bestScore)) {
+        bestScore = state.score;
+        isNewBest = true;
+      }
+
+      if (result.died) {
+        dispatchSfx({ kind: "copy", ok: false });
+        persistCurrentBest();
+        stopLoop();
+      }
+
+      syncAll();
+
+      if (state.status === "running" && isRunnerOpen() && isPlayViewVisible()) {
+        rafId = requestAnimationFrame(onFrame);
+      } else {
+        rafId = null;
+      }
+    };
+
+    const startLoop = () => {
+      if (rafId !== null || state.status !== "running" || !isRunnerOpen() || !isPlayViewVisible()) return;
+      lastFrameAt = performance.now();
+      rafId = requestAnimationFrame(onFrame);
+    };
+
+    const syncLoop = () => {
+      if (state.status === "running" && isRunnerOpen() && isPlayViewVisible()) {
+        startLoop();
+      } else {
+        stopLoop();
+      }
+    };
+
+    const resetGame = () => {
+      stopLoop();
+      runId++;
+      state = createRunnerGame();
+      isNewBest = false;
+      submittedThisRun = false;
+      submitting = false;
+      if (saveBtn) saveBtn.disabled = false;
+      if (submitStatusEl) submitStatusEl.textContent = "";
+      syncAll();
+    };
+
+    const performJump = () => {
+      if (!isRunnerOpen() || !isPlayViewVisible()) return;
+      if (state.status !== "idle" && state.status !== "running") return;
+      const wasOnGround = state.onGround;
+      state = triggerJump(state);
+      if (wasOnGround && !state.onGround) {
+        dispatchSfx({ kind: "tick" });
+      }
+      syncAll();
+      syncLoop();
+    };
+
+    const handlePauseToggle = () => {
+      if (state.status !== "running" && state.status !== "paused") return;
+      if (state.status === "running") {
+        persistCurrentBest();
+      }
+      state = togglePauseRunner(state);
+      syncAll();
+      syncLoop();
+    };
+
+    const renderLeaderboardRows = (scores: ScoreEntry[]) => {
+      if (!boardRows || !boardTable) return;
+      boardRows.replaceChildren();
+      if (scores.length === 0) {
+        boardTable.hidden = true;
+        if (boardStatusEl) boardStatusEl.textContent = "No scores yet. Be the first!";
+        return;
+      }
+      for (let i = 0; i < scores.length; i++) {
+        const entry = scores[i];
+        const tr = document.createElement("tr");
+
+        const rankTd = document.createElement("td");
+        rankTd.textContent = String(i + 1);
+
+        const nameTd = document.createElement("td");
+        nameTd.textContent = entry.name;
+
+        const scoreTd = document.createElement("td");
+        scoreTd.className = "runner-col-score";
+        scoreTd.textContent = String(entry.score);
+
+        tr.append(rankTd, nameTd, scoreTd);
+        boardRows.appendChild(tr);
+      }
+      boardTable.hidden = false;
+      if (boardStatusEl) boardStatusEl.textContent = "";
+    };
+
+    const refreshBoard = async () => {
+      const token = ++boardRequestId;
+      boardLoading = true;
+      if (refreshBtn) refreshBtn.disabled = true;
+      if (!boardLoaded && boardStatusEl) {
+        boardStatusEl.textContent = "Loading Top 10…";
+        if (boardTable) boardTable.hidden = true;
+      }
+
+      const res = await fetchLeaderboard("runner", { mock: isMock() });
+      if (token !== boardRequestId) return;
+      boardLoading = false;
+      if (refreshBtn) refreshBtn.disabled = false;
+
+      if (res.ok) {
+        boardLoaded = true;
+        cachedScores = res.scores;
+        renderLeaderboardRows(cachedScores);
+      } else {
+        if (boardTable) boardTable.hidden = cachedScores.length === 0;
+        if (boardStatusEl) {
+          boardStatusEl.textContent = `${res.error} Local bests still save on this device.`;
+        }
+      }
+    };
+
+    const setView = (view: "play" | "board") => {
+      const showBoard = view === "board";
+      if (showBoard && state.status === "running") {
+        persistCurrentBest();
+        state = togglePauseRunner(state);
+        stopLoop();
+        syncAll();
+      }
+      if (playView) playView.hidden = showBoard;
+      if (boardView) boardView.hidden = !showBoard;
+      if (boardToggleBtn) boardToggleBtn.setAttribute("aria-pressed", String(showBoard));
+
+      if (showBoard) {
+        if (boardLoaded) renderLeaderboardRows(cachedScores);
+        void refreshBoard();
+      } else {
+        renderCanvas();
+      }
+    };
+
+    // HUD buttons
+    pauseBtn?.addEventListener("click", handlePauseToggle);
+    newBtn?.addEventListener("click", (e) => {
+      setView("play");
+      resetGame();
+      if (e.detail > 0) runnerWindow.focus();
+      dispatchSfx({ kind: "tick" });
+    });
+    boardToggleBtn?.addEventListener("click", () => {
+      setView(isPlayViewVisible() ? "board" : "play");
+      dispatchSfx({ kind: "tick" });
+    });
+    backBtn?.addEventListener("click", () => {
+      setView("play");
+      runnerWindow.focus();
+      dispatchSfx({ kind: "tick" });
+    });
+    refreshBtn?.addEventListener("click", () => {
+      void refreshBoard();
+      dispatchSfx({ kind: "tick" });
+    });
+    againBtn?.addEventListener("click", () => {
+      resetGame();
+      runnerWindow.focus();
+      dispatchSfx({ kind: "tick" });
+    });
+
+    // Tactile JUMP button + canvas tap: pointerdown for instant response, plus keyboard click fallback.
+    jumpBtn?.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      performJump();
+    });
+    jumpBtn?.addEventListener("click", (e) => {
+      if (e.detail === 0) performJump();
+    });
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      performJump();
+    });
+
+    // Score submission form.
+    submitForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (submitting || submittedThisRun || state.score < 1) return;
+      const raw = nameInput?.value ?? "";
+      const name = normalizePlayerName(raw);
+      if (!isValidPlayerName(name)) {
+        if (submitStatusEl) submitStatusEl.textContent = "Use 2-12 letters, numbers, _ or -.";
+        nameInput?.focus();
+        return;
+      }
+
+      submitting = true;
+      const submitRunId = runId;
+      if (saveBtn) saveBtn.disabled = true;
+      if (submitStatusEl) submitStatusEl.textContent = "Saving…";
+      savePlayerName(getStorage(), name);
+
+      const res = await submitScore({ game: "runner", name, score: state.score }, { mock: isMock() });
+      if (submitRunId !== runId) return;
+      submitting = false;
+      if (saveBtn) saveBtn.disabled = false;
+
+      if (res.ok) {
+        submittedThisRun = true;
+        cachedScores = res.scores;
+        boardLoaded = true;
+        if (submitStatusEl) submitStatusEl.textContent = "Score saved!";
+        dispatchSfx({ kind: "copy", ok: true });
+        syncBanner();
+      } else {
+        if (submitStatusEl) submitStatusEl.textContent = res.error;
+        dispatchSfx({ kind: "copy", ok: false });
+      }
+    });
+
+    // Global keyboard controls, strictly isolated to when Runner is the active open window.
+    document.addEventListener("keydown", (e) => {
+      if (!isRunnerOpen() || !isPlayViewVisible()) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.repeat) return;
+
+      switch (e.key) {
+        case "ArrowUp":
+        case "w":
+        case "W":
+          e.preventDefault();
+          performJump();
+          break;
+        case "p":
+        case "P":
+          e.preventDefault();
+          handlePauseToggle();
+          break;
+        case " ": {
+          if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement) return;
+          e.preventDefault();
+          if (state.status === "idle" || state.status === "running") {
+            performJump();
+          } else if (state.status === "paused") {
+            state = startRunner(state);
+            syncAll();
+            syncLoop();
+          } else if (state.status === "over") {
+            resetGame();
+            state = startRunner(state);
+            syncAll();
+            syncLoop();
+          }
+          break;
+        }
+      }
+    });
+
+    // Desktop window lifecycle.
+    desktop.addEventListener("desktop:window-change", (event) => {
+      const open = (event as CustomEvent<{ open?: string | null }>).detail?.open ?? null;
+      if (open === "runner-window" && desktop.classList.contains("is-open")) {
+        const storage = getStorage();
+        bestScore = loadBestScore(storage, "runner");
+        if (nameInput) {
+          const savedName = loadPlayerName(storage);
+          if (savedName && !nameInput.value) nameInput.value = savedName;
+        }
+        setView("play");
+        syncAll();
+        if (!boardLoaded && !boardLoading) {
+          void refreshBoard();
+        }
+      } else {
+        stopLoop();
+        if (state.status === "running") {
+          persistCurrentBest();
+          state = togglePauseRunner(state);
+          syncAll();
+        }
+      }
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && state.status === "running") {
+        stopLoop();
+        persistCurrentBest();
+        state = togglePauseRunner(state);
+        syncAll();
+      }
+    });
+
+    // Update canvas ink/cream immediately when dark/light mode changes.
+    const themeObserver = new MutationObserver(() => {
+      renderCanvas();
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+
+    // Initial render.
+    bestScore = loadBestScore(getStorage(), "runner");
+    if (nameInput) nameInput.value = loadPlayerName(getStorage());
+    syncAll();
+  }
+</script>

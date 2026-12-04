@@ -12,7 +12,10 @@ import { profile } from "../data/profile.ts";
 import { type IconName, iconRects } from "../desktop/icons.ts";
 import { formatDate, isoDate, newestFirst } from "../lib/posts.ts";
 import ExternalLink from "./ExternalLink.astro";
+import MinesweeperWindow from "./MinesweeperWindow.astro";
 import Resume from "./Resume.astro";
+import RunnerWindow from "./RunnerWindow.astro";
+import SnakeWindow from "./SnakeWindow.astro";
 import Window from "./Window.astro";
 
 const posts = newestFirst(await getCollection("blog"));
@@ -29,6 +32,9 @@ const icons: {
   { name: "resume", label: "Resume", window: "resume-window" },
   { name: "cv", label: "CV.pdf", ariaLabel: "Download CV (PDF)", href: profile.cv.href, download: profile.cv.filename },
   { name: "contact", label: "Contact", window: "contact-window" },
+  { name: "snake", label: "Snake", window: "snake-window" },
+  { name: "runner", label: "Runner", window: "runner-window" },
+  { name: "minesweeper", label: "Mines", window: "minesweeper-window" },
 ];
 ---
 
@@ -192,6 +198,10 @@ const icons: {
         {privacyNote.lines.map((line) => <p>{line}</p>)}
       </div>
     </Window>
+
+    <SnakeWindow />
+    <RunnerWindow />
+    <MinesweeperWindow />
   </div>
 
   <footer class="statusbar">
@@ -1211,6 +1221,7 @@ const icons: {
       if (id === "blog-window") resetBlogView();
       win.removeAttribute("hidden");
       syncChrome();
+      root.dispatchEvent(new CustomEvent("desktop:window-change", { detail: { open: state.open } }));
       win.scrollTop = 0;
       win.querySelector(".body")?.scrollTo(0, 0);
       win.focus();
@@ -1224,6 +1235,7 @@ const icons: {
       const opener = state.opener ? document.getElementById(state.opener) : null;
       state = closeWindow(state);
       syncChrome();
+      root.dispatchEvent(new CustomEvent("desktop:window-change", { detail: { open: state.open } }));
       const i = opener ? icons.indexOf(opener) : -1;
       if (i >= 0) focusIcon(i);
       else if (opener) opener.focus();
@@ -1275,12 +1287,20 @@ const icons: {
       if (statusLive) statusLive.textContent = "";
       clearContactStatus();
       syncChrome();
+      root.dispatchEvent(new CustomEvent("desktop:window-change", { detail: { open: state.open } }));
       focusIcon(0);
       startClock();
     });
     root.addEventListener("desktop:hide", () => {
       stopClock();
       blogRequestId++;
+      if (state.open) {
+        document.getElementById(state.open)?.setAttribute("hidden", "");
+        resetBlogView();
+        state = closedState;
+        syncChrome();
+      }
+      root.dispatchEvent(new CustomEvent("desktop:window-change", { detail: { open: state.open } }));
       transientStatus = "";
       clearTimeout(transientTimer);
       if (statusLive) statusLive.textContent = "";
