@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { MISO_MAX_QUESTION_LENGTH, miso } from "../src/data/secrets.ts";
 import { mapMisoResponse } from "../src/game/miso-client.ts";
+import { SCORES_MAX_BODY_BYTES } from "../src/lib/scores-schema.ts";
 import { TELEMETRY_MAX_BODY_BYTES } from "../src/lib/telemetry-schema.ts";
 import {
   ASSET_DEFAULT_CACHE_CONTROL,
@@ -1605,6 +1606,431 @@ test("worker.scheduled prunes both questions and telemetry events, isolating a f
     const serialized = seenErrorCalls.map((call) => call.map(String).join(" ")).join("\n");
     assert.ok(serialized.includes('"event":"telemetry_d1_prune_error"'));
     assert.equal(serialized.includes("secret-events-prune"), false);
+  } finally {
+    console.error = origError;
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET & POST /api/scores (game leaderboards)
+// ---------------------------------------------------------------------------
+
+const SCORES_URL = "https://erta.sh/api/scores";
+const SCORES_NOW = new Date("2026-12-04T14:00:00.000Z");
+
+interface StoredScoreRow {
+  game: string;
+  name: string;
+  score: number;
+  created_at: string;
+}
+
+function createScoresEnv(
+  overrides: {
+    scoresEnabled?: string;
+    rateLimit?: (options: RateLimitOptions) => Promise<{ success: boolean }>;
+    omitRateLimit?: boolean;
+    omitDb?: boolean;
+    initialScores?: StoredScoreRow[];
+    selectError?: Error;
+    insertError?: Error;
+  } = {},
+) {
+  const rateLimitCalls: RateLimitOptions[] = [];
+  const rows: StoredScoreRow[] = [...(overrides.initialScores ?? [])];
+  const assetsCalls: Request[] = [];
+
+  const limiter: RateLimitBinding = {
+    async limit(options) {
+      rateLimitCalls.push(options);
+      return overrides.rateLimit ? overrides.rateLimit(options) : { success: true };
+    },
+  };
+
+  const assets: AssetsBinding = {
+    async fetch(input, init) {
+      assetsCalls.push(input instanceof Request ? input : new Request(input, init));
+      return new Response("asset-ok", { status: 200 });
+    },
+  };
+
+  const db: D1DatabaseBinding = {
+    prepare(sql: string): D1PreparedStatementBinding {
+      let bindings: unknown[] = [];
+      const stmt: D1PreparedStatementBinding = {
+        bind(...values: unknown[]) {
+          bindings = values;
+          return stmt;
+        },
+        async first<T = Record<string, unknown>>(): Promise<T | null> {
+          return null;
+        },
+        async all<T = Record<string, unknown>>() {
+          if (sql.includes("FROM game_scores")) {
+            if (overrides.selectError) throw overrides.selectError;
+            const [game, limit] = bindings as [string, number];
+            const asc = sql.includes("ORDER BY score ASC");
+            const filtered = rows
+              .filter((r) => r.game === game)
+              .sort((a, b) => {
+                if (a.score !== b.score) return asc ? a.score - b.score : b.score - a.score;
+                return a.created_at.localeCompare(b.created_at);
+              })
+              .slice(0, limit)
+              .map(({ name, score, created_at }) => ({ name, score, created_at }));
+            return { results: filtered as unknown as T[] };
+          }
+          return { results: [] };
+        },
+        async run() {
+          if (sql.startsWith("INSERT INTO game_scores")) {
+            if (overrides.insertError) throw overrides.insertError;
+            const [game, name, score, created_at] = bindings as [string, string, number, string];
+            rows.push({ game, name, score, created_at });
+          }
+          return { success: true };
+        },
+      };
+      return stmt;
+    },
+  };
+
+  const env: WorkerEnv = {
+    ASSETS: assets,
+    MISO_RATE_LIMIT: limiter,
+    ...(overrides.omitDb ? {} : { MISO_DB: db }),
+    ...(overrides.omitRateLimit ? {} : { SCORES_RATE_LIMIT: limiter }),
+    ...(overrides.scoresEnabled !== undefined ? { SCORES_ENABLED: overrides.scoresEnabled } : {}),
+  };
+
+  return { env, rateLimitCalls, rows, assetsCalls };
+}
+
+function makeScorePostRequest(
+  body: string | Uint8Array | null,
+  options: {
+    method?: string;
+    contentType?: string | null;
+    origin?: string;
+    headers?: Record<string, string>;
+    url?: string;
+  } = {},
+): Request {
+  const method = options.method ?? "POST";
+  const headers = new Headers(options.headers);
+  if (options.contentType !== null && !headers.has("Content-Type")) {
+    headers.set("Content-Type", options.contentType ?? "application/json");
+  }
+  if (options.origin !== undefined) {
+    headers.set("Origin", options.origin);
+  }
+  const init: RequestInit = { method, headers };
+  if (body !== null && method !== "GET" && method !== "HEAD") {
+    init.body = body instanceof Uint8Array ? new Blob([Uint8Array.from(body)]) : body;
+  }
+  return new Request(options.url ?? SCORES_URL, init);
+}
+
+test("/api/scores unsupported methods return 405 with Allow: GET, POST regardless of kill switch", async () => {
+  for (const scoresEnabled of ["false", "true"]) {
+    for (const method of ["PUT", "DELETE", "PATCH"]) {
+      const { env, rateLimitCalls, assetsCalls } = createScoresEnv({ scoresEnabled });
+      const res = await handleRequest(new Request(SCORES_URL, { method }), env);
+      assert.equal(res.status, 405);
+      assert.equal(res.headers.get("Allow"), "GET, POST");
+      assert.deepEqual(await readJson(res), { error: "Method not allowed." });
+      assert.equal(rateLimitCalls.length, 0);
+      assert.equal(assetsCalls.length, 0);
+    }
+  }
+});
+
+test("GET /api/scores respects SCORES_ENABLED kill switch", async () => {
+  for (const scoresEnabled of ["false", "", undefined]) {
+    const { env, assetsCalls } = createScoresEnv(scoresEnabled === undefined ? {} : { scoresEnabled });
+    const res = await handleRequest(new Request(`${SCORES_URL}?game=snake`), env);
+    assert.equal(res.status, 503);
+    assert.deepEqual(await readJson(res), { error: "Leaderboards are currently unavailable." });
+    assert.equal(assetsCalls.length, 0);
+  }
+});
+
+test("GET /api/scores validates game query parameter", async () => {
+  for (const url of [SCORES_URL, `${SCORES_URL}?game=`, `${SCORES_URL}?game=tetris`, `${SCORES_URL}?game=SNAKE`]) {
+    const { env } = createScoresEnv({ scoresEnabled: "true" });
+    const res = await handleRequest(new Request(url), env);
+    assert.equal(res.status, 400, `expected 400 for ${url}`);
+    assert.deepEqual(await readJson(res), { error: "Invalid game." });
+  }
+});
+
+test("GET /api/scores returns 503 when MISO_DB is missing or query fails without leaking error details", async () => {
+  const seenErrorCalls: unknown[][] = [];
+  const origError = console.error;
+  console.error = (...args) => seenErrorCalls.push(args);
+  try {
+    {
+      const { env } = createScoresEnv({ scoresEnabled: "true", omitDb: true });
+      const res = await handleRequest(new Request(`${SCORES_URL}?game=snake`), env);
+      assert.equal(res.status, 503);
+      assert.deepEqual(await readJson(res), { error: "Leaderboards are currently unavailable." });
+    }
+    {
+      const { env } = createScoresEnv({
+        scoresEnabled: "true",
+        selectError: new Error("secret-scores-db-error"),
+      });
+      const res = await handleRequest(new Request(`${SCORES_URL}?game=snake`), env);
+      assert.equal(res.status, 503);
+      assert.deepEqual(await readJson(res), { error: "Leaderboards are currently unavailable." });
+    }
+
+    const serialized = seenErrorCalls.map((call) => call.map(String).join(" ")).join("\n");
+    assert.ok(serialized.includes('"event":"scores_d1_missing"'));
+    assert.ok(serialized.includes('"event":"scores_get_failed"'));
+    assert.equal(serialized.includes("secret-scores-db-error"), false);
+  } finally {
+    console.error = origError;
+  }
+});
+
+test("GET /api/scores returns top 10 sorted desc for snake and asc for minesweeper with tie-breaking by createdAt", async () => {
+  const initialScores: StoredScoreRow[] = [];
+  for (let i = 1; i <= 12; i += 1) {
+    initialScores.push({
+      game: "snake",
+      name: `p${i}`,
+      score: i * 10,
+      created_at: `2026-12-04T00:${String(i).padStart(2, "0")}:00.000Z`,
+    });
+  }
+  // Same score as 120, earlier timestamp should sort first.
+  initialScores.push({
+    game: "snake",
+    name: "early_top",
+    score: 120,
+    created_at: "2026-12-03T23:59:00.000Z",
+  });
+  initialScores.push(
+    { game: "minesweeper", name: "slow", score: 12_000, created_at: "2026-12-04T01:00:00.000Z" },
+    { game: "minesweeper", name: "fast_b", score: 5_000, created_at: "2026-12-04T02:00:00.000Z" },
+    { game: "minesweeper", name: "fast_a", score: 5_000, created_at: "2026-12-04T01:30:00.000Z" },
+  );
+
+  const { env } = createScoresEnv({ scoresEnabled: "true", initialScores });
+
+  const snakeRes = await handleRequest(new Request(`${SCORES_URL}?game=snake`), env);
+  assert.equal(snakeRes.status, 200);
+  const snakeBody = await readJson(snakeRes);
+  assert.equal(snakeBody.game, "snake");
+  const snakeScores = snakeBody.scores as Array<{ name: string; score: number; createdAt: string }>;
+  assert.equal(snakeScores.length, 10);
+  assert.deepEqual(snakeScores[0], {
+    name: "early_top",
+    score: 120,
+    createdAt: "2026-12-03T23:59:00.000Z",
+  });
+  assert.deepEqual(snakeScores[1], {
+    name: "p12",
+    score: 120,
+    createdAt: "2026-12-04T00:12:00.000Z",
+  });
+  assert.equal(snakeScores[9].score, 40);
+
+  const mineRes = await handleRequest(new Request(`${SCORES_URL}?game=minesweeper`), env);
+  assert.equal(mineRes.status, 200);
+  const mineBody = await readJson(mineRes);
+  assert.deepEqual(mineBody, {
+    game: "minesweeper",
+    scores: [
+      { name: "fast_a", score: 5_000, createdAt: "2026-12-04T01:30:00.000Z" },
+      { name: "fast_b", score: 5_000, createdAt: "2026-12-04T02:00:00.000Z" },
+      { name: "slow", score: 12_000, createdAt: "2026-12-04T01:00:00.000Z" },
+    ],
+  });
+});
+
+test("POST /api/scores kill switch returns 503 without calling rate limit or DB", async () => {
+  for (const scoresEnabled of ["false", undefined]) {
+    const { env, rateLimitCalls, rows } = createScoresEnv(scoresEnabled === undefined ? {} : { scoresEnabled });
+    const res = await handleRequest(makeScorePostRequest(JSON.stringify({ game: "snake", name: "miso", score: 25 })), env);
+    assert.equal(res.status, 503);
+    assert.deepEqual(await readJson(res), { error: "Leaderboards are currently unavailable." });
+    assert.equal(rateLimitCalls.length, 0);
+    assert.equal(rows.length, 0);
+  }
+});
+
+test("POST /api/scores enforces Origin and Content-Type checks", async () => {
+  for (const origin of ["https://evil.example", "http://erta.sh", "null", ""]) {
+    const { env, rateLimitCalls, rows } = createScoresEnv({ scoresEnabled: "true" });
+    const res = await handleRequest(
+      makeScorePostRequest(JSON.stringify({ game: "snake", name: "miso", score: 25 }), { origin }),
+      env,
+    );
+    assert.equal(res.status, 403, `expected 403 for origin=${JSON.stringify(origin)}`);
+    assert.equal(rateLimitCalls.length, 0);
+    assert.equal(rows.length, 0);
+  }
+
+  for (const contentType of [null, "text/plain", "application/x-www-form-urlencoded"]) {
+    const { env, rateLimitCalls, rows } = createScoresEnv({ scoresEnabled: "true" });
+    const res = await handleRequest(
+      makeScorePostRequest(JSON.stringify({ game: "snake", name: "miso", score: 25 }), { contentType }),
+      env,
+    );
+    assert.equal(res.status, 415, `expected 415 for Content-Type=${String(contentType)}`);
+    assert.equal(rateLimitCalls.length, 0);
+    assert.equal(rows.length, 0);
+  }
+});
+
+test("POST /api/scores rejects oversized bodies with 413 and invalid payloads with 400 without rate limiting", async () => {
+  {
+    const { env, rateLimitCalls } = createScoresEnv({ scoresEnabled: "true" });
+    const res = await handleRequest(
+      makeScorePostRequest(JSON.stringify({ game: "snake", name: "miso", score: 10 }), {
+        headers: { "Content-Length": String(SCORES_MAX_BODY_BYTES + 1) },
+      }),
+      env,
+    );
+    assert.equal(res.status, 413);
+    assert.equal(rateLimitCalls.length, 0);
+  }
+
+  {
+    const { env, rateLimitCalls } = createScoresEnv({ scoresEnabled: "true" });
+    const oversized = JSON.stringify({
+      game: "snake",
+      name: "miso",
+      score: 10,
+      pad: "x".repeat(SCORES_MAX_BODY_BYTES),
+    });
+    const res = await handleRequest(makeScorePostRequest(oversized), env);
+    assert.equal(res.status, 413);
+    assert.equal(rateLimitCalls.length, 0);
+  }
+
+  const invalidPayloads: Array<string | Uint8Array | null> = [
+    null,
+    "",
+    "{bad json",
+    "[]",
+    new Uint8Array([0xff, 0xfe, 0xfd]),
+    JSON.stringify({ game: "tetris", name: "miso", score: 10 }),
+    JSON.stringify({ game: "snake", name: "a", score: 10 }),
+    JSON.stringify({ game: "snake", name: "bad name!", score: 10 }),
+    JSON.stringify({ game: "snake", name: "miso", score: 0 }),
+    JSON.stringify({ game: "snake", name: "miso", score: 321 }),
+    JSON.stringify({ game: "minesweeper", name: "miso", score: 999 }),
+  ];
+
+  for (const payload of invalidPayloads) {
+    const { env, rateLimitCalls, rows } = createScoresEnv({ scoresEnabled: "true" });
+    const res = await handleRequest(makeScorePostRequest(payload), env);
+    assert.equal(res.status, 400);
+    assert.equal(typeof (await readJson(res)).error, "string");
+    assert.equal(rateLimitCalls.length, 0);
+    assert.equal(rows.length, 0);
+  }
+});
+
+test("POST /api/scores enforces SCORES_RATE_LIMIT and fails closed on rate-limit errors", async () => {
+  {
+    const { env, rateLimitCalls, rows } = createScoresEnv({
+      scoresEnabled: "true",
+      rateLimit: async () => ({ success: false }),
+    });
+    const res = await handleRequest(
+      makeScorePostRequest(JSON.stringify({ game: "snake", name: "miso", score: 25 }), {
+        headers: { "CF-Connecting-IP": "198.51.100.10" },
+      }),
+      env,
+    );
+    assert.equal(res.status, 429);
+    assert.equal(res.headers.get("Retry-After"), "60");
+    assert.deepEqual(rateLimitCalls, [{ key: "198.51.100.10" }]);
+    assert.equal(rows.length, 0);
+  }
+
+  const origError = console.error;
+  const seenErrorCalls: unknown[][] = [];
+  console.error = (...args) => seenErrorCalls.push(args);
+  try {
+    const { env, rows } = createScoresEnv({
+      scoresEnabled: "true",
+      rateLimit: async () => {
+        throw new Error("secret-scores-rl-err");
+      },
+    });
+    const res = await handleRequest(makeScorePostRequest(JSON.stringify({ game: "snake", name: "miso", score: 25 })), env);
+    assert.equal(res.status, 503);
+    assert.equal(rows.length, 0);
+    const serialized = seenErrorCalls.map((call) => call.map(String).join(" ")).join("\n");
+    assert.ok(serialized.includes('"event":"scores_rate_limit_error"'));
+    assert.equal(serialized.includes("secret-scores-rl-err"), false);
+  } finally {
+    console.error = origError;
+  }
+});
+
+test("POST /api/scores inserts validated score and returns 201 with entry and updated top 10", async () => {
+  const { env, rateLimitCalls, rows } = createScoresEnv({
+    scoresEnabled: "true",
+    initialScores: [
+      { game: "snake", name: "older_best", score: 50, created_at: "2026-12-04T10:00:00.000Z" },
+      { game: "snake", name: "runner_up", score: 15, created_at: "2026-12-04T11:00:00.000Z" },
+    ],
+  });
+
+  const res = await handleRequest(
+    makeScorePostRequest(JSON.stringify({ game: "snake", name: "  miso_01  ", score: 40 }), {
+      origin: "https://erta.sh",
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    }),
+    env,
+    { now: () => SCORES_NOW },
+  );
+
+  assert.equal(res.status, 201);
+  assert.deepEqual(rateLimitCalls, [{ key: "local-dev" }]);
+  assert.equal(rows.length, 3);
+  assert.deepEqual(await readJson(res), {
+    game: "snake",
+    entry: { name: "miso_01", score: 40, createdAt: SCORES_NOW.toISOString() },
+    scores: [
+      { name: "older_best", score: 50, createdAt: "2026-12-04T10:00:00.000Z" },
+      { name: "miso_01", score: 40, createdAt: SCORES_NOW.toISOString() },
+      { name: "runner_up", score: 15, createdAt: "2026-12-04T11:00:00.000Z" },
+    ],
+  });
+});
+
+test("POST /api/scores returns 503 when MISO_DB is missing or D1 write fails", async () => {
+  const origError = console.error;
+  const seenErrorCalls: unknown[][] = [];
+  console.error = (...args) => seenErrorCalls.push(args);
+  try {
+    {
+      const { env } = createScoresEnv({ scoresEnabled: "true", omitDb: true });
+      const res = await handleRequest(makeScorePostRequest(JSON.stringify({ game: "snake", name: "miso", score: 25 })), env);
+      assert.equal(res.status, 503);
+      assert.deepEqual(await readJson(res), { error: "Leaderboards are currently unavailable." });
+    }
+    {
+      const { env } = createScoresEnv({
+        scoresEnabled: "true",
+        insertError: new Error("secret-scores-insert-error"),
+      });
+      const res = await handleRequest(makeScorePostRequest(JSON.stringify({ game: "snake", name: "miso", score: 25 })), env);
+      assert.equal(res.status, 503);
+      assert.deepEqual(await readJson(res), { error: "Leaderboards are currently unavailable." });
+    }
+
+    const serialized = seenErrorCalls.map((call) => call.map(String).join(" ")).join("\n");
+    assert.ok(serialized.includes('"event":"scores_d1_missing"'));
+    assert.ok(serialized.includes('"event":"scores_post_failed"'));
+    assert.equal(serialized.includes("secret-scores-insert-error"), false);
   } finally {
     console.error = origError;
   }

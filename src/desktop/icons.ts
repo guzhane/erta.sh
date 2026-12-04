@@ -3,7 +3,7 @@
 
 export const ICON_SIZE = 32;
 
-export type IconName = "blog" | "resume" | "cv" | "contact";
+export type IconName = "blog" | "resume" | "cv" | "contact" | "snake" | "runner" | "minesweeper";
 export type IconRect = { x: number; y: number; w: number; h: number; ink: boolean };
 
 type Canvas = string[][];
@@ -86,7 +86,74 @@ const contact = (): Canvas => {
   return c;
 };
 
-const draw: Record<IconName, () => Canvas> = { blog, resume, cv, contact };
+const snake = (): Canvas => {
+  const c = blank();
+  box(c, 3, 3, 26, 26);
+  // Snake body: S-shape heading right toward the apple at top-right
+  fill(c, 8, 21, 11, 2, "#");
+  fill(c, 17, 15, 2, 6, "#");
+  fill(c, 8, 15, 11, 2, "#");
+  fill(c, 8, 9, 2, 6, "#");
+  fill(c, 8, 9, 11, 2, "#");
+  // Head (3x3) facing right with a 1px cream eye
+  fill(c, 17, 8, 3, 3, "#");
+  c[9][18] = ".";
+  // Apple (2x2) ahead of the snake's head
+  fill(c, 23, 9, 2, 2, "#");
+  return c;
+};
+
+const runner = (): Canvas => {
+  const c = blank();
+  box(c, 3, 3, 26, 26);
+  // Ground line
+  fill(c, 5, 24, 22, 1, "#");
+  // Obstacle block on the right sitting on the ground
+  fill(c, 19, 19, 4, 5, "#");
+  // Leaping pixel runner mid-air on the left/center-left
+  // Head
+  fill(c, 9, 13, 3, 3, "#");
+  // Torso
+  fill(c, 10, 16, 2, 4, "#");
+  // Outstretched arms & legs jumping
+  c[16][8] = "#";
+  c[17][7] = "#";
+  c[16][12] = "#";
+  c[17][13] = "#";
+  c[20][9] = "#";
+  c[21][8] = "#";
+  c[20][12] = "#";
+  c[21][13] = "#";
+  return c;
+};
+
+const minesweeper = (): Canvas => {
+  const c = blank();
+  box(c, 3, 3, 26, 26);
+  // Centered classic pixel naval mine inside: round ink body (~10x10 centered at 16,16)
+  // Let's draw a nice 10x10 circular-ish mine body from x=11 to 20, y=11 to 20
+  fill(c, 12, 11, 8, 10, "#");
+  fill(c, 11, 12, 10, 8, "#");
+  // 4 cardinal spikes (N/S/E/W, 2px wide x 3px long)
+  // North spike
+  fill(c, 15, 8, 2, 3, "#");
+  // South spike
+  fill(c, 15, 21, 2, 3, "#");
+  // West spike
+  fill(c, 8, 15, 3, 2, "#");
+  // East spike
+  fill(c, 21, 15, 3, 2, "#");
+  // 4 diagonal spikes (2x2 corner dots)
+  fill(c, 10, 10, 2, 2, "#"); // NW
+  fill(c, 20, 10, 2, 2, "#"); // NE
+  fill(c, 10, 20, 2, 2, "#"); // SW
+  fill(c, 20, 20, 2, 2, "#"); // SE
+  // 2x2 cream glint dot in the upper-left of the mine body
+  fill(c, 12, 12, 2, 2, ".");
+  return c;
+};
+
+const draw: Record<IconName, () => Canvas> = { blog, resume, cv, contact, snake, runner, minesweeper };
 
 export function iconGrid(name: IconName): string[] {
   return draw[name]().map((row) => row.join(""));

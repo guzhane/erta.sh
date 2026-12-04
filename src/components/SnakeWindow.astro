@@ -1,0 +1,977 @@
+---
+// Playable 1-bit Snake mini-game + Top 10 leaderboard inside a desktop window.
+// Strictly two colors (--ink and --cream), no alpha/blur/smoothing, whole-pixel canvas drawing.
+import Window from "./Window.astro";
+---
+
+<Window id="snake-window" title="Snake">
+  <div class="snake-win">
+    <div class="snake-hud">
+      <div class="snake-stats">
+        <span class="snake-stat">SCORE <strong id="snake-score">0</strong></span>
+        <span class="snake-stat">BEST <strong id="snake-best">--</strong></span>
+      </div>
+      <div class="snake-actions">
+        <button class="snake-btn" type="button" id="snake-pause" disabled>Pause</button>
+        <button class="snake-btn" type="button" id="snake-new">New</button>
+        <button class="snake-btn" type="button" id="snake-board-toggle" aria-pressed="false">Top 10</button>
+      </div>
+    </div>
+
+    <div id="snake-play-view">
+      <div class="snake-stage">
+        <canvas
+          id="snake-canvas"
+          width="320"
+          height="256"
+          aria-label="Snake game board"
+        ></canvas>
+      </div>
+
+      <div class="snake-panel">
+        <div class="snake-status-row">
+          <p class="snake-status" id="snake-status" role="status" aria-live="polite">
+            Press Arrow keys, WASD, or Space to start
+          </p>
+          <span class="snake-badge" id="snake-new-best" hidden>NEW BEST!</span>
+        </div>
+
+        <form class="snake-submit-form" id="snake-submit-form" hidden>
+          <label class="sr-only" for="snake-name">Player name</label>
+          <input
+            class="snake-name-input"
+            id="snake-name"
+            type="text"
+            minlength="2"
+            maxlength="12"
+            placeholder="Name (2-12)"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button class="snake-btn snake-btn-primary" id="snake-save" type="submit">Save score</button>
+        </form>
+
+        <div class="snake-panel-footer">
+          <span class="snake-submit-status" id="snake-submit-status" role="status" aria-live="polite"></span>
+          <button class="snake-btn snake-btn-primary" id="snake-again" type="button" hidden>Play again</button>
+        </div>
+      </div>
+
+      <div class="snake-dpad" role="group" aria-label="Directional controls">
+        <button class="snake-dpad-btn snake-dpad-up" type="button" data-dir="up" aria-label="Move up">▲</button>
+        <button class="snake-dpad-btn snake-dpad-left" type="button" data-dir="left" aria-label="Move left">◀</button>
+        <button class="snake-dpad-btn snake-dpad-down" type="button" data-dir="down" aria-label="Move down">▼</button>
+        <button class="snake-dpad-btn snake-dpad-right" type="button" data-dir="right" aria-label="Move right">▶</button>
+      </div>
+    </div>
+
+    <div id="snake-board-view" hidden>
+      <div class="snake-board-head">
+        <h2 class="snake-board-title">Top 10 — Snake</h2>
+        <div class="snake-board-actions">
+          <button class="snake-btn snake-btn-primary" type="button" id="snake-back">Back to game</button>
+          <button class="snake-btn" type="button" id="snake-refresh">Refresh</button>
+        </div>
+      </div>
+
+      <p class="snake-board-status" id="snake-board-status" role="status" aria-live="polite"></p>
+
+      <table class="snake-board-table" id="snake-board-table" hidden>
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">Name</th>
+            <th scope="col" class="snake-col-score">Score</th>
+          </tr>
+        </thead>
+        <tbody id="snake-board-rows"></tbody>
+      </table>
+    </div>
+  </div>
+</Window>
+
+<style is:global>
+  .desktop .snake-win {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-family: var(--pixel);
+    color: var(--ink);
+  }
+
+  .desktop .snake-hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .desktop .snake-stats {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 1.375rem;
+    line-height: 1.1;
+  }
+
+  .desktop .snake-stat strong {
+    font-weight: 400;
+    margin-left: 4px;
+  }
+
+  .desktop .snake-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .desktop .snake-btn {
+    padding: 3px 10px;
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    color: var(--ink);
+    font: inherit;
+    font-size: 1.125rem;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+
+  .desktop .snake-btn[aria-pressed="true"],
+  .desktop .snake-btn-primary {
+    background: var(--ink);
+    color: var(--cream);
+  }
+
+  .desktop .snake-btn[disabled] {
+    border-style: dashed;
+    cursor: default;
+  }
+
+  @media (hover: hover) {
+    .desktop .snake-btn:not([disabled]):hover {
+      background: var(--ink);
+      color: var(--cream);
+    }
+
+    .desktop .snake-btn[aria-pressed="true"]:not([disabled]):hover,
+    .desktop .snake-btn-primary:not([disabled]):hover {
+      background: var(--cream);
+      color: var(--ink);
+    }
+  }
+
+  .desktop:not([data-pointer]) .snake-btn:focus-visible,
+  .desktop:not([data-pointer]) .snake-dpad-btn:focus-visible,
+  .desktop:not([data-pointer]) .snake-name-input:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .desktop .snake-btn-primary::selection,
+  .desktop .snake-btn[aria-pressed="true"]::selection,
+  .desktop .snake-badge::selection,
+  .desktop .snake-board-table th::selection {
+    background: var(--cream);
+    color: var(--ink);
+  }
+
+  .desktop .snake-stage {
+    display: flex;
+    justify-content: center;
+  }
+
+  .desktop #snake-canvas {
+    display: block;
+    width: 320px;
+    max-width: 100%;
+    height: auto;
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    image-rendering: pixelated;
+    touch-action: none;
+  }
+
+  .desktop .snake-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 8px 10px;
+    border: 2px solid var(--ink);
+    background: var(--cream);
+  }
+
+  .desktop .snake-status-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+  }
+
+  .desktop .snake-status {
+    margin: 0;
+    font-size: 1.188rem;
+    line-height: 1.25;
+  }
+
+  .desktop .snake-badge {
+    padding: 1px 8px;
+    border: 2px solid var(--ink);
+    background: var(--ink);
+    color: var(--cream);
+    font-size: 1.063rem;
+    line-height: 1.2;
+  }
+
+  .desktop .snake-submit-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .desktop .snake-submit-form[hidden] {
+    display: none;
+  }
+
+  .desktop .snake-name-input {
+    flex: 1 1 130px;
+    min-width: 0;
+    padding: 3px 8px;
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 0.9375rem;
+    line-height: 1.3;
+    border-radius: 0;
+  }
+
+  .desktop .snake-name-input::placeholder {
+    color: var(--ink);
+  }
+
+  .desktop .snake-panel-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .desktop .snake-panel-footer:empty {
+    display: none;
+  }
+
+  .desktop .snake-submit-status {
+    font-size: 1.125rem;
+    line-height: 1.25;
+  }
+
+  .desktop .snake-submit-status:empty {
+    display: none;
+  }
+
+  .desktop .snake-dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 44px);
+    grid-template-rows: repeat(2, 40px);
+    gap: 6px;
+    justify-content: center;
+    margin-top: 10px;
+  }
+
+  .desktop .snake-dpad-up {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .desktop .snake-dpad-left {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .desktop .snake-dpad-down {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .desktop .snake-dpad-right {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  .desktop .snake-dpad-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 2px solid var(--ink);
+    background: var(--cream);
+    color: var(--ink);
+    font: inherit;
+    font-size: 1.125rem;
+    line-height: 1;
+    cursor: pointer;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  .desktop .snake-dpad-btn:active {
+    background: var(--ink);
+    color: var(--cream);
+  }
+
+  @media (hover: hover) {
+    .desktop .snake-dpad-btn:hover {
+      background: var(--ink);
+      color: var(--cream);
+    }
+  }
+
+  @media (pointer: coarse) {
+    .desktop .snake-dpad {
+      grid-template-columns: repeat(3, 52px);
+      grid-template-rows: repeat(2, 46px);
+      gap: 8px;
+    }
+  }
+
+  .desktop .snake-board-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 10px;
+  }
+
+  .desktop .snake-board-title {
+    margin: 0;
+    font-weight: 400;
+    font-size: 1.5rem;
+    line-height: 1.15;
+  }
+
+  .desktop .snake-board-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .desktop .snake-board-status {
+    margin: 0 0 10px;
+    font-size: 1.188rem;
+    line-height: 1.3;
+  }
+
+  .desktop .snake-board-status:empty {
+    display: none;
+  }
+
+  .desktop .snake-board-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 1.188rem;
+  }
+
+  .desktop .snake-board-table[hidden] {
+    display: none;
+  }
+
+  .desktop .snake-board-table th,
+  .desktop .snake-board-table td {
+    padding: 4px 8px;
+    border: 2px solid var(--ink);
+    text-align: left;
+  }
+
+  .desktop .snake-board-table th {
+    background: var(--ink);
+    color: var(--cream);
+    font-weight: 400;
+  }
+
+  .desktop .snake-board-table .snake-col-score {
+    text-align: right;
+  }
+</style>
+
+<script>
+  import {
+    createSnakeGame,
+    queueDirection,
+    SNAKE_COLS,
+    SNAKE_ROWS,
+    startSnake,
+    stepSnake,
+    tickIntervalMs,
+    togglePauseSnake,
+    type Direction,
+    type SnakeState,
+  } from "../desktop/games/snake.ts";
+  import {
+    fetchLeaderboard,
+    isMockScoresSearch,
+    loadBestScore,
+    loadPlayerName,
+    saveBestScore,
+    savePlayerName,
+    submitScore,
+  } from "../desktop/scores-client.ts";
+  import { isValidPlayerName, normalizePlayerName, type ScoreEntry } from "../lib/scores-schema.ts";
+
+  const CELL = 16;
+  const SWIPE_THRESHOLD_PX = 20;
+
+  const desktop = document.getElementById("desktop");
+  const snakeWindow = document.getElementById("snake-window");
+  const canvas = document.getElementById("snake-canvas") as HTMLCanvasElement | null;
+  const ctx = canvas?.getContext("2d") ?? null;
+
+  if (desktop && snakeWindow && canvas && ctx) {
+    const scoreEl = document.getElementById("snake-score");
+    const bestEl = document.getElementById("snake-best");
+    const pauseBtn = document.getElementById("snake-pause") as HTMLButtonElement | null;
+    const newBtn = document.getElementById("snake-new") as HTMLButtonElement | null;
+    const boardToggleBtn = document.getElementById("snake-board-toggle") as HTMLButtonElement | null;
+
+    const playView = document.getElementById("snake-play-view");
+    const boardView = document.getElementById("snake-board-view");
+
+    const statusEl = document.getElementById("snake-status");
+    const newBestEl = document.getElementById("snake-new-best");
+    const submitForm = document.getElementById("snake-submit-form") as HTMLFormElement | null;
+    const nameInput = document.getElementById("snake-name") as HTMLInputElement | null;
+    const saveBtn = document.getElementById("snake-save") as HTMLButtonElement | null;
+    const submitStatusEl = document.getElementById("snake-submit-status");
+    const againBtn = document.getElementById("snake-again") as HTMLButtonElement | null;
+
+    const backBtn = document.getElementById("snake-back") as HTMLButtonElement | null;
+    const refreshBtn = document.getElementById("snake-refresh") as HTMLButtonElement | null;
+    const boardStatusEl = document.getElementById("snake-board-status");
+    const boardTable = document.getElementById("snake-board-table");
+    const boardRows = document.getElementById("snake-board-rows");
+    const dpadButtons = [...snakeWindow.querySelectorAll<HTMLButtonElement>("[data-dir]")];
+
+    let state: SnakeState = createSnakeGame();
+    let runId = 0;
+    let bestScore: number | null = null;
+    let isNewBest = false;
+    let submittedThisRun = false;
+    let submitting = false;
+    let rafId: number | null = null;
+    let lastTickAt = 0;
+
+    let boardLoaded = false;
+    let boardLoading = false;
+    let boardRequestId = 0;
+    let cachedScores: ScoreEntry[] = [];
+
+    const getStorage = (): Storage | null => {
+      try {
+        return window.localStorage;
+      } catch {
+        return null;
+      }
+    };
+
+    const isMock = (): boolean => isMockScoresSearch(window.location.search);
+
+    const isSnakeOpen = (): boolean =>
+      desktop.classList.contains("is-open") && !snakeWindow.hasAttribute("hidden");
+
+    const isPlayViewVisible = (): boolean => Boolean(playView && !playView.hasAttribute("hidden"));
+
+    const dispatchSfx = (detail: { kind: "tick" } | { kind: "copy"; ok: boolean }) => {
+      desktop.dispatchEvent(new CustomEvent("desktop:sfx", { bubbles: true, detail }));
+    };
+
+    const readPalette = (): { ink: string; cream: string } => {
+      const styles = getComputedStyle(document.documentElement);
+      const ink = styles.getPropertyValue("--ink").trim() || "#1b1b1b";
+      const cream = styles.getPropertyValue("--cream").trim() || "#f2ead8";
+      return { ink, cream };
+    };
+
+    const renderCanvas = () => {
+      const { ink, cream } = readPalette();
+      ctx.imageSmoothingEnabled = false;
+
+      ctx.fillStyle = cream;
+      ctx.fillRect(0, 0, SNAKE_COLS * CELL, SNAKE_ROWS * CELL);
+
+      // Subtle 1-bit 1px grid intersection dots in the 2px gaps between 14x14 segments.
+      ctx.fillStyle = ink;
+      for (let y = 1; y < SNAKE_ROWS; y++) {
+        for (let x = 1; x < SNAKE_COLS; x++) {
+          ctx.fillRect(x * CELL, y * CELL, 1, 1);
+        }
+      }
+
+      if (state.food) {
+        const fx = state.food.x * CELL;
+        const fy = state.food.y * CELL;
+        // Crisp notched apple with 2px stem and 2x2 cream highlight.
+        ctx.fillStyle = ink;
+        ctx.fillRect(fx + 7, fy + 1, 2, 2);
+        ctx.fillRect(fx + 4, fy + 3, 8, 10);
+        ctx.fillRect(fx + 3, fy + 4, 10, 8);
+        ctx.fillStyle = cream;
+        ctx.fillRect(fx + 5, fy + 5, 2, 2);
+      }
+
+      for (let i = state.snake.length - 1; i >= 0; i--) {
+        const seg = state.snake[i];
+        const sx = seg.x * CELL;
+        const sy = seg.y * CELL;
+        ctx.fillStyle = ink;
+        ctx.fillRect(sx + 1, sy + 1, CELL - 2, CELL - 2);
+
+        if (i === 0) {
+          ctx.fillStyle = cream;
+          if (state.dir === "right") {
+            ctx.fillRect(sx + 11, sy + 3, 2, 2);
+            ctx.fillRect(sx + 11, sy + 11, 2, 2);
+          } else if (state.dir === "left") {
+            ctx.fillRect(sx + 3, sy + 3, 2, 2);
+            ctx.fillRect(sx + 3, sy + 11, 2, 2);
+          } else if (state.dir === "up") {
+            ctx.fillRect(sx + 3, sy + 3, 2, 2);
+            ctx.fillRect(sx + 11, sy + 3, 2, 2);
+          } else {
+            ctx.fillRect(sx + 3, sy + 11, 2, 2);
+            ctx.fillRect(sx + 11, sy + 11, 2, 2);
+          }
+        }
+      }
+    };
+
+    const syncHud = () => {
+      if (scoreEl) scoreEl.textContent = String(state.score);
+      if (bestEl) bestEl.textContent = bestScore === null ? "--" : String(bestScore);
+      if (pauseBtn) {
+        const canPause = state.status === "running" || state.status === "paused";
+        pauseBtn.disabled = !canPause;
+        pauseBtn.textContent = state.status === "paused" ? "Resume" : "Pause";
+      }
+    };
+
+    const syncBanner = () => {
+      const finished = state.status === "over" || state.status === "won";
+
+      if (statusEl) {
+        if (state.status === "idle") {
+          statusEl.textContent = "Press Arrow keys, WASD, or Space to start";
+        } else if (state.status === "paused") {
+          statusEl.textContent = "Paused — press P or Space to resume";
+        } else if (state.status === "running") {
+          statusEl.textContent = "Arrows / WASD · P pause";
+        } else if (state.status === "won") {
+          statusEl.textContent = `Board cleared! Score ${state.score}`;
+        } else {
+          statusEl.textContent = `Game over — Score ${state.score}`;
+        }
+      }
+
+      if (newBestEl) {
+        newBestEl.hidden = !(finished && isNewBest);
+      }
+
+      if (submitForm) {
+        submitForm.hidden = !(finished && state.score >= 1 && !submittedThisRun);
+      }
+
+      if (againBtn) {
+        againBtn.hidden = !finished;
+      }
+    };
+
+    const syncAll = () => {
+      syncHud();
+      syncBanner();
+      renderCanvas();
+    };
+
+    const stopLoop = () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+
+    const handleStep = () => {
+      const result = stepSnake(state);
+      state = result.state;
+
+      if (result.ate) {
+        dispatchSfx({ kind: "tick" });
+        const saved = saveBestScore(getStorage(), "snake", state.score);
+        if (saved.best !== null) bestScore = saved.best;
+        if (saved.isNewBest) isNewBest = true;
+      }
+
+      if (result.died) {
+        dispatchSfx({ kind: "copy", ok: false });
+        const saved = saveBestScore(getStorage(), "snake", state.score);
+        if (saved.best !== null) bestScore = saved.best;
+        if (saved.isNewBest) isNewBest = true;
+        stopLoop();
+      } else if (result.won) {
+        dispatchSfx({ kind: "copy", ok: true });
+        stopLoop();
+      }
+
+      syncAll();
+    };
+
+    const onFrame = (now: number) => {
+      if (!isSnakeOpen() || state.status !== "running") {
+        rafId = null;
+        return;
+      }
+      if (now - lastTickAt >= tickIntervalMs(state.score)) {
+        lastTickAt = now;
+        handleStep();
+      }
+      if (state.status === "running" && isSnakeOpen()) {
+        rafId = requestAnimationFrame(onFrame);
+      } else {
+        rafId = null;
+      }
+    };
+
+    const startLoop = () => {
+      if (rafId !== null || state.status !== "running" || !isSnakeOpen()) return;
+      lastTickAt = performance.now();
+      rafId = requestAnimationFrame(onFrame);
+    };
+
+    const syncLoop = () => {
+      if (state.status === "running" && isSnakeOpen() && isPlayViewVisible()) {
+        startLoop();
+      } else {
+        stopLoop();
+      }
+    };
+
+    const resetGame = () => {
+      stopLoop();
+      runId++;
+      state = createSnakeGame();
+      isNewBest = false;
+      submittedThisRun = false;
+      submitting = false;
+      if (saveBtn) saveBtn.disabled = false;
+      if (submitStatusEl) submitStatusEl.textContent = "";
+      syncAll();
+    };
+
+    const applyDirection = (dir: Direction) => {
+      if (!isSnakeOpen() || !isPlayViewVisible()) return;
+      const prevStatus = state.status;
+      state = queueDirection(state, dir);
+      if (state.status !== prevStatus || state.queue.length > 0) {
+        syncAll();
+        syncLoop();
+      }
+    };
+
+    const handlePauseToggle = () => {
+      if (state.status !== "running" && state.status !== "paused") return;
+      state = togglePauseSnake(state);
+      syncAll();
+      syncLoop();
+    };
+
+    const renderLeaderboardRows = (scores: ScoreEntry[]) => {
+      if (!boardRows || !boardTable) return;
+      boardRows.replaceChildren();
+      if (scores.length === 0) {
+        boardTable.hidden = true;
+        if (boardStatusEl) boardStatusEl.textContent = "No scores yet. Be the first!";
+        return;
+      }
+      for (let i = 0; i < scores.length; i++) {
+        const entry = scores[i];
+        const tr = document.createElement("tr");
+
+        const rankTd = document.createElement("td");
+        rankTd.textContent = String(i + 1);
+
+        const nameTd = document.createElement("td");
+        nameTd.textContent = entry.name;
+
+        const scoreTd = document.createElement("td");
+        scoreTd.className = "snake-col-score";
+        scoreTd.textContent = String(entry.score);
+
+        tr.append(rankTd, nameTd, scoreTd);
+        boardRows.appendChild(tr);
+      }
+      boardTable.hidden = false;
+      if (boardStatusEl) boardStatusEl.textContent = "";
+    };
+
+    const refreshBoard = async () => {
+      const token = ++boardRequestId;
+      boardLoading = true;
+      if (refreshBtn) refreshBtn.disabled = true;
+      if (!boardLoaded && boardStatusEl) {
+        boardStatusEl.textContent = "Loading Top 10…";
+        if (boardTable) boardTable.hidden = true;
+      }
+
+      const res = await fetchLeaderboard("snake", { mock: isMock() });
+      if (token !== boardRequestId) return;
+      boardLoading = false;
+      if (refreshBtn) refreshBtn.disabled = false;
+
+      if (res.ok) {
+        boardLoaded = true;
+        cachedScores = res.scores;
+        renderLeaderboardRows(cachedScores);
+      } else {
+        if (boardTable) boardTable.hidden = cachedScores.length === 0;
+        if (boardStatusEl) {
+          boardStatusEl.textContent = `${res.error} Local bests still save on this device.`;
+        }
+      }
+    };
+
+    const setView = (view: "play" | "board") => {
+      const showBoard = view === "board";
+      if (showBoard && state.status === "running") {
+        state = togglePauseSnake(state);
+        stopLoop();
+        syncAll();
+      }
+      if (playView) playView.hidden = showBoard;
+      if (boardView) boardView.hidden = !showBoard;
+      if (boardToggleBtn) boardToggleBtn.setAttribute("aria-pressed", String(showBoard));
+
+      if (showBoard) {
+        if (boardLoaded) renderLeaderboardRows(cachedScores);
+        void refreshBoard();
+      } else {
+        renderCanvas();
+      }
+    };
+
+    // HUD buttons
+    pauseBtn?.addEventListener("click", handlePauseToggle);
+    newBtn?.addEventListener("click", (e) => {
+      setView("play");
+      resetGame();
+      if (e.detail > 0) snakeWindow.focus();
+      dispatchSfx({ kind: "tick" });
+    });
+    boardToggleBtn?.addEventListener("click", () => {
+      setView(isPlayViewVisible() ? "board" : "play");
+      dispatchSfx({ kind: "tick" });
+    });
+    backBtn?.addEventListener("click", () => {
+      setView("play");
+      snakeWindow.focus();
+      dispatchSfx({ kind: "tick" });
+    });
+    refreshBtn?.addEventListener("click", () => {
+      void refreshBoard();
+      dispatchSfx({ kind: "tick" });
+    });
+    againBtn?.addEventListener("click", () => {
+      resetGame();
+      snakeWindow.focus();
+      dispatchSfx({ kind: "tick" });
+    });
+
+    // D-pad buttons: pointerdown for instant response, plus keyboard click fallback.
+    for (const btn of dpadButtons) {
+      const dir = btn.dataset.dir as Direction | undefined;
+      if (!dir) continue;
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        applyDirection(dir);
+      });
+      btn.addEventListener("click", (e) => {
+        if (e.detail === 0) applyDirection(dir);
+      });
+    }
+
+    // Touch / pointer swipe on the canvas.
+    let swipePointerId: number | null = null;
+    let swipeStartX = 0;
+    let swipeStartY = 0;
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      swipePointerId = e.pointerId;
+      swipeStartX = e.clientX;
+      swipeStartY = e.clientY;
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (swipePointerId !== e.pointerId) return;
+      const dx = e.clientX - swipeStartX;
+      const dy = e.clientY - swipeStartY;
+      if (Math.hypot(dx, dy) < SWIPE_THRESHOLD_PX) return;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        applyDirection(dx > 0 ? "right" : "left");
+      } else {
+        applyDirection(dy > 0 ? "down" : "up");
+      }
+      swipeStartX = e.clientX;
+      swipeStartY = e.clientY;
+    });
+
+    const clearSwipe = (e: PointerEvent) => {
+      if (swipePointerId === e.pointerId) {
+        swipePointerId = null;
+      }
+    };
+    canvas.addEventListener("pointerup", clearSwipe);
+    canvas.addEventListener("pointercancel", clearSwipe);
+
+    // Score submission form.
+    submitForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (submitting || submittedThisRun || state.score < 1) return;
+      const raw = nameInput?.value ?? "";
+      const name = normalizePlayerName(raw);
+      if (!isValidPlayerName(name)) {
+        if (submitStatusEl) submitStatusEl.textContent = "Use 2-12 letters, numbers, _ or -.";
+        nameInput?.focus();
+        return;
+      }
+
+      submitting = true;
+      const submitRunId = runId;
+      if (saveBtn) saveBtn.disabled = true;
+      if (submitStatusEl) submitStatusEl.textContent = "Saving…";
+      savePlayerName(getStorage(), name);
+
+      const res = await submitScore({ game: "snake", name, score: state.score }, { mock: isMock() });
+      if (submitRunId !== runId) return;
+      submitting = false;
+      if (saveBtn) saveBtn.disabled = false;
+
+      if (res.ok) {
+        submittedThisRun = true;
+        cachedScores = res.scores;
+        boardLoaded = true;
+        if (submitStatusEl) submitStatusEl.textContent = "Score saved!";
+        dispatchSfx({ kind: "copy", ok: true });
+        syncBanner();
+      } else {
+        if (submitStatusEl) submitStatusEl.textContent = res.error;
+        dispatchSfx({ kind: "copy", ok: false });
+      }
+    });
+
+    // Global keyboard controls, strictly isolated to when Snake is the active open window.
+    document.addEventListener("keydown", (e) => {
+      if (!isSnakeOpen() || !isPlayViewVisible()) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+
+      switch (e.key) {
+        case "ArrowUp":
+        case "w":
+        case "W":
+          e.preventDefault();
+          applyDirection("up");
+          break;
+        case "ArrowDown":
+        case "s":
+        case "S":
+          e.preventDefault();
+          applyDirection("down");
+          break;
+        case "ArrowLeft":
+        case "a":
+        case "A":
+          e.preventDefault();
+          applyDirection("left");
+          break;
+        case "ArrowRight":
+        case "d":
+        case "D":
+          e.preventDefault();
+          applyDirection("right");
+          break;
+        case "p":
+        case "P":
+          e.preventDefault();
+          handlePauseToggle();
+          break;
+        case " ":
+        case "Enter": {
+          if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement) return;
+          e.preventDefault();
+          if (state.status === "idle" || state.status === "paused") {
+            state = startSnake(state);
+            syncAll();
+            syncLoop();
+          } else if (state.status === "over" || state.status === "won") {
+            resetGame();
+            state = startSnake(state);
+            syncAll();
+            syncLoop();
+          }
+          break;
+        }
+      }
+    });
+
+    // Desktop window lifecycle.
+    desktop.addEventListener("desktop:window-change", (event) => {
+      const open = (event as CustomEvent<{ open?: string | null }>).detail?.open ?? null;
+      if (open === "snake-window" && desktop.classList.contains("is-open")) {
+        const storage = getStorage();
+        bestScore = loadBestScore(storage, "snake");
+        if (nameInput) {
+          const savedName = loadPlayerName(storage);
+          if (savedName && !nameInput.value) nameInput.value = savedName;
+        }
+        setView("play");
+        syncAll();
+        if (!boardLoaded && !boardLoading) {
+          void refreshBoard();
+        }
+      } else {
+        stopLoop();
+        if (state.status === "running") {
+          state = togglePauseSnake(state);
+          syncAll();
+        }
+      }
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && state.status === "running") {
+        stopLoop();
+        state = togglePauseSnake(state);
+        syncAll();
+      }
+    });
+
+    // Update canvas ink/cream immediately when dark/light mode changes.
+    const themeObserver = new MutationObserver(() => {
+      renderCanvas();
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+
+    // Initial render.
+    bestScore = loadBestScore(getStorage(), "snake");
+    if (nameInput) nameInput.value = loadPlayerName(getStorage());
+    syncAll();
+  }
+</script>

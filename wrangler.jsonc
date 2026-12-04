@@ -28,6 +28,14 @@
         "limit": 30,
         "period": 60
       }
+    },
+    {
+      "name": "SCORES_RATE_LIMIT",
+      "namespace_id": "1005",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
     }
   ],
   "d1_databases": [
@@ -44,7 +52,9 @@
     "MISO_MODEL": "gemini-3.5-flash-lite",
     "MISO_DAILY_CAP": "300",
     // Kill switch for /api/events (gameplay telemetry): set to "false" to stop D1 writes immediately.
-    "ANALYTICS_ENABLED": "true"
+    "ANALYTICS_ENABLED": "true",
+    // Kill switch for /api/scores (game leaderboards): set to "false" to disable leaderboard reads and writes immediately.
+    "SCORES_ENABLED": "true"
   },
   "triggers": {
     "crons": ["0 3 * * *"]
@@ -76,6 +86,14 @@
             "limit": 30,
             "period": 60
           }
+        },
+        {
+          "name": "SCORES_RATE_LIMIT",
+          "namespace_id": "1006",
+          "simple": {
+            "limit": 10,
+            "period": 60
+          }
         }
       ],
       "d1_databases": [
@@ -90,7 +108,8 @@
         "MISO_ENABLED": "true",
         "MISO_MODEL": "gemini-3.5-flash-lite",
         "MISO_DAILY_CAP": "50",
-        "ANALYTICS_ENABLED": "true"
+        "ANALYTICS_ENABLED": "true",
+        "SCORES_ENABLED": "true"
       },
       "triggers": {
         "crons": ["0 3 * * *"]

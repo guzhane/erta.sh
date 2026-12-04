@@ -97,7 +97,7 @@ test("copyText uses the clipboard, then the fallback, then reports failure", asy
 });
 
 test("icons are 32x32 two-color grids and their rects rebuild them", () => {
-  for (const name of ["blog", "resume", "cv", "contact"] as IconName[]) {
+  for (const name of ["blog", "resume", "cv", "contact", "snake", "runner", "minesweeper"] as IconName[]) {
     const grid = iconGrid(name);
     assert.equal(grid.length, ICON_SIZE);
     for (const row of grid) {
