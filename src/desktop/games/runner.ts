@@ -6,8 +6,9 @@ export const PLAYER_W = 14;
 export const PLAYER_H = 18;
 export const GRAVITY = 1200;
 export const JUMP_VELOCITY = -370;
-export const BASE_SPEED = 145;
-export const MAX_SPEED = 340;
+export const BASE_SPEED = 175;
+export const MAX_SPEED = 460;
+export const SPEED_PER_POINT = 0.65;
 export const JUMP_BUFFER_MS = 120;
 export const MAX_RUNNER_SCORE = 99_999;
 
@@ -108,7 +109,7 @@ export function triggerJump(state: RunnerState): RunnerState {
 }
 
 export function runnerSpeed(score: number): number {
-  return Math.min(MAX_SPEED, BASE_SPEED + score * 0.25);
+  return Math.min(MAX_SPEED, BASE_SPEED + score * SPEED_PER_POINT);
 }
 
 export function stepRunner(state: RunnerState, dtMs: number, rng: () => number = Math.random): RunnerStepResult {
@@ -185,8 +186,8 @@ export function stepRunner(state: RunnerState, dtMs: number, rng: () => number =
       h,
     });
 
-    const minGap = Math.round(105 + speed * 0.35);
-    const extra = Math.round(rng() * 95);
+    const minGap = Math.round(105 + speed * 0.42);
+    const extra = Math.round(rng() * 85);
     nextSpawnPx = minGap + extra;
   }
 

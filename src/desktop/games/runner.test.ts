@@ -4,8 +4,10 @@ import {
   BASE_SPEED,
   createRunnerGame,
   GROUND_Y,
+  MAX_SPEED,
   PLAYER_H,
   runnerSpeed,
+  SPEED_PER_POINT,
   startRunner,
   stepRunner,
   togglePauseRunner,
@@ -37,7 +39,8 @@ test("togglePauseRunner toggles between running and paused", () => {
 
 test("runnerSpeed calculates speed correctly", () => {
   assert.equal(runnerSpeed(0), BASE_SPEED);
-  assert.equal(runnerSpeed(100), BASE_SPEED + 25);
+  assert.equal(runnerSpeed(100), BASE_SPEED + 100 * SPEED_PER_POINT);
+  assert.equal(runnerSpeed(10_000), MAX_SPEED);
 });
 
 test("triggerJump causes jump when running on ground", () => {
