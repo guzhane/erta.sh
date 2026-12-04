@@ -3,13 +3,21 @@
 
 import { MISO_MAX_QUESTION_LENGTH, miso } from "../src/data/secrets.ts";
 import {
+  isGameId,
+  LEADERBOARD_LIMIT,
+  parseScoreSubmission,
+  SCORES_ENDPOINT_PATH,
+  SCORES_MAX_BODY_BYTES,
+} from "../src/lib/scores-schema.ts";
+import {
   parseTelemetryBatch,
   TELEMETRY_ENDPOINT_PATH,
   TELEMETRY_MAX_BODY_BYTES,
   type TelemetryBatch,
 } from "../src/lib/telemetry-schema.ts";
 import { countQuestionsToday, logQuestion, type MisoQuestionLogEntry, parseDailyCap } from "./db.ts";
-import { askGemini, resolveGeminiModel } from "./gemini.ts";
+import { askGemini, MisoUpstreamError, resolveGeminiModel } from "./gemini.ts";
+import { getTopScores, insertScore } from "./scores-db.ts";
 import { insertTelemetryEvents, type TelemetryEventRow } from "./telemetry-db.ts";
 import type { D1DatabaseBinding, WorkerDeps, WorkerEnv, WorkerExecutionContext } from "./types.ts";
 
@@ -17,6 +25,7 @@ export const MISO_ENDPOINT_PATH = "/api/miso";
 export const MISO_MAX_BODY_BYTES = 2048;
 export const MISO_RATE_LIMIT_RETRY_SECONDS = "60";
 export const TELEMETRY_RATE_LIMIT_RETRY_SECONDS = "60";
+export const SCORES_RATE_LIMIT_RETRY_SECONDS = "60";
 export const PLAIN_HOSTS = new Set(["plain.erta.sh", "plain.staging.erta.sh"]);
 export const STAGING_HOSTS = new Set(["staging.erta.sh", "plain.staging.erta.sh"]);
 
@@ -57,8 +66,8 @@ function sanitizeErrorName(error: unknown): string {
 }
 
 /** Logs a sanitized structured error event via `console.error` without leaking secrets, IPs, headers, or raw messages. */
-export function logWorkerError(event: string, error?: unknown, meta?: Record<string, string | boolean>): void {
-  const payload: Record<string, string | boolean> = { event };
+export function logWorkerError(event: string, error?: unknown, meta?: Record<string, string | number | boolean>): void {
+  const payload: Record<string, string | number | boolean> = { event };
   if (error !== undefined) {
     payload.error = sanitizeErrorName(error);
   }
@@ -332,6 +341,118 @@ async function handleTelemetryRequest(
   return jsonResponse({ ok: true }, 202);
 }
 
+const SCORES_UNAVAILABLE_ERROR = "Leaderboards are currently unavailable.";
+
+async function handleScoresGet(url: URL, env: WorkerEnv): Promise<Response> {
+  if (env.SCORES_ENABLED !== "true") {
+    return jsonResponse({ error: SCORES_UNAVAILABLE_ERROR }, 503);
+  }
+
+  const game = url.searchParams.get("game");
+  if (!isGameId(game)) {
+    return jsonResponse({ error: "Invalid game." }, 400);
+  }
+
+  const db = env.MISO_DB;
+  if (!db) {
+    logWorkerError("scores_d1_missing");
+    return jsonResponse({ error: SCORES_UNAVAILABLE_ERROR }, 503);
+  }
+
+  try {
+    const scores = await getTopScores(db, game, LEADERBOARD_LIMIT);
+    return jsonResponse({ game, scores }, 200);
+  } catch (error) {
+    logWorkerError("scores_get_failed", error);
+    return jsonResponse({ error: SCORES_UNAVAILABLE_ERROR }, 503);
+  }
+}
+
+async function handleScoresPost(request: Request, env: WorkerEnv, deps: WorkerDeps): Promise<Response> {
+  if (env.SCORES_ENABLED !== "true") {
+    return jsonResponse({ error: SCORES_UNAVAILABLE_ERROR }, 503);
+  }
+
+  if (!isAllowedOrigin(request.headers.get("Origin"), request.url)) {
+    return jsonResponse({ error: "Origin not allowed" }, 403);
+  }
+
+  if (!isJsonContentType(request.headers.get("Content-Type"))) {
+    return jsonResponse({ error: "Content-Type must be application/json" }, 415);
+  }
+
+  const contentLength = parseContentLength(request.headers.get("Content-Length"));
+  if (contentLength === "invalid") {
+    return jsonResponse({ error: "Invalid Content-Length header" }, 400);
+  }
+  if (contentLength !== null && contentLength > SCORES_MAX_BODY_BYTES) {
+    return jsonResponse({ error: "Request body too large" }, 413);
+  }
+
+  const bodyResult = await readBodyWithinLimit(request, SCORES_MAX_BODY_BYTES);
+  if (!bodyResult.ok) {
+    if (bodyResult.reason === "too_large") {
+      return jsonResponse({ error: "Request body too large" }, 413);
+    }
+    return jsonResponse({ error: "Request body must be valid UTF-8 JSON" }, 400);
+  }
+
+  let rawPayload: unknown;
+  try {
+    rawPayload = JSON.parse(bodyResult.text);
+  } catch {
+    return jsonResponse({ error: "Request body must be valid JSON" }, 400);
+  }
+
+  const parsed = parseScoreSubmission(rawPayload);
+  if (!parsed.ok) {
+    return jsonResponse({ error: parsed.error }, 400);
+  }
+
+  if (env.SCORES_RATE_LIMIT) {
+    let allowed = false;
+    try {
+      const outcome = await env.SCORES_RATE_LIMIT.limit({ key: rateLimitKey(request) });
+      allowed = outcome.success;
+    } catch (error) {
+      logWorkerError("scores_rate_limit_error", error);
+      return jsonResponse({ error: SCORES_UNAVAILABLE_ERROR }, 503);
+    }
+
+    if (!allowed) {
+      return jsonResponse({ error: "Too many requests" }, 429, {
+        "Retry-After": SCORES_RATE_LIMIT_RETRY_SECONDS,
+      });
+    }
+  }
+
+  const db = env.MISO_DB;
+  if (!db) {
+    logWorkerError("scores_d1_missing");
+    return jsonResponse({ error: SCORES_UNAVAILABLE_ERROR }, 503);
+  }
+
+  const createdAt = (deps.now ?? (() => new Date()))().toISOString();
+  try {
+    const entry = await insertScore(db, parsed.submission, createdAt);
+    const scores = await getTopScores(db, parsed.submission.game, LEADERBOARD_LIMIT);
+    return jsonResponse({ game: parsed.submission.game, entry, scores }, 201);
+  } catch (error) {
+    logWorkerError("scores_post_failed", error);
+    return jsonResponse({ error: SCORES_UNAVAILABLE_ERROR }, 503);
+  }
+}
+
+async function handleScoresRequest(request: Request, url: URL, env: WorkerEnv, deps: WorkerDeps): Promise<Response> {
+  if (request.method === "GET") {
+    return handleScoresGet(url, env);
+  }
+  if (request.method === "POST") {
+    return handleScoresPost(request, env, deps);
+  }
+  return jsonResponse({ error: "Method not allowed." }, 405, { Allow: "GET, POST" });
+}
+
 async function handleMisoRequest(
   request: Request,
   env: WorkerEnv,
@@ -446,10 +567,23 @@ async function handleMisoRequest(
 
     return jsonResponse(payload, 200);
   } catch (error) {
-    logWorkerError("upstream_error", error, {
+    const upstreamMeta: Record<string, string | number | boolean> = {
       model: fallbackModel,
       hasApiKey: typeof env.GOOGLE_AI_STUDIO_API_KEY === "string" && env.GOOGLE_AI_STUDIO_API_KEY.trim().length > 0,
-    });
+    };
+    if (error instanceof MisoUpstreamError) {
+      upstreamMeta.reason = error.reason;
+      if (error.details?.httpStatus !== undefined) {
+        upstreamMeta.httpStatus = error.details.httpStatus;
+      }
+      if (error.details?.finishReason !== undefined) {
+        upstreamMeta.finishReason = error.details.finishReason;
+      }
+      if (error.details?.causeName !== undefined) {
+        upstreamMeta.causeName = error.details.causeName;
+      }
+    }
+    logWorkerError("upstream_error", error, upstreamMeta);
     await scheduleLog(
       db,
       {
@@ -484,6 +618,10 @@ export async function handleRequest(
 
   if (pathname === TELEMETRY_ENDPOINT_PATH) {
     return handleTelemetryRequest(request, env, deps, ctx);
+  }
+
+  if (pathname === SCORES_ENDPOINT_PATH) {
+    return handleScoresRequest(request, url, env, deps);
   }
 
   if (isApiPath(pathname)) {

@@ -1,7 +1,7 @@
 import { STREET_ZONES } from "./telemetry-schema.ts";
 
 // Known values, shown in this order even when a visit count is zero, so funnels read left to right.
-export const SCENES = ["office", "sky", "roke"] as const;
+export const SCENES = ["office", "sky", "sky2", "sky3", "roke"] as const;
 export const TREATS = ["yonelis-ridge", "reyz-roof", "quest-recruiter", "quest-pig", "quest-stagehand"] as const;
 export const QUEST_MILESTONES = [
   "fisherman",

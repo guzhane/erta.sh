@@ -56,6 +56,27 @@ export const MISO_RESPONSE_SCHEMA: Schema = {
 };
 
 const BLOCKED_FINISH_REASONS = new Set<string>(["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"]);
+const SAFE_ERROR_NAME_RE = /^[A-Za-z0-9_.-]{1,64}$/;
+const SAFE_REASON_TOKEN_RE = /^[A-Z0-9_]{1,40}$/;
+
+export type MisoUpstreamReason =
+  | "missing_api_key"
+  | "invalid_question"
+  | "client_init_error"
+  | "timeout"
+  | "api_error"
+  | "empty_response"
+  | "blocked"
+  | "invalid_json";
+
+export interface MisoUpstreamDetails {
+  /** HTTP status code returned by the Gemini API when available (e.g. 429, 500, 503). */
+  httpStatus?: number;
+  /** Sanitized blockReason or finishReason token (e.g. "SAFETY", "MAX_TOKENS"). */
+  finishReason?: string;
+  /** Sanitized underlying error name (e.g. "ApiError", "TypeError") when available. */
+  causeName?: string;
+}
 
 export interface GeminiUsageMetadataLike {
   promptTokenCount?: number;
@@ -85,10 +106,61 @@ export interface AskGeminiOptions {
 
 /** Opaque upstream error thrown when Gemini is unconfigured, times out, blocks, or returns invalid output. */
 export class MisoUpstreamError extends Error {
-  constructor(message = "Miso upstream unavailable") {
+  readonly reason: MisoUpstreamReason;
+  readonly details?: MisoUpstreamDetails;
+
+  constructor(reason: MisoUpstreamReason = "api_error", details?: MisoUpstreamDetails, message = "Miso upstream unavailable") {
     super(message);
     this.name = "MisoUpstreamError";
+    this.reason = reason;
+    if (details && Object.keys(details).length > 0) {
+      this.details = details;
+    }
   }
+}
+
+function sanitizeFinishReason(token: unknown): MisoUpstreamDetails | undefined {
+  if (typeof token === "string" && SAFE_REASON_TOKEN_RE.test(token)) {
+    return { finishReason: token };
+  }
+  return undefined;
+}
+
+function extractSdkErrorDetails(error: unknown): MisoUpstreamDetails | undefined {
+  const details: MisoUpstreamDetails = {};
+  if (typeof error === "object" && error !== null && "status" in error) {
+    const status = (error as { status: unknown }).status;
+    if (typeof status === "number" && Number.isInteger(status) && status >= 100 && status <= 599) {
+      details.httpStatus = status;
+    }
+  }
+  if (error instanceof Error && typeof error.name === "string" && SAFE_ERROR_NAME_RE.test(error.name)) {
+    details.causeName = error.name;
+  }
+  return Object.keys(details).length > 0 ? details : undefined;
+}
+
+function diagnoseInvalidGeminiResponse(response: GeminiResponseLike | null | undefined): {
+  reason: "empty_response" | "blocked" | "invalid_json";
+  details?: MisoUpstreamDetails;
+} {
+  if (!response) return { reason: "empty_response" };
+
+  const blockReason = response.promptFeedback?.blockReason;
+  if (blockReason && blockReason !== "BLOCKED_REASON_UNSPECIFIED") {
+    return { reason: "blocked", details: sanitizeFinishReason(blockReason) };
+  }
+
+  const finishReason = response.candidates?.[0]?.finishReason;
+  if (finishReason && BLOCKED_FINISH_REASONS.has(finishReason)) {
+    return { reason: "blocked", details: sanitizeFinishReason(finishReason) };
+  }
+
+  if (typeof response.text !== "string" || response.text.trim().length === 0) {
+    return { reason: "empty_response", details: sanitizeFinishReason(finishReason) };
+  }
+
+  return { reason: "invalid_json", details: sanitizeFinishReason(finishReason) };
 }
 
 function createDefaultGeminiClient(apiKey: string): GeminiClient {
@@ -209,12 +281,12 @@ export async function askGemini(
 ): Promise<MisoHandlerReply> {
   const apiKey = typeof env.GOOGLE_AI_STUDIO_API_KEY === "string" ? env.GOOGLE_AI_STUDIO_API_KEY.trim() : "";
   if (!apiKey) {
-    throw new MisoUpstreamError();
+    throw new MisoUpstreamError("missing_api_key");
   }
 
   const trimmedQuestion = question.trim();
   if (trimmedQuestion.length === 0 || trimmedQuestion.length > MISO_MAX_QUESTION_LENGTH) {
-    throw new MisoUpstreamError();
+    throw new MisoUpstreamError("invalid_question");
   }
 
   const model = resolveGeminiModel(env);
@@ -226,7 +298,7 @@ export async function askGemini(
 
   let onAbort: (() => void) | undefined;
   const abortPromise = new Promise<never>((_resolve, reject) => {
-    onAbort = () => reject(new MisoUpstreamError());
+    onAbort = () => reject(new MisoUpstreamError("timeout"));
     if (controller.signal.aborted) {
       onAbort();
       return;
@@ -255,17 +327,19 @@ export async function askGemini(
     };
     generatePromise = client.models.generateContent(params);
     generatePromise.catch(() => {});
-  } catch {
+  } catch (error) {
     clearTimeout(timer);
     if (onAbort) controller.signal.removeEventListener("abort", onAbort);
-    throw new MisoUpstreamError();
+    throw new MisoUpstreamError("client_init_error", extractSdkErrorDetails(error));
   }
 
   let response: GeminiResponseLike;
   try {
     response = await Promise.race([generatePromise, abortPromise]);
-  } catch {
-    throw new MisoUpstreamError();
+  } catch (error) {
+    if (error instanceof MisoUpstreamError) throw error;
+    if (controller.signal.aborted) throw new MisoUpstreamError("timeout");
+    throw new MisoUpstreamError("api_error", extractSdkErrorDetails(error));
   } finally {
     clearTimeout(timer);
     if (onAbort) controller.signal.removeEventListener("abort", onAbort);
@@ -273,7 +347,8 @@ export async function askGemini(
 
   const reply = mapGeminiResponse(response, model);
   if (!reply) {
-    throw new MisoUpstreamError();
+    const diagnosis = diagnoseInvalidGeminiResponse(response);
+    throw new MisoUpstreamError(diagnosis.reason, diagnosis.details);
   }
   return reply;
 }

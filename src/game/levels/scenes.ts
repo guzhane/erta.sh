@@ -44,20 +44,17 @@ import {
   ROKE_W,
 } from "./roke.ts";
 import {
+  isSkyScene,
   SKY_GROUND_Y,
   SKY_H,
-  SKY_PLATFORMS,
-  SKY_PLAY_MAX,
-  SKY_PLAY_MIN,
-  SKY_START_PLATFORM_ID,
-  SKY_START_X,
-  SKY_START_Y,
-  SKY_STOPS,
-  SKY_TREATS,
-  SKY_W,
+  SKY_STAGES,
+  type SkySceneId,
+  skyStageDoors,
+  skyStagePlatforms,
+  skyStageStops,
 } from "./sky.ts";
 
-export type SceneId = "outside" | "office" | "sky" | "roke";
+export type SceneId = "outside" | "office" | SkySceneId | "roke";
 
 export type Level = {
   id: SceneId;
@@ -99,9 +96,9 @@ export const LEVELS: Readonly<Record<SceneId, Level>> = {
     stops: STOPS,
     treats: TREATS,
     doors: { [officeDoor.id]: "office" },
-    // Coming out of the office puts you at its door; falling from the sky lands you under the tall pine;
+    // Coming out of the office puts you at its door; falling from any sky level lands you under the tall pine;
     // sailing back on Lookfar returns you to the beginning.
-    arrivals: { office: officeDoor.centerX, sky: SKY_PINE_X, roke: START_X },
+    arrivals: { office: officeDoor.centerX, sky: SKY_PINE_X, sky2: SKY_PINE_X, sky3: SKY_PINE_X, roke: START_X },
   },
   office: {
     id: "office",
@@ -121,19 +118,51 @@ export const LEVELS: Readonly<Record<SceneId, Level>> = {
   },
   sky: {
     id: "sky",
-    worldW: SKY_W,
+    worldW: SKY_STAGES.sky.width,
     worldH: SKY_H,
     groundY: SKY_GROUND_Y,
-    startX: SKY_START_X,
-    startY: SKY_START_Y,
-    startSupportId: SKY_START_PLATFORM_ID,
-    playMin: SKY_PLAY_MIN,
-    playMax: SKY_PLAY_MAX,
-    platforms: SKY_PLATFORMS,
-    stops: SKY_STOPS,
-    treats: SKY_TREATS,
-    doors: {},
-    arrivals: { outside: SKY_START_X },
+    startX: SKY_STAGES.sky.startX,
+    startY: SKY_STAGES.sky.startY,
+    startSupportId: SKY_STAGES.sky.startPlatformId,
+    playMin: SKY_STAGES.sky.playMin,
+    playMax: SKY_STAGES.sky.playMax,
+    platforms: skyStagePlatforms("sky"),
+    stops: skyStageStops("sky"),
+    treats: SKY_STAGES.sky.treats,
+    doors: skyStageDoors("sky"),
+    arrivals: { outside: SKY_STAGES.sky.startX },
+  },
+  sky2: {
+    id: "sky2",
+    worldW: SKY_STAGES.sky2.width,
+    worldH: SKY_H,
+    groundY: SKY_GROUND_Y,
+    startX: SKY_STAGES.sky2.startX,
+    startY: SKY_STAGES.sky2.startY,
+    startSupportId: SKY_STAGES.sky2.startPlatformId,
+    playMin: SKY_STAGES.sky2.playMin,
+    playMax: SKY_STAGES.sky2.playMax,
+    platforms: skyStagePlatforms("sky2"),
+    stops: skyStageStops("sky2"),
+    treats: SKY_STAGES.sky2.treats,
+    doors: skyStageDoors("sky2"),
+    arrivals: { sky: SKY_STAGES.sky2.startX },
+  },
+  sky3: {
+    id: "sky3",
+    worldW: SKY_STAGES.sky3.width,
+    worldH: SKY_H,
+    groundY: SKY_GROUND_Y,
+    startX: SKY_STAGES.sky3.startX,
+    startY: SKY_STAGES.sky3.startY,
+    startSupportId: SKY_STAGES.sky3.startPlatformId,
+    playMin: SKY_STAGES.sky3.playMin,
+    playMax: SKY_STAGES.sky3.playMax,
+    platforms: skyStagePlatforms("sky3"),
+    stops: skyStageStops("sky3"),
+    treats: SKY_STAGES.sky3.treats,
+    doors: skyStageDoors("sky3"),
+    arrivals: { sky2: SKY_STAGES.sky3.startX },
   },
   roke: {
     id: "roke",
@@ -170,7 +199,7 @@ export function eligibleTreats(spots: readonly TreatSpot[], supportId: string | 
   return supportId === "ground" ? spots.filter((spot) => spot.platformId === undefined) : spots;
 }
 
-/** ?at=office, ?at=sky, or ?at=roke starts in that scene (anything else starts outside); ?x= still picks the position there. */
+/** ?at=office, ?at=sky, ?at=sky2, ?at=sky3, or ?at=roke starts in that scene (anything else starts outside); ?x= still picks the position there. */
 export function startFromSearch(search: string): { scene: SceneId; x: number } {
   const params = new URLSearchParams(search);
   const at = params.get("at");
@@ -179,10 +208,11 @@ export function startFromSearch(search: string): { scene: SceneId; x: number } {
     if (value === null) return { scene: "office", x: OFFICE_START_X };
     return { scene: "office", x: Math.min(OFFICE_PLAY_MAX, Math.max(OFFICE_PLAY_MIN, Math.round(value))) };
   }
-  if (at === "sky") {
+  if (at && isSkyScene(at)) {
+    const stage = SKY_STAGES[at];
     const value = numberParam(search, "x");
-    if (value === null) return { scene: "sky", x: SKY_START_X };
-    return { scene: "sky", x: Math.min(SKY_PLAY_MAX, Math.max(SKY_PLAY_MIN, Math.round(value))) };
+    if (value === null) return { scene: at, x: stage.startX };
+    return { scene: at, x: Math.min(stage.playMax, Math.max(stage.playMin, Math.round(value))) };
   }
   if (at === "roke") {
     const value = numberParam(search, "x");

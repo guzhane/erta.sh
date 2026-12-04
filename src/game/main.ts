@@ -78,7 +78,15 @@ import {
   startFromSearch,
   stepTransition,
 } from "./levels/scenes.ts";
-import { createSkyRuntime, SKY_FALL_Y, type SkyRuntime, solidSkyPlatforms, stepSkyRuntime } from "./levels/sky.ts";
+import {
+  createSkyRuntime,
+  isSkyAscendJump,
+  isSkyScene,
+  SKY_FALL_Y,
+  type SkyRuntime,
+  solidSkyPlatforms,
+  stepSkyRuntime,
+} from "./levels/sky.ts";
 import { startZoom, stepZoom, type Zoom, zoomFactor, zoomFactors, zoomOrigin } from "./levels/zoom.ts";
 import {
   askMiso,
@@ -215,7 +223,6 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   let foundSet = new Set(treatState.found);
   let quests: QuestState = seededTreats === null ? loadQuests(storage, treatState.day) : emptyQuests(treatState.day);
   let activeNpcBubble: { id: QuestNpcId; lines: readonly string[] } | null = null;
-  let skyRuntime: SkyRuntime = createSkyRuntime();
 
   function saveTreatState() {
     if (seededTreats === null) saveTreats(storage, treatState);
@@ -288,7 +295,9 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
   const art: Record<SceneId, SceneArt> = {
     outside: createOutsideArt(),
     office: createOfficeArt(),
-    sky: createSkyArt(),
+    sky: createSkyArt("sky"),
+    sky2: createSkyArt("sky2"),
+    sky3: createSkyArt("sky3"),
     roke: createRokeArt(),
   };
   const hiddenBox = LEVELS.outside.platforms.find((p) => p.id === HIDDEN_BOX_ID);
@@ -297,6 +306,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
 
   let layout: Layout = { scale: 1, W: 0, H: 0, artY: 0 };
   const start = startFromSearch(window.location.search);
+  let skyRuntime: SkyRuntime = createSkyRuntime(isSkyScene(start.scene) ? start.scene : "sky");
   const telemetry = createBrowserTelemetry(start.scene);
   let firstMoveTracked = false;
   let level = LEVELS[start.scene];
@@ -605,7 +615,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     let landedThisFrame = false;
     if (work === "play") {
       let activePlatforms = level.platforms;
-      if (level.id === "sky") {
+      if (isSkyScene(level.id)) {
         const skyStep = stepSkyRuntime(skyRuntime, player, delta, reducedMotion.matches);
         skyRuntime = skyStep.runtime;
         if (skyStep.carry.dx !== 0 || skyStep.carry.dy !== 0) {
@@ -614,6 +624,15 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
             x: Math.min(level.playMax, Math.max(level.playMin, player.x + skyStep.carry.dx)),
             y: player.y + skyStep.carry.dy,
           };
+        }
+        if (skyStep.bounceVelocity !== null) {
+          player = {
+            ...player,
+            vy: skyStep.bounceVelocity,
+            grounded: false,
+            supportId: null,
+          };
+          audio.sfx.jump();
         }
         if (skyStep.dissolvedUnderfoot) {
           player = { ...player, grounded: false, supportId: null };
@@ -652,8 +671,24 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       if (level.id === "outside" && isSkyEntryJump(player)) {
         activeNpcBubble = null;
         goTo("sky");
-      } else if (level.id === "sky" && player.y > SKY_FALL_Y) {
-        goTo("outside");
+      } else if (isSkyScene(level.id)) {
+        const nextSky = isSkyAscendJump(level.id, player);
+        if (nextSky) {
+          goTo(nextSky);
+        } else if (player.y > SKY_FALL_Y) {
+          // Falling respawns cleanly at the start of the current sky level; use the exit post or Esc to leave.
+          skyRuntime = createSkyRuntime(level.id);
+          player = {
+            ...createPlayer(level.startX, level.startY ?? level.groundY),
+            supportId: level.startSupportId ?? "ground",
+          };
+          previousPlayer = player;
+          facing = 1;
+          stepRemainder = START_REMAINDER;
+          cameraX = cameraForPlayer(player.x, facing, layout.W, level.worldW, true, 0, 0);
+          audio.sfx.drop();
+          stale = true;
+        }
       }
       // A frame shorter than a step (screens over 120 Hz) runs none; the press waits for the next one.
       if (advanced.steps > 0) {
@@ -755,7 +790,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
       },
       radioPlaying,
       darkMode,
-      sky: level.id === "sky" ? skyRuntime : null,
+      sky: isSkyScene(level.id) ? skyRuntime : null,
       hiddenBoxRevealed,
     };
     art[level.id].draw(ctx, view);
@@ -1038,7 +1073,7 @@ export function startGame(canvas: HTMLCanvasElement, bubbles: HTMLElement[], pan
     const arriveX = pendingArrivalX ?? arrivalX(from, to);
     pendingArrivalX = null;
     activeNpcBubble = null;
-    if (to === "sky") skyRuntime = createSkyRuntime();
+    if (isSkyScene(to)) skyRuntime = createSkyRuntime(to);
     level = LEVELS[to];
     // Each scene picks its own scale (the office is scaled to fit the room), so the layout is rebuilt here.
     resize(true);
