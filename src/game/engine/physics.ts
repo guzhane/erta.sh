@@ -6,6 +6,8 @@ export type Platform = {
   x1: number;
   x2: number;
   y: number;
+  /** Previous-frame y for vertically moving platforms so falling feet never tunnel through a rising ledge. */
+  prevY?: number;
 };
 
 export type PlayerState = {
@@ -211,14 +213,16 @@ function stepWithEvents(
       dropRemaining > 0
         ? undefined
         : platforms
-            .filter(
-              (platform) =>
-                previousY <= platform.y &&
+            .filter((platform) => {
+              const surfaceTop = platform.prevY !== undefined ? Math.max(platform.y, platform.prevY) : platform.y;
+              return (
+                previousY <= surfaceTop &&
                 y >= platform.y &&
                 (dropThroughY === null || platform.y > dropThroughY) &&
                 x + DEFAULT_PHYSICS.footHalfWidth > platform.x1 &&
-                x - DEFAULT_PHYSICS.footHalfWidth < platform.x2,
-            )
+                x - DEFAULT_PHYSICS.footHalfWidth < platform.x2
+              );
+            })
             .sort((a, b) => a.y - b.y)[0];
     const crossedGround = previousY <= groundY && y >= groundY;
     const landingY = crossed?.y ?? (crossedGround ? groundY : null);

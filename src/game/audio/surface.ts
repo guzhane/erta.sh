@@ -5,6 +5,8 @@ import { FOREST_START } from "../levels/outside.ts";
 import { ROKE_SHORE_X } from "../levels/roke.ts";
 import type { SceneId } from "../levels/scenes.ts";
 
+import { isSkyScene } from "../levels/sky.ts";
+
 export type Surface = "street" | "forest" | "wood" | "roof" | "office";
 
 /** Resolves the surface underfoot for sound synthesis. */
@@ -15,7 +17,7 @@ export function surfaceFor(
   forestStart: number = FOREST_START,
 ): Surface {
   if (scene === "office") return "office";
-  if (scene === "sky") return "forest";
+  if (isSkyScene(scene)) return "forest";
   if (scene === "roke") return playerX <= ROKE_SHORE_X ? "wood" : "forest";
   if (supportId === null || supportId === "ground") return playerX >= forestStart ? "forest" : "street";
   if (
