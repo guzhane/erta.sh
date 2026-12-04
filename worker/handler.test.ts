@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { MISO_MAX_QUESTION_LENGTH, miso } from "../src/data/secrets.ts";
 import { mapMisoResponse } from "../src/game/miso-client.ts";
 import { TELEMETRY_MAX_BODY_BYTES } from "../src/lib/telemetry-schema.ts";
+import { MisoUpstreamError } from "./gemini.ts";
 import {
   ASSET_DEFAULT_CACHE_CONTROL,
   ASSET_IMMUTABLE_CACHE_CONTROL,
@@ -1120,7 +1121,21 @@ test("handler logs sanitized console.error events on D1 read/write and Gemini up
       });
       const res = await handleRequest(makeMisoRequest(JSON.stringify({ question: "Sensitive visitor question?" })), env, {
         askMiso: async () => {
-          throw new Error("upstream failed with AIzaSy-super-secret-key");
+          throw new MisoUpstreamError("api_error", { httpStatus: 503, causeName: "ApiError" });
+        },
+      });
+      assert.equal(res.status, 503);
+    }
+
+    // Truncated JSON with MAX_TOKENS finishReason logs reason and finishReason.
+    {
+      const { env } = createTestEnv({
+        googleAiStudioApiKey: "AIzaSy-super-secret-key",
+        model: "gemini-3.5-flash-lite",
+      });
+      const res = await handleRequest(makeMisoRequest(JSON.stringify({ question: "Another question?" })), env, {
+        askMiso: async () => {
+          throw new MisoUpstreamError("invalid_json", { finishReason: "MAX_TOKENS" });
         },
       });
       assert.equal(res.status, 503);
@@ -1131,6 +1146,11 @@ test("handler logs sanitized console.error events on D1 read/write and Gemini up
     assert.ok(serialized.includes('"event":"upstream_error"'));
     assert.ok(serialized.includes('"model":"gemini-3.5-flash-lite"'));
     assert.ok(serialized.includes('"hasApiKey":true'));
+    assert.ok(serialized.includes('"reason":"api_error"'));
+    assert.ok(serialized.includes('"httpStatus":503'));
+    assert.ok(serialized.includes('"causeName":"ApiError"'));
+    assert.ok(serialized.includes('"reason":"invalid_json"'));
+    assert.ok(serialized.includes('"finishReason":"MAX_TOKENS"'));
     assert.ok(serialized.includes('"event":"d1_write_error"'));
 
     for (const secret of [

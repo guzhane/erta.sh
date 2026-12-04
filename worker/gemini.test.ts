@@ -57,6 +57,7 @@ test("worker/gemini.ts uses @google/genai/web without Node builtins and wrangler
   const wrangler = readFileSync(WRANGLER_FILE, "utf8");
   assert.doesNotMatch(wrangler, /nodejs_compat/);
   assert.match(wrangler, /"MISO_MODEL"\s*:\s*"gemini-3\.5-flash-lite"/);
+  assert.match(wrangler, /"observability"\s*:\s*\{\s*"enabled"\s*:\s*true\s*\}/);
 });
 
 test("resolveGeminiModel uses trimmed MISO_MODEL override and falls back to MISO_GEMINI_MODEL", () => {
@@ -550,4 +551,149 @@ test("askGemini produces zero console output on success or failure", async () =>
     console.error = origError;
     console.info = origInfo;
   }
+});
+
+test("askGemini attaches safe diagnostic reason and details to MisoUpstreamError without leaking raw messages", async () => {
+  const secret = "AIzaSy-never-leak-this";
+
+  await assert.rejects(
+    () => askGemini("Hello?", createEnv("")),
+    (err: unknown) => err instanceof MisoUpstreamError && err.reason === "missing_api_key" && err.details === undefined,
+  );
+
+  await assert.rejects(
+    () => askGemini("   ", createEnv(secret)),
+    (err: unknown) => err instanceof MisoUpstreamError && err.reason === "invalid_question" && err.details === undefined,
+  );
+
+  await assert.rejects(
+    () =>
+      askGemini("Hello?", createEnv(secret), {
+        clientFactory: () => {
+          throw new TypeError(`init failed ${secret}`);
+        },
+      }),
+    (err: unknown) =>
+      err instanceof MisoUpstreamError &&
+      err.reason === "client_init_error" &&
+      err.details?.causeName === "TypeError" &&
+      !err.message.includes(secret),
+  );
+
+  // Timeout (abort-honoring and hung).
+  await assert.rejects(
+    () =>
+      askGemini("Slow?", createEnv(secret), {
+        timeoutMs: 10,
+        clientFactory: () => ({
+          models: {
+            generateContent(params) {
+              return new Promise((_resolve, reject) => {
+                params.config?.abortSignal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), {
+                  once: true,
+                });
+              });
+            },
+          },
+        }),
+      }),
+    (err: unknown) => err instanceof MisoUpstreamError && err.reason === "timeout",
+  );
+
+  await assert.rejects(
+    () =>
+      askGemini("Hung?", createEnv(secret), {
+        timeoutMs: 10,
+        clientFactory: () => ({
+          models: {
+            generateContent() {
+              return new Promise(() => {});
+            },
+          },
+        }),
+      }),
+    (err: unknown) => err instanceof MisoUpstreamError && err.reason === "timeout",
+  );
+
+  // API error with HTTP status (like @google/genai ApiError).
+  await assert.rejects(
+    () =>
+      askGemini("Rate limited?", createEnv(secret), {
+        clientFactory: () => ({
+          models: {
+            async generateContent() {
+              const apiErr = Object.assign(new Error(`503 overloaded key=${secret}`), { name: "ApiError", status: 503 });
+              throw apiErr;
+            },
+          },
+        }),
+      }),
+    (err: unknown) =>
+      err instanceof MisoUpstreamError &&
+      err.reason === "api_error" &&
+      err.details?.httpStatus === 503 &&
+      err.details?.causeName === "ApiError" &&
+      !err.message.includes(secret),
+  );
+
+  // Blocked response (promptFeedback.blockReason and candidate finishReason).
+  await assert.rejects(
+    () =>
+      askGemini("Blocked?", createEnv(secret), {
+        clientFactory: () => ({
+          models: {
+            async generateContent() {
+              return { promptFeedback: { blockReason: "SAFETY" } };
+            },
+          },
+        }),
+      }),
+    (err: unknown) => err instanceof MisoUpstreamError && err.reason === "blocked" && err.details?.finishReason === "SAFETY",
+  );
+
+  await assert.rejects(
+    () =>
+      askGemini("Blocked candidate?", createEnv(secret), {
+        clientFactory: () => ({
+          models: {
+            async generateContent() {
+              return { text: "{}", candidates: [{ finishReason: "PROHIBITED_CONTENT" }] };
+            },
+          },
+        }),
+      }),
+    (err: unknown) =>
+      err instanceof MisoUpstreamError && err.reason === "blocked" && err.details?.finishReason === "PROHIBITED_CONTENT",
+  );
+
+  // Empty response and truncated/invalid JSON with MAX_TOKENS finishReason.
+  await assert.rejects(
+    () =>
+      askGemini("Empty?", createEnv(secret), {
+        clientFactory: () => ({
+          models: {
+            async generateContent() {
+              return { text: "", candidates: [{ finishReason: "MAX_TOKENS" }] };
+            },
+          },
+        }),
+      }),
+    (err: unknown) =>
+      err instanceof MisoUpstreamError && err.reason === "empty_response" && err.details?.finishReason === "MAX_TOKENS",
+  );
+
+  await assert.rejects(
+    () =>
+      askGemini("Truncated?", createEnv(secret), {
+        clientFactory: () => ({
+          models: {
+            async generateContent() {
+              return { text: '{"answer":"cut off', candidates: [{ finishReason: "MAX_TOKENS" }] };
+            },
+          },
+        }),
+      }),
+    (err: unknown) =>
+      err instanceof MisoUpstreamError && err.reason === "invalid_json" && err.details?.finishReason === "MAX_TOKENS",
+  );
 });

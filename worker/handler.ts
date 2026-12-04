@@ -9,7 +9,7 @@ import {
   type TelemetryBatch,
 } from "../src/lib/telemetry-schema.ts";
 import { countQuestionsToday, logQuestion, type MisoQuestionLogEntry, parseDailyCap } from "./db.ts";
-import { askGemini, resolveGeminiModel } from "./gemini.ts";
+import { askGemini, MisoUpstreamError, resolveGeminiModel } from "./gemini.ts";
 import { insertTelemetryEvents, type TelemetryEventRow } from "./telemetry-db.ts";
 import type { D1DatabaseBinding, WorkerDeps, WorkerEnv, WorkerExecutionContext } from "./types.ts";
 
@@ -57,8 +57,8 @@ function sanitizeErrorName(error: unknown): string {
 }
 
 /** Logs a sanitized structured error event via `console.error` without leaking secrets, IPs, headers, or raw messages. */
-export function logWorkerError(event: string, error?: unknown, meta?: Record<string, string | boolean>): void {
-  const payload: Record<string, string | boolean> = { event };
+export function logWorkerError(event: string, error?: unknown, meta?: Record<string, string | number | boolean>): void {
+  const payload: Record<string, string | number | boolean> = { event };
   if (error !== undefined) {
     payload.error = sanitizeErrorName(error);
   }
@@ -446,10 +446,23 @@ async function handleMisoRequest(
 
     return jsonResponse(payload, 200);
   } catch (error) {
-    logWorkerError("upstream_error", error, {
+    const upstreamMeta: Record<string, string | number | boolean> = {
       model: fallbackModel,
       hasApiKey: typeof env.GOOGLE_AI_STUDIO_API_KEY === "string" && env.GOOGLE_AI_STUDIO_API_KEY.trim().length > 0,
-    });
+    };
+    if (error instanceof MisoUpstreamError) {
+      upstreamMeta.reason = error.reason;
+      if (error.details?.httpStatus !== undefined) {
+        upstreamMeta.httpStatus = error.details.httpStatus;
+      }
+      if (error.details?.finishReason !== undefined) {
+        upstreamMeta.finishReason = error.details.finishReason;
+      }
+      if (error.details?.causeName !== undefined) {
+        upstreamMeta.causeName = error.details.causeName;
+      }
+    }
+    logWorkerError("upstream_error", error, upstreamMeta);
     await scheduleLog(
       db,
       {

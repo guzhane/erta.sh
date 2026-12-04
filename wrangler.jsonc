@@ -49,6 +49,9 @@
   "triggers": {
     "crons": ["0 3 * * *"]
   },
+  "observability": {
+    "enabled": true
+  },
   // Preview-safe bindings for Cloudflare Worker Previews (PR/branch builds). Uses staging resources with APIs off.
   "previews": {
     "vars": {
@@ -129,6 +132,9 @@
       },
       "triggers": {
         "crons": ["0 3 * * *"]
+      },
+      "observability": {
+        "enabled": true
       }
     }
   }
