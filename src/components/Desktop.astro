@@ -1000,8 +1000,8 @@ const icons: {
     closeWindow,
     copyText,
     escapeAction,
+    focusKeyFor,
     formatClock,
-    isFocusKey,
     moveFocus,
     openBlogPost,
     openWindow,
@@ -1077,16 +1077,18 @@ const icons: {
       if (i >= 0) icons.forEach((el, j) => (el.tabIndex = j === i ? 0 : -1));
     });
     iconBox.addEventListener("keydown", (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       const current = icons.indexOf(e.target as HTMLElement);
       if (current < 0) return;
-      if (isFocusKey(e.key)) {
+      const focusKey = focusKeyFor(e.key);
+      if (focusKey) {
         e.preventDefault();
-        const next = moveFocus(current, icons.length, columns(), e.key);
+        const next = moveFocus(current, icons.length, columns(), focusKey);
         if (next !== current) {
           focusIcon(next);
           root.dispatchEvent(new CustomEvent("desktop:sfx", { bubbles: true, detail: { kind: "tick" } }));
         }
-      } else if (e.key === " " && icons[current] instanceof HTMLAnchorElement) {
+      } else if ((e.key === " " && icons[current] instanceof HTMLAnchorElement) || e.key === "e" || e.key === "E") {
         e.preventDefault();
         icons[current].click();
       }

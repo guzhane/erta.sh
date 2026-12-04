@@ -860,18 +860,26 @@ const totalCells = MINES_COLS * MINES_ROWS;
 
       switch (e.key) {
         case "ArrowUp":
+        case "w":
+        case "W":
           e.preventDefault();
           if (row > 0) focusCell(idx - MINES_COLS);
           break;
         case "ArrowDown":
+        case "s":
+        case "S":
           e.preventDefault();
           if (row < MINES_ROWS - 1) focusCell(idx + MINES_COLS);
           break;
         case "ArrowLeft":
+        case "a":
+        case "A":
           e.preventDefault();
           if (col > 0) focusCell(idx - 1);
           break;
         case "ArrowRight":
+        case "d":
+        case "D":
           e.preventDefault();
           if (col < MINES_COLS - 1) focusCell(idx + 1);
           break;
