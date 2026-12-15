@@ -24,7 +24,7 @@ export function surfaceFor(
     supportId.startsWith("pile-") ||
     supportId.startsWith("stage-") ||
     supportId === "pinlet-board" ||
-    supportId === "ember-tv"
+    supportId === "pergamon-archive"
   ) {
     return "wood";
   }

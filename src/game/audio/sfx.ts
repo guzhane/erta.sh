@@ -174,8 +174,8 @@ export function createSfx(ctx: AudioContext, dest: AudioNode): SfxPlayer {
       if (stopId === "pinlet") {
         tone("triangle", now, 0.024, 1100, 760, 0.035, 0.002);
         delay = 0.018;
-      } else if (stopId === "ember") {
-        tone("square", now, 0.026, 420, 180, 0.024, 0.002, 1100);
+      } else if (stopId === "pergamon") {
+        noiseBurst(now, 0.032, "bandpass", 1800, 1100, 1.3, 0.026);
         delay = 0.02;
       } else if (stopId === "talk") {
         tone("sine", now, 0.03, 155, 95, 0.04, 0.002);

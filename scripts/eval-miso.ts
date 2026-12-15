@@ -50,10 +50,10 @@ const EVAL_CASES: readonly EvalCase[] = [
     mustMatch: [/pinlet/i, /(comment|chrome|mcp|review|live)/i],
   },
   {
-    id: "ember-project",
+    id: "pergamon-project",
     category: "factual",
-    question: "What is Ember written in and what does it do?",
-    mustMatch: [/rust/i, /(media|orange pi|projector|libmpv|jellyfin)/i],
+    question: "What is Pergamon written in and what does it do?",
+    mustMatch: [/rust/i, /(library|offline|usb|thumb drive|raspberry pi|perg|sqlite|zstd|open source)/i],
   },
   {
     id: "talks",

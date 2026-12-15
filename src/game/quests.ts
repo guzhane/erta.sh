@@ -18,7 +18,7 @@ export type QuestTalkPhase =
   | "after-miso"
   | "has-treats"
   | "ask"
-  | "need-ember"
+  | "need-pergamon"
   | "need-pinlet"
   | "reward"
   | "shortcut"
@@ -181,10 +181,10 @@ export function recruiterGreetingLines(_quests: QuestState, treats: TreatState):
 export function pigGreetingLines(quests: QuestState, treats: TreatState): readonly string[] {
   if (hasFound(treats, questNpcs.pig.treatId)) return questNpcs.pig.afterward;
   const readPinlet = quests.openedStops.includes("pinlet");
-  const readEmber = quests.openedStops.includes("ember");
-  if (readPinlet && readEmber) return questNpcs.pig.greetingReady;
-  if (readPinlet) return questNpcs.pig.needEmber;
-  if (readEmber) return questNpcs.pig.needPinlet;
+  const readPergamon = quests.openedStops.includes("pergamon");
+  if (readPinlet && readPergamon) return questNpcs.pig.greetingReady;
+  if (readPinlet) return questNpcs.pig.needPergamon;
+  if (readPergamon) return questNpcs.pig.needPinlet;
   return questNpcs.pig.greeting;
 }
 
@@ -249,13 +249,13 @@ function talkToPig(quests: QuestState, treats: TreatState): TalkResult {
     return talkResult(quests, treats, questNpcs.pig.afterward, "afterward");
   }
   const readPinlet = quests.openedStops.includes("pinlet");
-  const readEmber = quests.openedStops.includes("ember");
-  if (readPinlet && readEmber) {
+  const readPergamon = quests.openedStops.includes("pergamon");
+  if (readPinlet && readPergamon) {
     const { state: nextTreats, picked } = pickUp(treats, questNpcs.pig.treatId);
     return { quests, treats: nextTreats, lines: questNpcs.pig.reward, phase: "reward", rewardTreat: picked };
   }
-  if (readPinlet) return talkResult(quests, treats, questNpcs.pig.needEmber, "need-ember");
-  if (readEmber) return talkResult(quests, treats, questNpcs.pig.needPinlet, "need-pinlet");
+  if (readPinlet) return talkResult(quests, treats, questNpcs.pig.needPergamon, "need-pergamon");
+  if (readPergamon) return talkResult(quests, treats, questNpcs.pig.needPinlet, "need-pinlet");
   return talkResult(quests, treats, questNpcs.pig.ask, "ask");
 }
 

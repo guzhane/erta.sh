@@ -39,7 +39,8 @@ function drawnArt(): Set<string> {
     if (stop.y !== undefined) continue;
     if (["yonelis", "atolye15", "reyz"].includes(stop.id))
       add(paint((ctx) => drawBuilding(ctx, stop.id as "yonelis", stop.centerX, GROUND_Y)));
-    if (["pinlet", "ember"].includes(stop.id)) add(paint((ctx) => drawObject(ctx, stop.id as "pinlet", stop.centerX, GROUND_Y)));
+    if (["pinlet", "pergamon"].includes(stop.id))
+      add(paint((ctx) => drawObject(ctx, stop.id as "pinlet", stop.centerX, GROUND_Y)));
     if (stop.content.type === "talk") add(paint((ctx) => drawStage(ctx, stop.centerX, GROUND_Y, stop.label)));
     if (stop.id === "office") add(paint((ctx) => drawOffice(ctx, stop.centerX, GROUND_Y, stop.label)));
   }
@@ -87,7 +88,7 @@ test("platform geometry follows the art functions", () => {
     PLATFORMS.filter((p) => p.id.startsWith("reyz-")).map((p) => [p.x1, p.x2, p.y]),
     buildingLedges("reyz", 750, GROUND_Y).map((l) => [l.x1, l.x2, l.y]),
   );
-  assert.equal(PLATFORMS.find((p) => p.id === "ember-tv")?.y, objectLedge("ember", 1020, GROUND_Y).y);
+  assert.equal(PLATFORMS.find((p) => p.id === "pergamon-archive")?.y, objectLedge("pergamon", 1020, GROUND_Y).y);
   assert.equal(PLATFORMS.find((p) => p.id === "stage-deck")?.y, stageLedges(1160, GROUND_Y)[0].y);
 });
 

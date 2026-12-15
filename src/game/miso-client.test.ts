@@ -331,24 +331,27 @@ test("askMiso sends POST /api/miso JSON and maps responses, malformed JSON, netw
   // Success with trimmed question and action allowlist filtering.
   let seenUrl: string | URL | Request = "";
   let seenInit: RequestInit | undefined;
-  const okResult = await askMiso("  Tell me about Ember.  ", {
+  const okResult = await askMiso("  Tell me about Pergamon.  ", {
     allowlist: ALLOWLIST,
     fetchFn: async (input, init) => {
       seenUrl = input;
       seenInit = init;
-      return new Response(JSON.stringify({ answer: "Ember is his project.", action: { type: "go_to_stop", target: "reyz" } }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
+      return new Response(
+        JSON.stringify({ answer: "Pergamon is his project.", action: { type: "go_to_stop", target: "reyz" } }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
     },
   });
   assert.equal(seenUrl, "/api/miso");
   assert.equal(seenInit?.method, "POST");
   assert.deepEqual(seenInit?.headers, { "Content-Type": "application/json" });
-  assert.equal(seenInit?.body, JSON.stringify({ question: "Tell me about Ember." }));
+  assert.equal(seenInit?.body, JSON.stringify({ question: "Tell me about Pergamon." }));
   assert.deepEqual(okResult, {
     ok: true,
-    answer: "Ember is his project.",
+    answer: "Pergamon is his project.",
     action: { type: "go_to_stop", target: "reyz" },
   });
 

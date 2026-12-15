@@ -294,8 +294,8 @@ test("askGemini and parseGeminiReply handle valid actions, code fences, and answ
 
   // Stray markdown is stripped defensively while preserving snake_case identifiers.
   assert.equal(
-    stripMarkdown("## Heading\n- **Mrrp.** Check `snake_case_id`, *Pinlet*, _Ember_, and [the resume](/resume/)."),
-    "Heading Mrrp. Check snake_case_id, Pinlet, Ember, and the resume.",
+    stripMarkdown("## Heading\n- **Mrrp.** Check `snake_case_id`, *Pinlet*, _Pergamon_, and [the resume](/resume/)."),
+    "Heading Mrrp. Check snake_case_id, Pinlet, Pergamon, and the resume.",
   );
   assert.deepEqual(
     parseGeminiReply(

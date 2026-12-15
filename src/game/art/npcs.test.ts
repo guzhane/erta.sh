@@ -124,9 +124,9 @@ test("NPC placements stay clear of office, pine trunks, buildings, stage left st
   const intro = STOPS.find((s) => s.id === "intro");
   const reyz = STOPS.find((s) => s.id === "reyz");
   const pinlet = STOPS.find((s) => s.id === "pinlet");
-  const ember = STOPS.find((s) => s.id === "ember");
+  const pergamon = STOPS.find((s) => s.id === "pergamon");
   const stage = STOPS.find((s) => s.content.type === "talk");
-  assert.ok(office && radio && intro && reyz && pinlet && ember && stage);
+  assert.ok(office && radio && intro && reyz && pinlet && pergamon && stage);
 
   const fishBox = npcBox("fisherman");
   assert.ok(fishBox.left >= PLAY_MIN && fishBox.right <= PLAY_MAX);
@@ -148,7 +148,7 @@ test("NPC placements stay clear of office, pine trunks, buildings, stage left st
 
   const stagehandBox = npcBox("stagehand");
   assert.ok(stagehandBox.left >= PLAY_MIN && stagehandBox.right <= PLAY_MAX);
-  assert.ok(stagehandBox.left > ember.centerX + ember.halfWidth, "stagehand clears Ember TV");
+  assert.ok(stagehandBox.left > pergamon.centerX + pergamon.halfWidth, "stagehand clears Pergamon archive");
   // Pine #4 trunk at 1080..1081; Talks Stage left step starts at 1111 (stage center 1160 - 45 - 4).
   const pine4 = PINES[3];
   assert.equal(pine4.x, 1080);

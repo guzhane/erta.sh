@@ -1,7 +1,7 @@
 // Side projects, in the order you walk past them.
 
 export type Project = {
-  id: "pinlet" | "ember";
+  id: "pinlet" | "pergamon";
   name: string;
   tagline: string;
   status: string;
@@ -30,17 +30,19 @@ export const projects: Project[] = [
     linkLabel: "pinlet.dev",
   },
   {
-    id: "ember",
-    name: "Ember",
-    tagline: "My own media center, rewritten in Rust for a tiny ARM board.",
-    status: "Work in progress: being rewritten",
+    id: "pergamon",
+    name: "Pergamon",
+    tagline: "An offline, hyper-compressed web library in Rust on a single USB drive.",
+    status: "Open source · AGPL-3.0",
     summary:
-      "A native Rust media client for a projector on an Orange Pi 3 LTS. It's a rewrite of my Kodi skin that keeps the interface and drops Kodi's overhead.",
+      "Named after the ancient Library of Pergamon, a self-contained web library that packs human knowledge onto a single thumb drive and works on most devices for decades without the internet.",
     points: [
-      "About 54 MB of RAM and under 1% CPU when idle.",
-      "Hardware-decoded video through libmpv, under its own GPU-drawn interface.",
-      "Jellyfin library, Live TV, search, and both TV remotes (IR and HDMI-CEC).",
+      "Custom .perg archive format with SQLite FTS5 search, solid Zstd/LZMA2 compression and BLAKE3 integrity.",
+      "Frugal enough to run in under 64 MB RAM—even on a Raspberry Pi Zero—with a zero-CDN, no-JS archival reader.",
+      "Bundles Wikipedia, Project Gutenberg, Stack Exchange, manuals, offline maps, a local wiki and optional local RAG AI.",
     ],
-    stack: ["Rust", "OpenGL ES", "libmpv", "SQLite", "Jellyfin"],
+    stack: ["Rust", "Axum", "SQLite FTS5", "Zstd", "BLAKE3"],
+    url: "https://github.com/guzhane/pergamon",
+    linkLabel: "github.com/guzhane/pergamon",
   },
 ];
