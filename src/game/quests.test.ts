@@ -63,9 +63,9 @@ test("recordStopOpened deduplicates, trims, ignores blanks, and preserves immuta
   assert.equal(dup.changed, false);
   assert.equal(dup.state, first.state);
 
-  const second = recordStopOpened(first.state, "ember");
+  const second = recordStopOpened(first.state, "pergamon");
   assert.equal(second.changed, true);
-  assert.deepEqual(second.state.openedStops, ["pinlet", "ember"]);
+  assert.deepEqual(second.state.openedStops, ["pinlet", "pergamon"]);
 });
 
 test("recordMetMiso is idempotent and immutable", () => {
@@ -84,7 +84,7 @@ test("resetQuestsIfNewDay keeps state on same day and resets on rollover", () =>
   const active: QuestState = {
     day: DAY,
     metMiso: true,
-    openedStops: ["pinlet", "ember"],
+    openedStops: ["pinlet", "pergamon"],
   };
   const same = resetQuestsIfNewDay(active, DAY);
   assert.equal(same.reset, false);
@@ -100,7 +100,7 @@ test("loadQuests and saveQuests handle valid round-trips, corrupt payloads, and 
   const active: QuestState = {
     day: DAY,
     metMiso: true,
-    openedStops: ["pinlet", "ember"],
+    openedStops: ["pinlet", "pergamon"],
   };
 
   assert.equal(saveQuests(storage, active), true);
@@ -127,7 +127,7 @@ test("loadQuests and saveQuests handle valid round-trips, corrupt payloads, and 
         [QUESTS_STORAGE_KEY]: JSON.stringify({
           day: DAY,
           metMiso: "yes",
-          openedStops: [" pinlet ", "", 123, null, "pinlet", "   ", "ember", "ember"],
+          openedStops: [" pinlet ", "", 123, null, "pinlet", "   ", "pergamon", "pergamon"],
         }),
       }),
       DAY,
@@ -135,7 +135,7 @@ test("loadQuests and saveQuests handle valid round-trips, corrupt payloads, and 
     {
       day: DAY,
       metMiso: false,
-      openedStops: ["pinlet", "ember"],
+      openedStops: ["pinlet", "pergamon"],
     },
   );
 
@@ -232,16 +232,16 @@ test("pig quest handles ask, partial nudges, reward, and repeat afterward", () =
   assert.equal(ask.rewardTreat, false);
 
   const qPinlet = recordStopOpened(q0, "pinlet").state;
-  const needEmber = talkToNpc("pig", qPinlet, t0);
-  assert.equal(needEmber.phase, "need-ember");
-  assert.deepEqual(needEmber.lines, questNpcs.pig.needEmber);
+  const needPergamon = talkToNpc("pig", qPinlet, t0);
+  assert.equal(needPergamon.phase, "need-pergamon");
+  assert.deepEqual(needPergamon.lines, questNpcs.pig.needPergamon);
 
-  const qEmber = recordStopOpened(q0, "ember").state;
-  const needPinlet = talkToNpc("pig", qEmber, t0);
+  const qPergamon = recordStopOpened(q0, "pergamon").state;
+  const needPinlet = talkToNpc("pig", qPergamon, t0);
   assert.equal(needPinlet.phase, "need-pinlet");
   assert.deepEqual(needPinlet.lines, questNpcs.pig.needPinlet);
 
-  const qBoth = recordStopOpened(qPinlet, "ember").state;
+  const qBoth = recordStopOpened(qPinlet, "pergamon").state;
   const reward = talkToNpc("pig", qBoth, t0);
   assert.equal(reward.phase, "reward");
   assert.deepEqual(reward.lines, questNpcs.pig.reward);
@@ -322,7 +322,7 @@ test("collecting both rooftop treats and completing all four storyline treats yi
 
   // Pig, Stagehand, Warrior
   quests = recordStopOpened(quests, "pinlet").state;
-  quests = recordStopOpened(quests, "ember").state;
+  quests = recordStopOpened(quests, "pergamon").state;
   quests = recordStopOpened(quests, talks[0].id).state;
 
   for (const npcId of ["pig", "stagehand"] as const) {
@@ -347,9 +347,9 @@ test("all street NPCs holler progress-aware hints automatically on approach", ()
 
   // Pig hollers from above Pinlet across all 4 progress states.
   assert.deepEqual(pigGreetingLines(q0, t0), questNpcs.pig.greeting);
-  assert.deepEqual(pigGreetingLines(recordStopOpened(q0, "pinlet").state, t0), questNpcs.pig.needEmber);
-  assert.deepEqual(pigGreetingLines(recordStopOpened(q0, "ember").state, t0), questNpcs.pig.needPinlet);
-  const qBothProjects = recordStopOpened(recordStopOpened(q0, "pinlet").state, "ember").state;
+  assert.deepEqual(pigGreetingLines(recordStopOpened(q0, "pinlet").state, t0), questNpcs.pig.needPergamon);
+  assert.deepEqual(pigGreetingLines(recordStopOpened(q0, "pergamon").state, t0), questNpcs.pig.needPinlet);
+  const qBothProjects = recordStopOpened(recordStopOpened(q0, "pinlet").state, "pergamon").state;
   assert.deepEqual(pigGreetingLines(qBothProjects, t0), questNpcs.pig.greetingReady);
   assert.deepEqual(npcGreetingLines("pig", qBothProjects, pickUp(t0, "quest-pig").state), questNpcs.pig.afterward);
 

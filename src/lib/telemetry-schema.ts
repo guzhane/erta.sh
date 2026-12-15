@@ -48,7 +48,7 @@ export function streetZoneIndex(zone: StreetZone): number {
 }
 
 // Boundaries follow outside.ts: work starts at the first job (450), projects at the midpoint
-// between Reyz (750) and Pinlet (900), talks at the midpoint between Ember (1020) and stage (1160),
+// between Reyz (750) and Pinlet (900), talks at the midpoint between Pergamon (1020) and stage (1160),
 // forest begins at FOREST_START (1215), and warrior occupies the approach to WANDERER_X (1576).
 const START_WORK_BOUNDARY = (345 + 450) / 2; // signpost START_X / first job
 const WORK_PROJECTS_BOUNDARY = (750 + 900) / 2; // last job / first project

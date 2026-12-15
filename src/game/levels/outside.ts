@@ -125,7 +125,7 @@ const GROUND_STOPS: readonly Stop[] = [
   jobStop("atolye15", 600, 44),
   jobStop("reyz", 750, 40),
   projectStop("pinlet", 900, 28),
-  projectStop("ember", 1020, 28),
+  projectStop("pergamon", 1020, 28),
   {
     id: talks[0].id,
     centerX: STAGE_X,
@@ -179,7 +179,7 @@ export function pineSpan(pine: Pine): { left: number; right: number } {
 
 // Stepping barrels and crates, as few and as low as the jumps allow, drawn between the buildings (clear of every stop's
 // footprint). Their tops are platforms: pile-a leads to the Atölye15 roof, pile-b to the Reyz roof, pile-c to the Pinlet
-// board and the Ember TV.
+// board and the Pergamon archive.
 export const PILES: readonly Pile[] = [
   {
     id: "pile-a",

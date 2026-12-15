@@ -21,7 +21,7 @@ test("crates, barrels, stage and object props report wood", () => {
   assert.equal(surfaceFor("outside", "stage-deck", 1160), "wood");
   assert.equal(surfaceFor("outside", "stage-podium", 1180), "wood");
   assert.equal(surfaceFor("outside", "pinlet-board", 900), "wood");
-  assert.equal(surfaceFor("outside", "ember-tv", 1020), "wood");
+  assert.equal(surfaceFor("outside", "pergamon-archive", 1020), "wood");
 });
 
 test("building ledges and roofs report roof", () => {

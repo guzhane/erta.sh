@@ -178,7 +178,7 @@ test("resolveStopTarget returns scene and centerX for allowlisted showcase stops
   assert.deepEqual(resolveStopTarget("atolye15"), { scene: "outside", x: 600 });
   assert.deepEqual(resolveStopTarget("reyz"), { scene: "outside", x: 750 });
   assert.deepEqual(resolveStopTarget("pinlet"), { scene: "outside", x: 900 });
-  assert.deepEqual(resolveStopTarget("ember"), { scene: "outside", x: 1020 });
+  assert.deepEqual(resolveStopTarget("pergamon"), { scene: "outside", x: 1020 });
   assert.deepEqual(resolveStopTarget("navigating-redesigns"), { scene: "outside", x: 1160 });
   assert.deepEqual(resolveStopTarget("computer"), { scene: "office", x: COMPUTER_STAND_X });
 

@@ -32,12 +32,12 @@ test("the current job is the one still running, and the title, intro and descrip
   assert.match(profile.descriptions.plain, /^Oguzhan Ertas, AI Engineer in Istanbul\./);
 });
 
-test("projects are only Pinlet and Ember, and Ember has no link yet", () => {
+test("projects are Pinlet and Pergamon, and both link to their sites", () => {
   assert.deepEqual(
     projects.map((project) => project.id),
-    ["pinlet", "ember"],
+    ["pinlet", "pergamon"],
   );
-  assert.equal(projects.find((project) => project.id === "ember")?.url, undefined);
+  assert.equal(projects.find((project) => project.id === "pergamon")?.url, "https://github.com/guzhane/pergamon");
   assert.equal(projects.find((project) => project.id === "pinlet")?.url, "https://pinlet.dev");
 });
 

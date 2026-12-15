@@ -208,10 +208,10 @@ test("outside quest NPC stops resolve cleanly at fisherman, stagehand, pig on pi
   assert.equal(pick(70, GROUND_Y, "ground")?.id, "office");
   assert.equal(pick(300, GROUND_Y, "ground"), undefined);
 
-  // Standing at STAGEHAND_X (1096) selects stagehand (clear of ember and talks).
+  // Standing at STAGEHAND_X (1096) selects stagehand (clear of pergamon and talks).
   assert.equal(STAGEHAND_X, 1096);
   assert.equal(pick(STAGEHAND_X, GROUND_Y, "ground")?.id, "stagehand");
-  assert.equal(pick(1020, GROUND_Y, "ground")?.id, "ember");
+  assert.equal(pick(1020, GROUND_Y, "ground")?.id, "pergamon");
   assert.equal(pick(1160, GROUND_Y, "ground")?.id, talks[0].id);
   const stagePodium = PLATFORMS.find((platform) => platform.id === "stage-podium");
   assert.ok(stagePodium);

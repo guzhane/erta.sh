@@ -15,24 +15,24 @@ All sound effects and background music are synthesized procedurally in the brows
 
 ## Sound Effects
 
-| Category               | Event                 | Trigger                               | Synthesis                                                                                                        |
-| ---------------------- | --------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| **Movement**           | Jump                  | `events.jumped` in `advancePlayer`    | Soft rising triangle chirp (220 → 440 Hz, ~90 ms)                                                                |
-|                        | Drop through platform | `events.dropped` in `advancePlayer`   | Short descending filtered whoosh (300 → 140 Hz, ~75 ms)                                                          |
-|                        | Landing               | `events.landedSpeed > 0`              | Velocity-scaled thud tuned to surface (`street`, `forest`, `wood`, `roof`, `office`)                             |
-|                        | Footsteps             | Every 15 art px walked while grounded | Whisper-quiet alternating left/right micro-taps shaped by surface                                                |
-| **Stops & Bubbles**    | Open stop panel       | `open()` on panel stop                | Crisp 2-note ascending card chime, with subtle stop prefixes (`pinlet` cork pin, `ember` CRT snap, talk mic tap) |
-|                        | Close stop panel      | `close()`                             | Softer 2-note descending dismiss                                                                                 |
-|                        | Intro speech bubble   | `openStop === "intro"` (after unlock) | Soft warm pop (never plays on initial page load)                                                                 |
-|                        | Miso the cat wakes    | `catAwake` transitions `false → true` | Small pitched synth _"mrrp!"_ trill                                                                              |
-|                        | Old Warrior bubble    | `openStop === "wanderer"`             | Warm low 2-tap RPG voice blip                                                                                    |
-| **Doors & Scenes**     | Enter / exit office   | `goTo()` / `enterScene()`             | Soft wooden door latch + 360 ms iris sweep (latch only with `prefers-reduced-motion`)                            |
-| **Computer & Desktop** | Zoom into computer    | `openDesktop()`                       | Early-80s single-chord boot chime + gentle CRT rise (~420 ms, chime only with reduced motion)                    |
-|                        | Shut down computer    | `closeDesktop()`                      | Descending CRT power-off chirp (~300 ms)                                                                         |
-|                        | Desktop icon focus    | Arrow navigation in `Desktop.astro`   | Crisp 1-bit mechanical tick                                                                                      |
-|                        | Desktop window        | Open / close Resume or Contact        | High open / low close retro OS pop                                                                               |
-|                        | Copy email            | `#contact-copy` click                 | Bright 2-note confirm chirp on success; dull low thud on failure                                                 |
-| **Radio**              | Toggle radio          | `E` / action button at street radio   | Mechanical knob click + brief 110 ms tuning static burst on power-up; clean click off                            |
+| Category               | Event                 | Trigger                               | Synthesis                                                                                                              |
+| ---------------------- | --------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Movement**           | Jump                  | `events.jumped` in `advancePlayer`    | Soft rising triangle chirp (220 → 440 Hz, ~90 ms)                                                                      |
+|                        | Drop through platform | `events.dropped` in `advancePlayer`   | Short descending filtered whoosh (300 → 140 Hz, ~75 ms)                                                                |
+|                        | Landing               | `events.landedSpeed > 0`              | Velocity-scaled thud tuned to surface (`street`, `forest`, `wood`, `roof`, `office`)                                   |
+|                        | Footsteps             | Every 15 art px walked while grounded | Whisper-quiet alternating left/right micro-taps shaped by surface                                                      |
+| **Stops & Bubbles**    | Open stop panel       | `open()` on panel stop                | Crisp 2-note ascending card chime, with subtle stop prefixes (`pinlet` cork pin, `pergamon` page rustle, talk mic tap) |
+|                        | Close stop panel      | `close()`                             | Softer 2-note descending dismiss                                                                                       |
+|                        | Intro speech bubble   | `openStop === "intro"` (after unlock) | Soft warm pop (never plays on initial page load)                                                                       |
+|                        | Miso the cat wakes    | `catAwake` transitions `false → true` | Small pitched synth _"mrrp!"_ trill                                                                                    |
+|                        | Old Warrior bubble    | `openStop === "wanderer"`             | Warm low 2-tap RPG voice blip                                                                                          |
+| **Doors & Scenes**     | Enter / exit office   | `goTo()` / `enterScene()`             | Soft wooden door latch + 360 ms iris sweep (latch only with `prefers-reduced-motion`)                                  |
+| **Computer & Desktop** | Zoom into computer    | `openDesktop()`                       | Early-80s single-chord boot chime + gentle CRT rise (~420 ms, chime only with reduced motion)                          |
+|                        | Shut down computer    | `closeDesktop()`                      | Descending CRT power-off chirp (~300 ms)                                                                               |
+|                        | Desktop icon focus    | Arrow navigation in `Desktop.astro`   | Crisp 1-bit mechanical tick                                                                                            |
+|                        | Desktop window        | Open / close Resume or Contact        | High open / low close retro OS pop                                                                                     |
+|                        | Copy email            | `#contact-copy` click                 | Bright 2-note confirm chirp on success; dull low thud on failure                                                       |
+| **Radio**              | Toggle radio          | `E` / action button at street radio   | Mechanical knob click + brief 110 ms tuning static burst on power-up; clean click off                                  |
 
 ## Street Radio & Spatial Mix
 
