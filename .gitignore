@@ -25,8 +25,9 @@ docs/tickets/
 # agent worktrees
 .claude/worktrees/
 
-# Orca (agent app) workspace state
+# Orca / Paseo (agent app) workspace state
 .orca/
+paseo.json
 
 # CV source files kept next to the repo. Only the copy in public/ is published. Biome skips them too (it reads this file).
 /oguzhan-ertas-cv.html

@@ -32,7 +32,7 @@ The erta.sh zone must be on Cloudflare (nameservers pointed at Cloudflare at the
 2. Add `plain.erta.sh` the same way on the `erta-sh` Worker (and optionally `plain.staging.erta.sh` on `erta-sh-staging`). `worker/handler.ts` rewrites `/` and `/index.html` on `plain.erta.sh` (and `plain.staging.erta.sh`) to `/plain/`, while `/blog/*`, `/oguzhan-ertas-cv.pdf` and `/rss.xml` serve directly from static assets.
 3. Optional: add `www.erta.sh` the same way, or leave it unset.
 4. Wait for the certificate to go active (minutes), then check https://erta.sh and https://plain.erta.sh.
-5. Alternative: put `"routes": [{ "pattern": "erta.sh", "custom_domain": true }]` in `wrangler.jsonc` and redeploy. Not done yet, so that the first deploy cannot touch DNS by accident.
+5. Custom domains are declared in `wrangler.jsonc` (`"routes": [{ "pattern": "erta.sh", "custom_domain": true }, { "pattern": "plain.erta.sh", "custom_domain": true }]`) so deploys keep them attached automatically.
 
 ## CI deploys and branch previews (Workers Builds)
 
@@ -62,7 +62,7 @@ A file under `/_astro/` matches both the `/*` and the `/_astro/*` rule, and Clou
 
 `POST /api/miso` runs in `worker/index.ts` and calls Google's Gemini API (`@google/genai/web`). All config lives in `wrangler.jsonc`:
 
-- **Kill switch (`MISO_ENABLED`):** fail-closed. Any value other than `"true"` makes `POST /api/miso` return `503 { reason: "off" }` immediately (refunding the visitor's treat in the client) without touching rate limits, D1 or Gemini. Production starts at `"false"` until the launch gate below is complete. To shut Miso off in an emergency, set `MISO_ENABLED` to `"false"` in `wrangler.jsonc` (or the Worker dashboard) and redeploy.
+- **Kill switch (`MISO_ENABLED`):** fail-closed. Any value other than `"true"` makes `POST /api/miso` return `503 { reason: "off" }` immediately (refunding the visitor's treat in the client) without touching rate limits, D1 or Gemini. To shut Miso off in an emergency, set `MISO_ENABLED` to `"false"` in `wrangler.jsonc` (or the Worker dashboard) and redeploy.
 - **Model (`MISO_MODEL`):** defaults to `gemini-3.5-flash-lite` (`ThinkingLevel.MINIMAL`). Changing the model is a single var change.
 - **Daily cap (`MISO_DAILY_CAP`):** `300` questions per UTC day in production (`50` in staging), enforced from the D1 `questions` table (`429 { reason: "cap" }` when reached). Invalid or missing D1 config fails closed with `503`.
 - **Rate limit (`MISO_RATE_LIMIT`):** Workers Rate Limiting binding allowing `6` requests per `60` seconds per `CF-Connecting-IP` (`429 { reason: "rate" }`).
