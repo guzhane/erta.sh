@@ -1,0 +1,72 @@
+---
+title: "Writing a 54 MB Media Center in Rust for an Orange Pi"
+publishedAt: 2026-12-24
+summary: "How I got a native Rust and GLES2 media center down to 0.16% idle CPU, ~54 MB RAM, and 60 fps on a 432 MHz Mali-T720."
+---
+
+I have an Orange Pi 3 LTS plugged into my living-room projector. It has an Allwinner H6, 2 GB of RAM, and a Mali-T720 GPU locked at 432 MHz. Running a browser UI, Electron shell, or heavy media center skin on that board felt sluggish from day one, and idle CPU and memory climbed even when nobody was touching the remote.
+
+So I wrote [Ember](https://github.com/guzhane/ember-native), a single native Rust binary that talks straight to Linux DRM/KMS and OpenGL ES 2.0, with no desktop environment or browser layer underneath it. It syncs Jellyfin, Xtream VOD and Live TV, Trakt, MDBList ratings, and Bazarr subtitles into a local SQLite database, decodes video through `libmpv`, and serves the same library over LAN to vanilla LG webOS and Android TV apps.
+
+![Ember Home screen showing the Spotlight carousel and Continue watching row](/blog/ember-home.jpg)
+
+Getting a picture on screen did not take long. Most of the work went into four bottlenecks that only showed up on the board.
+
+## Nine frames per second on Mali-T720
+
+The first live DRM/KMS build drew a clean 1080p picture and ran animations at about 9 fps. `glFinish` showed around 100 ms of GPU work per frame, while the page flip took 7 to 11 ms.
+
+The problem was a single uber-shader. Every quad on screen, including full-1080p backdrops, gradient scrims, and browse dimming, ran signed-distance math for rounded corners on every fragment. A 432 MHz Midgard GPU runs out of fragment throughput fast when you ask it to compute rounded-rect coverage across two million pixels several times per frame.
+
+I split the renderer into five tiny GLSL ES 1.00 fragment programs: flat color, plain texture, glyph alpha, rounded-rect SDF, and textured SDF. Only the border strips of a rounded shape run the SDF program. Interiors go through the flat or textured path.
+
+Then I added a cached background layer. Most frames begin with a stack of large quads that do not change while you scroll a row (backdrop, scrims, overlays). Ember renders that leading prefix once into an offscreen texture and copies it in one opaque pass. During a Spotlight crossfade, it builds the destination prefix into a second texture once, then blends the two cached textures in a single shader pass per frame.
+
+The last piece was pipelining the DRM flip loop. While one page flip waits for vblank, Ember draws and swaps the next frame ahead of time, committing it the moment the pending flip completes. GPU frame time dropped from ~100 ms to 10-14 ms, and row scrolling hit 97% on-vblank 60 fps.
+
+## Cutting 48 MB of dead LLVM memory
+
+Early live builds sat at 121 MB RSS on the Home screen.
+
+The first 40 MB came from glibc's per-thread malloc arenas holding onto freed image-decode buffers after poster loads. Pinning `M_MMAP_THRESHOLD` to 256 KiB and calling `malloc_trim` after upload batches brought RSS down to 81 MB.
+
+I wanted it under 80 MB, and 78 MB was gone before the app decoded a single poster. Checking `/proc/<pid>/smaps` showed 43 MB of `libLLVM.so.19.1`. Debian's Mesa links LLVM into its `libgallium` megadriver for `llvmpipe` and `radeonsi`. Panfrost on Mali-T720 never uses LLVM, yet loading the driver pulled those pages in anyway.
+
+I added a script (`tools/pi/build-mesa.sh`) to cross-compile the same Mesa 25.0.7 release with `-Dllvm=disabled -Dgallium-drivers=panfrost` and install it under `/opt/ember/mesa`. The systemd unit points `LD_LIBRARY_PATH`, `__EGL_VENDOR_LIBRARY_FILENAMES`, and `GBM_BACKENDS_PATH` at that directory, leaving the system Mesa untouched.
+
+Running the exact same binary against both builds dropped offscreen RSS from 95.5 MB to 47.4 MB with zero pixel difference. Live Home RSS sits around 54 MB.
+
+## Red video frames and Direct-to-Plane playback
+
+When V4L2-request hardware decode first came up inside `libmpv`, my headless probe reported every frame as non-black and zero decoder drops. When I looked at the screen, every frame was bright red.
+
+Stock mpv 0.41 only exposed luminance-alpha as a two-channel texture format on OpenGL ES 2.0, so importing the NV12 chroma plane sampled the wrong channels and pegged Cr at 1.0. Backporting the `texture_rg` patch from mpv 0.42 fixed the colors across H.264 and 10-bit HEVC.
+
+Even with the right colors, compositing 1080p50 streams or HDR10 titles through GL pushed the Mali-T720 past its frame budget and dropped frames whenever the OSD opened. The Allwinner H6 display engine has a dedicated hardware YUV overlay plane (plane 33 at z0) sitting behind the ARGB UI plane (plane 43 at z2).
+
+Switching `libmpv` to `v4l2request-overlay` with `drm-drmprime-video-plane=0` sends decoded NV12 frames straight to plane 33 in the same atomic DRM commit as the UI. During playback, Ember clears plane 43 to transparent so video shows through underneath subtitles and the OSD, with zero GPU shader work spent on video pixels.
+
+## Living-room bugs you only hit at night
+
+Once the graphics and memory numbers were in place, daily use turned up three smaller annoyances.
+
+The 2.4 GHz remote dongle resets itself every ~1.5 seconds on this board (`usb 5-1: reset full-speed USB device` in `dmesg`). Each reset fired netlink uevents that woke the main poll loop around 12 times a second. Attaching a classic-BPF filter to the netlink socket so only `change@` events pass through kept HDMI hotplug working while dropping wakeups to ~2.4/s.
+
+The HDMI soundbar swallowed the first UI tap sound after any pause. Opening a fresh ALSA stream takes a few hundred milliseconds for the soundbar to lock onto, which is longer than a short click. Writing 400 ms of silence before the first tap and keeping the PCM stream open for 20 seconds after the last key fixed it. When you stop navigating, the stream closes so audio burns zero idle CPU.
+
+Typing into the on-screen search keyboard froze for 325 ms on the first keystroke because the search index did not build until you started typing. Building the index once in the idle loop after Home finishes loading brought search down to 6 ms or less, and info lookups under 1 ms.
+
+## Where it landed
+
+Measured on the Orange Pi 3 LTS (Armbian, 1080p60, lean Mesa):
+
+| Metric | Measured |
+|---|---|
+| Home idle CPU | 0.16% browsing, 0.80-0.97% Spotlight cycling |
+| Resident memory (RSS) | ~54 MB |
+| UI frame time | 10-14 ms GPU (97% on-vblank row scroll) |
+| Search / Info lookup | ≤ 6 ms / ≤ 1 ms (SQLite FTS) |
+| 1080p playback CPU | 14.8% (AC-3 passthrough), 22.8-24.2% (AAC 5.1 re-encoded to AC-3) |
+| Boot to first frame | ~5.2 s after kernel start |
+
+I built Ember for my own living room, and it runs on the projector and my LG TV every night. If you want to poke around the code or try the UI on a Linux desktop without an Allwinner board, the repo includes a `--sample` mode along with the build scripts and benchmark reports: [github.com/guzhane/ember-native](https://github.com/guzhane/ember-native) and [guzhane.github.io/ember-native](https://guzhane.github.io/ember-native/).
