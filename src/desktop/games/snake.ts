@@ -108,6 +108,15 @@ export function queueDirection(state: SnakeState, next: Direction): SnakeState {
   }
 
   if (next === getOppositeDirection(lastDir)) {
+    if (state.status === "idle") {
+      return {
+        ...state,
+        snake: [...state.snake].reverse(),
+        dir: next,
+        queue: [],
+        status: "running",
+      };
+    }
     return state;
   }
 
