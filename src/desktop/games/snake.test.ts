@@ -97,6 +97,29 @@ test("pressing current direction from idle starts the game", () => {
   assert.deepEqual(started.queue, []);
 });
 
+test("pressing opposite direction from idle reverses the snake and starts the game", () => {
+  const game = createSnakeGame(() => 0);
+  const originalHead = game.snake[0];
+  const originalTail = game.snake[game.snake.length - 1];
+
+  const started = queueDirection(game, "left");
+  assert.equal(started.status, "running");
+  assert.equal(started.dir, "left");
+  assert.deepEqual(started.queue, []);
+  assert.deepEqual(started.snake[0], originalTail);
+  assert.deepEqual(started.snake[started.snake.length - 1], originalHead);
+
+  // First step moves left without self-collision
+  const stepped = stepSnake(started, () => 0);
+  assert.equal(stepped.died, false);
+  assert.deepEqual(stepped.state.snake[0], { x: originalTail.x - 1, y: originalTail.y });
+
+  // Once running, opposite direction is rejected as a 180 reversal
+  const reversed = queueDirection(started, "right");
+  assert.equal(reversed.dir, "left");
+  assert.deepEqual(reversed.queue, []);
+});
+
 test("wall collision", () => {
   let game = createSnakeGame();
   game = startSnake(game);
