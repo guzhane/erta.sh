@@ -397,6 +397,7 @@ import Window from "./Window.astro";
   import { isValidPlayerName, normalizePlayerName, type ScoreEntry } from "../lib/scores-schema.ts";
 
   const GROUND_PATTERN_PERIOD = 64;
+  const RESTART_GUARD_MS = 350;
 
   const desktop = document.getElementById("desktop");
   const runnerWindow = document.getElementById("runner-window");
@@ -436,6 +437,7 @@ import Window from "./Window.astro";
     let submitting = false;
     let rafId: number | null = null;
     let lastFrameAt = 0;
+    let gameOverAt = 0;
 
     let boardLoaded = false;
     let boardLoading = false;
@@ -671,6 +673,7 @@ import Window from "./Window.astro";
       }
 
       if (result.died) {
+        gameOverAt = performance.now();
         dispatchSfx({ kind: "copy", ok: false });
         persistCurrentBest();
         stopLoop();
@@ -702,6 +705,7 @@ import Window from "./Window.astro";
     const resetGame = () => {
       stopLoop();
       runId++;
+      gameOverAt = 0;
       state = createRunnerGame();
       isNewBest = false;
       submittedThisRun = false;
@@ -713,6 +717,16 @@ import Window from "./Window.astro";
 
     const performJump = () => {
       if (!isRunnerOpen() || !isPlayViewVisible()) return;
+      if (state.status === "paused") {
+        state = startRunner(state);
+        syncAll();
+        syncLoop();
+        return;
+      }
+      if (state.status === "over") {
+        if (performance.now() - gameOverAt < RESTART_GUARD_MS) return;
+        resetGame();
+      }
       if (state.status !== "idle" && state.status !== "running") return;
       const wasOnGround = state.onGround;
       state = triggerJump(state);
@@ -916,6 +930,7 @@ import Window from "./Window.astro";
             syncAll();
             syncLoop();
           } else if (state.status === "over") {
+            if (performance.now() - gameOverAt < RESTART_GUARD_MS) return;
             resetGame();
             state = startRunner(state);
             syncAll();
